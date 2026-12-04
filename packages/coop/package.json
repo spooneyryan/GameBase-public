@@ -1,6 +1,6 @@
 {
   "name": "@ccllc/coop",
-  "version": "2.0.48",
+  "version": "2.0.49",
   "description": "Deterministic lockstep + rollback netcode for two-player games. Client half; the relay ships as CCLLC.Coop.Relay.",
   "keywords": ["netcode", "lockstep", "rollback", "multiplayer", "deterministic"],
   "license": "UNLICENSED",

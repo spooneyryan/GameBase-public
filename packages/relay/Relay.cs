@@ -198,6 +198,41 @@ public static class Relay
     private static readonly Dictionary<string, Vacancy> Vacancies = new();
 
     /// <summary>
+    /// Is this socket in a match already: paired, waiting on a seat held for
+    /// it, or watching? Call it under <see cref="Gate"/>.
+    ///
+    /// One question, because it was three asked in different places and each
+    /// place forgot one. Every way into a game once asked only about Peers.
+    ///
+    /// WAITING was the first one missing. A player whose partner dropped has
+    /// no entry in Peers -- the pair came apart with the socket -- so that
+    /// player could host, join, watch or take another seat while one was
+    /// still held for them. The dropped player's resume then overwrote
+    /// whatever pairing that made, and the third player was left with nobody
+    /// on the other end and no <c>peer-gone</c>.
+    ///
+    /// WATCHING was the second. Only a second <c>spectate</c> asked about it,
+    /// so a watcher could host, join or take a seat, and was then sent two
+    /// matches down one connection. Watching is declared below.
+    ///
+    /// Every vacancy in the table is open: one that is resumed, abandoned or
+    /// expired is removed as it closes. A seat whose window has shut but
+    /// whose expiry has not yet run still counts, deliberately. The player
+    /// waiting on it is about to be sent <c>peer-gone</c>, and letting them
+    /// open a lobby in that sliver would deliver it to a socket that had
+    /// moved on.
+    /// </summary>
+    private static bool Busy(System.Net.WebSockets.WebSocket ws)
+    {
+        if (Peers.ContainsKey(ws) || Watching.ContainsKey(ws)) return true;
+        foreach (var held in Vacancies.Values)
+        {
+            if (ReferenceEquals(held.Waiting, ws)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// A match in progress, so that somebody can watch it.
     ///
     /// Spectating is nearly free in an inputs-only architecture and impossible
@@ -414,7 +449,7 @@ public static class Relay
                         // checking first and mutating after leaves a window in
                         // which someone joins this socket's own lobby in
                         // between, which is the one moment it matters.
-                        if (Peers.ContainsKey(ws)) busy = true;
+                        if (Busy(ws)) busy = true;
                         else
                         {
                             if (Hosting.TryGetValue(ws, out var old)) Remove(old);
@@ -507,8 +542,7 @@ public static class Relay
                     int watchers = 0;
                     lock (Gate)
                     {
-                        if (!Peers.ContainsKey(ws)
-                            && !Watching.ContainsKey(ws)
+                        if (!Busy(ws)
                             && Matches.TryGetValue(Str(msg, "id") ?? "", out var found))
                         {
                             // Same gate as joining. A watcher runs the game's own
@@ -518,6 +552,11 @@ public static class Relay
                             else
                             {
                                 watch = found;
+                                // Its own lobby goes, as it does for a socket
+                                // that joins or takes a seat back. Left listed,
+                                // it paired the stranger who joined it with a
+                                // watcher.
+                                if (Hosting.TryGetValue(ws, out var left)) Remove(left);
                                 found.Watchers.Add(ws);
                                 Watching[ws] = found;
                                 watchers = found.Watchers.Count;
@@ -548,7 +587,10 @@ public static class Relay
                     lock (Gate)
                     {
                         var token = Str(msg, "token") ?? "";
-                        if (!Peers.ContainsKey(ws)
+                        // Not for a socket already in a game, which includes
+                        // one waiting on a seat of its own: a token for some
+                        // other seat does not make it free to take it.
+                        if (!Busy(ws)
                             && Vacancies.TryGetValue(token, out var vacancy)
                             && !vacancy.Closed
                             && vacancy.Mp == (Str(msg, "mp") ?? "")
@@ -556,6 +598,11 @@ public static class Relay
                         {
                             Vacancies.Remove(token);
                             vacancy.Closed = true;
+                            // The other way into a game, and the same lobby
+                            // left behind: a player who dropped, opened a lobby
+                            // on the new socket and then came back to their
+                            // seat after all.
+                            if (Hosting.TryGetValue(ws, out var left)) Remove(left);
                             partner = vacancy.Waiting;
                             Peers[ws] = partner;
                             Peers[partner] = ws;
@@ -624,17 +671,24 @@ public static class Relay
                     lock (Gate)
                     {
                         ReapExpired();
-                        // Inside the lock, for the same reason as `host`. An
-                        // already-paired socket simply finds no lobby, and the
-                        // existing `lobby is null` path answers `gone` — which
-                        // the client already handles by re-listing.
-                        if (Peers.ContainsKey(ws)) { }
+                        // Inside the lock, for the same reason as `host`. A
+                        // socket already in a game simply finds no lobby, and
+                        // the existing `lobby is null` path answers `gone` —
+                        // which the client already handles by re-listing.
+                        if (Busy(ws)) { }
                         else
                         {
                             var code = Str(msg, "code");
                             var found = code is not null
                                 ? (ByCode.TryGetValue(code, out var byCode) ? byCode : null)
                                 : (Lobbies.TryGetValue(Str(msg, "id") ?? "", out var byId) ? byId : null);
+                            // ITS OWN LOBBY is not a game to join. This paired
+                            // the socket with itself: started twice, as seat 0
+                            // and as seat 1, with every frame it sent coming
+                            // straight back. Answered like a lobby that is not
+                            // there, and nothing is changed, so the lobby is
+                            // still open for somebody else.
+                            if (found is not null && ReferenceEquals(found.Host, ws)) found = null;
                             if (found is not null)
                             {
                                 if ((Str(msg, "mp") ?? "") != found.Mp) mismatch = true;
@@ -642,6 +696,15 @@ public static class Relay
                                 {
                                     lobby = found;
                                     Remove(found);
+                                    // AND THE JOINER'S OWN, if it has one. A host
+                                    // who then joined somebody else kept a lobby
+                                    // on the list, and whoever joined that took
+                                    // this socket away from the partner it had
+                                    // just been given. Taken down only here, once
+                                    // the join is certain: a join that is refused
+                                    // changes nothing. A second `host` replaces a
+                                    // first lobby in the same way.
+                                    if (Hosting.TryGetValue(ws, out var left)) Remove(left);
                                     Peers[found.Host] = ws;
                                     Peers[ws] = found.Host;
                                     hostResume = MintResumeToken();

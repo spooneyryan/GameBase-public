@@ -1,6 +1,6 @@
 {
   "name": "@ccllc/studio",
-  "version": "2.0.48",
+  "version": "2.0.49",
   "description": "React authoring surfaces for the Chris and Ryan browser games: raster and vector sprite editors, the bullet-pattern designer, and the sound-effect designer — each editing a document format that @ccllc/arcade defines.",
   "keywords": [
     "sprite",

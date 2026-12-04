@@ -43,7 +43,7 @@ previous architecture went wrong:
 
 So the fake here is held to a **conformance suite** (`SCENARIOS`) that the real
 C# relay is held to as well, in `tests/relay.test.mjs` at the repository root.
-Forty scenarios, each one a bug that actually shipped or a property something
+Fifty-one scenarios, each one a bug that actually shipped or a property something
 else depends on, each carrying the reason it exists so a failure explains itself.
 
 ## The link

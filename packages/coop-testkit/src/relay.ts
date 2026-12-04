@@ -21,6 +21,14 @@
  *     impossible rather than merely discouraged;
  *   - an already-paired socket that hosts or joins gets `gone`, not an
  *     overwritten pairing (the bug that left a player in a stalled game);
+ *   - and so does a socket waiting on a held seat, on every way into a game,
+ *     because it is not paired and is in a game all the same;
+ *   - a socket that enters a game with a lobby of its own still open, by
+ *     joining somebody else or by taking a seat back, has that lobby taken
+ *     down, and a socket cannot join its own lobby at all;
+ *   - a watcher is in its match and nowhere else: it is refused on every way
+ *     into a game as a player is, and a socket that starts watching gives up
+ *     its own lobby as one that starts playing does;
  *   - the version gate is on `host`, `join`, `spectate` and `resume` and on
  *     nothing else, and a missing `v` reads as 0 and is refused;
  *   - the forwarding whitelist is closed, so an unknown frame is dropped
@@ -189,6 +197,35 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
     else to.deliver(message)
   }
 
+  /**
+   * Is this socket in a match already: paired, waiting on a seat held for
+   * it, or watching?
+   *
+   * One question, because it was three asked in different places and each
+   * place forgot one. Every guard below once asked only about `peers`.
+   *
+   * WAITING was the first one missing. A player whose partner dropped has no
+   * entry in `peers` -- the pair came apart with the socket -- so that player
+   * could host, join, watch or take another seat while one was still held
+   * for them. The dropped player's resume then overwrote whatever pairing
+   * that made, and the third player was left with nobody on the other end.
+   *
+   * WATCHING was the second. Only a second `spectate` asked about it, so a
+   * watcher could host, join or take a seat, and was then sent two matches
+   * down one connection.
+   *
+   * Every vacancy in the map is open: one that is resumed, abandoned or
+   * expired is deleted as it closes, and `handle` expires the overdue ones
+   * before it asks this. A watcher leaves `watching` when its match ends.
+   */
+  const busy = (connection: Connection): boolean => {
+    if (peers.has(connection) || watching.has(connection)) return true
+    for (const vacancy of vacancies.values()) {
+      if (vacancy.waiting === connection) return true
+    }
+    return false
+  }
+
   const forget = (lobby: Lobby): void => {
     lobbies.delete(lobby.id)
     hosting.delete(lobby.host)
@@ -291,7 +328,7 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       }
       // Already in a game: refuse rather than leave an entry in `peers` that
       // nothing later cleans up.
-      if (peers.has(connection)) {
+      if (busy(connection)) {
         say(connection, { t: 'gone' })
         return
       }
@@ -353,7 +390,7 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
         say(connection, { t: 'mismatch' })
         return
       }
-      if (peers.has(connection)) {
+      if (busy(connection)) {
         say(connection, { t: 'gone' })
         return
       }
@@ -361,7 +398,11 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       const lobby = code
         ? byCode.get(code)
         : lobbies.get(String(message.id ?? ''))
-      if (!lobby) {
+      // ITS OWN LOBBY is not a game to join. This paired the socket with
+      // itself: started twice, as seat 0 and as seat 1, with every frame it
+      // sent coming straight back. Answered like a lobby that is not there,
+      // and nothing is changed, so the lobby is still open for somebody else.
+      if (!lobby || lobby.host === connection) {
         say(connection, { t: 'gone' })
         return
       }
@@ -373,6 +414,13 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       // impossible by construction rather than by a check somebody could
       // forget.
       forget(lobby)
+      // AND THE JOINER'S OWN, if it has one. A host who then joined somebody
+      // else kept a lobby on the list, and whoever joined that took this
+      // socket away from the partner it had just been given. Taken down only
+      // here, once the join is certain: a join that is refused changes
+      // nothing. A second `host` replaces a first lobby in the same way.
+      const left = hosting.get(connection)
+      if (left) forget(left)
       peers.set(lobby.host, connection)
       peers.set(connection, lobby.host)
       const hostToken = mintResume()
@@ -403,7 +451,7 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
         return
       }
       const match = matches.get(String(message.id ?? ''))
-      if (!match || peers.has(connection) || watching.has(connection)) {
+      if (!match || busy(connection)) {
         say(connection, { t: 'gone' })
         return
       }
@@ -413,6 +461,11 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
         say(connection, { t: 'mismatch' })
         return
       }
+      // Its own lobby goes, as it does for a socket that joins or takes a
+      // seat back. Left listed, it paired the stranger who joined it with a
+      // watcher.
+      const left = hosting.get(connection)
+      if (left) forget(left)
       match.watchers.push(connection)
       watching.set(connection, match.id)
       say(connection, { t: 'start', level: match.level, seed: match.seed, you: -1 })
@@ -429,7 +482,7 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       const token = String(message.token ?? '')
       const vacancy = vacancies.get(token)
       if (
-        peers.has(connection) ||
+        busy(connection) ||
         !vacancy ||
         vacancy.closed ||
         vacancy.mp !== String(message.mp ?? '')
@@ -439,6 +492,11 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       }
       vacancies.delete(token)
       vacancy.closed = true
+      // The other way into a game, and the same lobby left behind: a player
+      // who dropped, opened a lobby on the new socket and then came back to
+      // their seat after all.
+      const left = hosting.get(connection)
+      if (left) forget(left)
       peers.set(connection, vacancy.waiting)
       peers.set(vacancy.waiting, connection)
       const fresh = mintResume()

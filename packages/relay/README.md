@@ -86,6 +86,15 @@ A seat is held for the partner. If the partner's socket closes during the wait
 as well, the seat is given up with it: nobody is left to play with, and a
 `resume` for it is answered `gone`.
 
+The partner is still in that game while they wait. They are not paired, since
+the pair came apart with the socket, but `host`, `join`, `spectate` and
+`resume` from their socket are answered `gone` exactly as a paired socket's
+are, until the seat is taken back or the relay has sent `peer-gone` for it. A
+second game entered during the wait would be taken away again by the
+returning player's `resume`, and whoever was on the other end of it would
+never be told. A player who would rather not wait closes the socket, which is
+what `@ccllc/coop` does when a game calls `leave`.
+
 `TimeSpan.Zero` restores the old behaviour, where any drop is final and the
 partner is sent `peer-gone` at once. The relay holds no game state while it
 waits: a token and two socket handles, one of which is already dead. The wait
@@ -112,7 +121,13 @@ token is answered `mismatch`, and one asking for a match that is not there,
 `gone`. A watcher is sent `peer-gone` when the match ends: when a player's
 socket closes and no seat is held for it, or when a held seat's window closes
 with nobody back in it. The match is then gone from the relay, and the same
-socket can `spectate` another. The client half is `@ccllc/coop/spectate`.
+socket can `spectate` another.
+
+Until then a watcher is in that match and nowhere else. `host`, `join` and
+`resume` from its socket are answered `gone`, as a second `spectate` is: a
+watcher that was let into a game would be sent two matches down one
+connection. The client half is `@ccllc/coop/spectate`, which opens a socket
+of its own and sends nothing on it but `spectate`.
 
 ## Private lobbies, and a list that is scoped
 
@@ -140,21 +155,30 @@ whole surface. Each is a JSON object with its type in `t`.
 
 | A client sends | The relay answers |
 |---|---|
-| `host` with `v`, `mp`, `name`, `levelName`, `level`, `seed` and optionally `private` | `hosted` with the lobby's `id` and its `code`, null for a public one; `gone` if this socket is already paired |
+| `host` with `v`, `mp`, `name`, `levelName`, `level`, `seed` and optionally `private` | `hosted` with the lobby's `id` and its `code`, null for a public one; `gone` if this socket is already in a game |
 | `list` with `mp` | `lobbies`: the public lobbies under that token, each an `id`, `name`, `levelName` and `mp` |
 | `cancel` | `cancelled`, whether or not there was a lobby |
-| `join` with `v`, `mp`, and an `id` or a `code` | `start` to both players, with the host's `level` and `seed`, `you` (0 for the host, 1 for the joiner) and a `resume` token; `gone` if there is no such lobby or this socket is already paired; `mismatch` under another pairing token |
-| `spectate` with `v`, `mp` and `id` | `start` with `you: -1`; `gone`; `mismatch` |
-| `resume` with `v`, `mp`, `token` and `since` | `resumed` with a fresh `resume` token, and `peer-resumed` with that `since` to the partner; `gone` if the seat is not there to take |
+| `join` with `v`, `mp`, and an `id` or a `code` | `start` to both players, with the host's `level` and `seed`, `you` (0 for the host, 1 for the joiner) and a `resume` token; `gone` if there is no such lobby, if the lobby is this socket's own, or if this socket is already in a game; `mismatch` under another pairing token |
+| `spectate` with `v`, `mp` and `id` | `start` with `you: -1`; `gone` if there is no such match or this socket is already in a game; `mismatch` under another pairing token |
+| `resume` with `v`, `mp`, `token` and `since` | `resumed` with a fresh `resume` token, and `peer-resumed` with that `since` to the partner; `gone` if the seat is not there to take or this socket is already in a game |
 | `in`, `pause`, `resume-play`, `again`, `restart`, `fp` | nothing: forwarded to the partner without being read, and to each watcher with `seat` added |
 | `ping` with `at` | `pong` with the same `at` |
 
 `Relay.ProtocolVersion` is 2. `host`, `join`, `spectate` and `resume` carry
 it as `v`, and one that differs, or is missing, is answered `mismatch` instead
-of being served. Anything not in this table is dropped without an answer, and
-so is a message that is not JSON: the forwarding list is closed. A second
-`host` on one socket replaces its first lobby, a lobby leaves the list the
-moment it pairs, and a lobby's `name` is cut to 24 characters.
+of being served. A socket is in a game while it is paired, while a seat is
+being held for its partner, and while it is watching a match. Anything not
+in this table is dropped without an answer, and so is a message that is not
+JSON: the forwarding list is closed. A second `host` on one socket replaces its first lobby, a lobby
+leaves the list the moment it pairs, and a lobby's `name` is cut to 24
+characters.
+
+A socket has a lobby or a game, never both. One that enters a game with a
+lobby of its own still open, by a `join` that pairs it, a `resume` that
+seats it or a `spectate` that starts it watching, has that lobby taken down
+in the same step, as a second `host` would have replaced it. Nothing is
+sent for it beyond the `start` or `resumed` the socket was already owed,
+and a request that is refused leaves the lobby where it was.
 
 Ships on the same version as `@ccllc/coop`; a relay and a client that do not
 share a version are not a supported pair.

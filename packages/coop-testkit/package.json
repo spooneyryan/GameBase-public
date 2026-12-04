@@ -1,6 +1,6 @@
 {
   "name": "@ccllc/coop-testkit",
-  "version": "2.0.48",
+  "version": "2.0.49",
   "description": "The two-client test harness for @ccllc/coop: a conformant fake relay, a simulated link with latency, jitter and loss, and the drain-and-compare the docs describe. A devDependency, never a dependency.",
   "keywords": ["netcode", "rollback", "testing", "test-harness", "deterministic"],
   "license": "UNLICENSED",

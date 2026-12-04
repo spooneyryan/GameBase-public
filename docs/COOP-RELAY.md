@@ -33,8 +33,17 @@ verified by hand and both fixed here. What survived that is what follows.
 > wrong-typed name where the C# reads it as absent. A window expiring is now
 > asserted once, for who is told when it shuts, which is not yet R7's two
 > enforcements; and divergence 6 holds only for a caller who never calls
-> `advance`. The suite is at 40, so the counts below — 34, 40, 43, 45,
-> forty-seven — predate this, and its 40 is not this 40.
+> `advance`. **A third shared bug, one §2 does not list, went the same
+> way**: a player waiting on a held seat is not paired, so nothing stopped
+> them entering a second game that the returning player's resume then took
+> away; both relays now refuse it on all four ways in. **And a fourth**: a
+> socket that entered a game with a lobby of its own still open kept it
+> listed, and could join it itself; the lobby now goes when the socket is
+> paired or seated, and a socket's own lobby is `gone` to it. **And a
+> fifth**: a watcher was let into a game by every way but a second
+> `spectate`; watching now counts as being in a match on all of them. The
+> suite is at 51, so the counts below — 34, 40, 43, 45, forty-seven —
+> predate this.
 
 ---
 

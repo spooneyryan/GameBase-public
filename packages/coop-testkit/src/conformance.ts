@@ -120,6 +120,94 @@ async function comeBack(
   return back
 }
 
+/**
+ * A match whose joiner has dropped and whose host is waiting on the seat held
+ * for them, with the host's inbox cleared and the token that takes the seat
+ * back. The state every "waiting on a held seat" scenario starts from.
+ */
+async function hostLeftWaiting(
+  harness: ConformanceHarness,
+  assert: ConformanceAssert,
+  mp = 'tok',
+): Promise<{ host: ConformanceClient; guestToken: string }> {
+  const { host, guest, guestToken } = await pair(harness, mp)
+  guest.close()
+  await harness.settle()
+  // The precondition, checked. Against a relay that holds no seats this host
+  // is simply free, and what follows would fail for a reason that is not the
+  // one the scenario names.
+  assert.deepEqual(types(host), ['peer-dropped'], 'the seat should be held while the host waits')
+  host.inbox.length = 0
+  return { host, guestToken }
+}
+
+/**
+ * The dropped player comes back and the two play on. What each refusal is
+ * protecting, and the check that a relay did not refuse by tearing down the
+ * seat the player was waiting on.
+ */
+async function playOn(
+  harness: ConformanceHarness,
+  assert: ConformanceAssert,
+  host: ConformanceClient,
+  guestToken: string,
+  mp = 'tok',
+): Promise<ConformanceClient> {
+  host.inbox.length = 0
+  const back = await comeBack(harness, guestToken, mp)
+  assert.deepEqual(types(back), ['resumed'], 'the dropped player should still get the seat back')
+  assert.deepEqual(types(host), ['peer-resumed'], 'and the player who waited should be told')
+  host.inbox.length = 0
+  back.inbox.length = 0
+  host.send({ t: 'in', tick: 1, aims: [1] })
+  back.send({ t: 'in', tick: 1, aims: [2] })
+  await harness.settle()
+  assert.deepEqual(types(back), ['in'], 'the player who waited should reach the one who came back')
+  assert.deepEqual(types(host), ['in'], 'and be reached by them, and by nobody else')
+  return back
+}
+
+/**
+ * A match with somebody watching it, and all three inboxes cleared. The state
+ * every "a watcher cannot" scenario starts from.
+ */
+async function watchedMatch(
+  harness: ConformanceHarness,
+  assert: ConformanceAssert,
+  mp = 'tok',
+): Promise<{ host: ConformanceClient; guest: ConformanceClient; id: string; watcher: ConformanceClient }> {
+  const { host, guest, id } = await pair(harness, mp)
+  const watcher = await open(harness)
+  watcher.send({ t: 'spectate', id, mp, v: harness.version })
+  await harness.settle()
+  assert.deepEqual(types(watcher), ['start'], 'the watcher should be let in to begin with')
+  watcher.inbox.length = 0
+  host.inbox.length = 0
+  guest.inbox.length = 0
+  return { host, guest, id, watcher }
+}
+
+/**
+ * Both players send a frame and the watcher receives exactly those two. What
+ * a refusal must leave standing, and the check that the watcher was not put
+ * anywhere else by the asking.
+ */
+async function stillWatching(
+  harness: ConformanceHarness,
+  assert: ConformanceAssert,
+  match: { host: ConformanceClient; guest: ConformanceClient; watcher: ConformanceClient },
+): Promise<void> {
+  match.watcher.inbox.length = 0
+  match.host.send({ t: 'in', tick: 1, aims: [11] })
+  match.guest.send({ t: 'in', tick: 1, aims: [22] })
+  await harness.settle()
+  assert.deepEqual(types(match.watcher), ['in', 'in'], 'the watcher should go on receiving the match, and nothing else')
+  assert.ok(
+    match.watcher.inbox.some((m) => m.seat === 0) && match.watcher.inbox.some((m) => m.seat === 1),
+    'from both seats',
+  )
+}
+
 export const SCENARIOS: Scenario[] = [
   {
     name: 'a client on the wrong protocol version is refused',
@@ -302,6 +390,85 @@ export const SCENARIOS: Scenario[] = [
       host.send({ t: 'host', name: 'again', v: harness.version, mp: 'tok' })
       await harness.settle()
       assert.deepEqual(types(host), ['gone'])
+      host.close()
+      guest.close()
+    },
+  },
+  {
+    name: 'a host who joins another game takes their own lobby down',
+    because:
+      'A join delisted the lobby joined and not the joiner’s own, so a player who hosted and then joined somebody else was in a game with a lobby still on the list. Whoever joined that was paired with them: the first partner’s frames went on arriving, none came back, and nobody was told. The client reaches it with a lobby list left on screen beside a Host button, because `join` goes out on whatever socket the session holds.',
+    async run(harness, assert) {
+      // A token of its own, so that the list below is this scenario's and
+      // nobody else's on a relay every scenario shares.
+      const mp = 'tok-host-joins'
+      const mine = await open(harness)
+      const theirs = await open(harness)
+      mine.send({ t: 'host', name: 'mine', levelName: 'L', mp, v: harness.version })
+      theirs.send({ t: 'host', name: 'theirs', levelName: 'L', mp, v: harness.version })
+      await harness.settle()
+      const mineId = String(mine.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+      const theirsId = String(theirs.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+      mine.inbox.length = 0
+      theirs.inbox.length = 0
+
+      mine.send({ t: 'join', id: theirsId, mp, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(mine), ['start'], 'a host may change their mind and join somebody else')
+      assert.equal(mine.inbox[0]?.you, 1, 'as the joiner')
+      assert.deepEqual(types(theirs), ['start'])
+
+      const looker = await open(harness)
+      looker.send({ t: 'list', mp })
+      await harness.settle()
+      const listing = looker.inbox.find((m) => m.t === 'lobbies') as
+        | { lobbies: Array<Record<string, unknown>> }
+        | undefined
+      assert.equal(listing?.lobbies.length, 0, 'the lobby they left behind must not still be listed')
+
+      const stranger = await open(harness)
+      stranger.send({ t: 'join', id: mineId, mp, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(stranger), ['gone'], 'and must not be there to join')
+
+      mine.inbox.length = 0
+      theirs.inbox.length = 0
+      mine.send({ t: 'in', tick: 1, aims: [1] })
+      theirs.send({ t: 'in', tick: 1, aims: [2] })
+      await harness.settle()
+      assert.deepEqual(types(theirs), ['in'], 'the pair they joined must go on reaching each other')
+      assert.deepEqual(types(mine), ['in'])
+      mine.close()
+      theirs.close()
+      looker.close()
+      stranger.close()
+    },
+  },
+  {
+    name: 'a host cannot join their own lobby',
+    because:
+      'A lobby’s host asking to join it was paired with itself: started twice on one socket, as seat 0 and as seat 1, with every frame it sent coming straight back. And the lobby had left the list as it “paired”, so nobody else could take the seat either.',
+    async run(harness, assert) {
+      const host = await open(harness)
+      host.send({ t: 'host', name: 'h', levelName: 'L', mp: 'tok', v: harness.version })
+      await harness.settle()
+      const id = String(host.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+      host.inbox.length = 0
+
+      host.send({ t: 'join', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(host), ['gone'], 'a lobby is not a game its own host can join')
+
+      // And nothing happened: the lobby is still there for somebody else. A
+      // relay that refused by taking the lobby down would fail here.
+      host.inbox.length = 0
+      const guest = await open(harness)
+      guest.send({ t: 'join', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(host), ['start'], 'the lobby should still be there for a second player')
+      assert.equal(host.inbox[0]?.you, 0)
+      assert.deepEqual(types(guest), ['start'])
+      assert.equal(guest.inbox[0]?.you, 1)
       host.close()
       guest.close()
     },
@@ -738,6 +905,150 @@ export const SCENARIOS: Scenario[] = [
       back.close()
     },
   },
+  {
+    name: 'a player waiting on a held seat cannot join another game',
+    because:
+      'A player whose partner dropped is not paired: the pair came apart when the socket did. So the already-paired check let them through, and they could join a lobby while a seat was still held for them. Then the dropped player came back, the resume overwrote that second pairing, and the third player was left in a match with nobody on the other end and never told. Waiting on a seat is being in a game.',
+    async run(harness, assert) {
+      const { host, guestToken } = await hostLeftWaiting(harness, assert)
+
+      const third = await open(harness)
+      third.send({ t: 'host', name: 'h3', levelName: 'L', mp: 'tok', v: harness.version })
+      await harness.settle()
+      const lobby = String(third.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+
+      host.send({ t: 'join', id: lobby, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(host), ['gone'], 'a player with a seat held for them must not join again')
+      assert.deepEqual(types(third), ['hosted'], 'and the third player must not be started against them')
+
+      const back = await playOn(harness, assert, host, guestToken)
+      assert.deepEqual(types(third), ['hosted'], 'the third player should have heard none of it')
+      host.close()
+      back.close()
+      third.close()
+    },
+  },
+  {
+    name: 'a player waiting on a held seat cannot open a lobby',
+    because:
+      'The same door from the other side. A lobby opened while waiting is one a stranger can join, and whoever does is paired with a player the next resume takes away again.',
+    async run(harness, assert) {
+      // A token of its own, so that the list below is this scenario's and
+      // nobody else's on a relay every scenario shares.
+      const mp = 'tok-waiting-host'
+      const { host, guestToken } = await hostLeftWaiting(harness, assert, mp)
+
+      host.send({ t: 'host', name: 'again', levelName: 'L', mp, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(host), ['gone'], 'a player with a seat held for them must not open a lobby')
+
+      const looker = await open(harness)
+      looker.send({ t: 'list', mp })
+      await harness.settle()
+      const listing = looker.inbox.find((m) => m.t === 'lobbies') as
+        | { lobbies: Array<Record<string, unknown>> }
+        | undefined
+      assert.equal(listing?.lobbies.length, 0, 'and there must be nothing for a stranger to join')
+
+      const back = await playOn(harness, assert, host, guestToken, mp)
+      host.close()
+      back.close()
+      looker.close()
+    },
+  },
+  {
+    name: 'a player waiting on a held seat cannot watch another match',
+    because:
+      'A paired socket is refused as a watcher, because it would be sent two matches’ frames down one connection with nothing to tell them apart. A socket waiting on a held seat is one resume away from being exactly that, and it was let in.',
+    async run(harness, assert) {
+      const { host, guestToken } = await hostLeftWaiting(harness, assert)
+      const other = await pair(harness)
+
+      host.send({ t: 'spectate', id: other.id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(host), ['gone'], 'a player with a seat held for them must not be let in to watch')
+      assert.deepEqual(types(other.host), [], 'and the match they asked for must not count them')
+      assert.deepEqual(types(other.guest), [])
+
+      const back = await playOn(harness, assert, host, guestToken)
+      host.close()
+      back.close()
+      other.host.close()
+      other.guest.close()
+    },
+  },
+  {
+    name: 'a player waiting on a held seat cannot take another seat',
+    because:
+      'The fourth way into a game, and the one with a token for a key. Somebody who dropped out of one match, started another rather than going back, and is now waiting in that one still holds the first match’s token. Spending it there paired one socket into two matches, and whichever resume landed second cut the other partner loose.',
+    async run(harness, assert) {
+      const { host, guestToken } = await hostLeftWaiting(harness, assert)
+      const other = await hostLeftWaiting(harness, assert)
+
+      host.send({ t: 'resume', token: other.guestToken, mp: 'tok', since: 0, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(host), ['gone'], 'a player with a seat held for them must not take a second')
+      assert.deepEqual(types(other.host), [], 'and the player waiting on that seat must not be told somebody came back')
+
+      // The refusal must not have spent the token: the seat is still there
+      // for the player it was held for.
+      const otherBack = await playOn(harness, assert, other.host, other.guestToken)
+      const back = await playOn(harness, assert, host, guestToken)
+      host.close()
+      back.close()
+      other.host.close()
+      otherBack.close()
+    },
+  },
+  {
+    name: 'a player who takes a seat back takes their own lobby down',
+    because:
+      'The lobby left behind, by the other way into a game. A player who dropped, opened a lobby on the new socket and then went back to their seat after all was playing in one match and listed for another, and the stranger who joined that lobby took them away from the partner who had waited.',
+    async run(harness, assert) {
+      const mp = 'tok-host-resumes'
+      const { host, guest, guestToken } = await pair(harness, mp)
+      guest.close()
+      await harness.settle()
+      host.inbox.length = 0
+
+      const back = await open(harness)
+      back.send({ t: 'host', name: 'back', levelName: 'L', mp, v: harness.version })
+      await harness.settle()
+      const lobby = String(back.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+      back.inbox.length = 0
+
+      back.send({ t: 'resume', token: guestToken, mp, since: 0, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(back), ['resumed'], 'a host may change their mind and go back to their seat')
+      assert.deepEqual(types(host), ['peer-resumed'])
+
+      const looker = await open(harness)
+      looker.send({ t: 'list', mp })
+      await harness.settle()
+      const listing = looker.inbox.find((m) => m.t === 'lobbies') as
+        | { lobbies: Array<Record<string, unknown>> }
+        | undefined
+      assert.equal(listing?.lobbies.length, 0, 'the lobby they left behind must not still be listed')
+
+      const stranger = await open(harness)
+      stranger.send({ t: 'join', id: lobby, mp, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(stranger), ['gone'], 'and must not be there to join')
+
+      host.inbox.length = 0
+      back.inbox.length = 0
+      host.send({ t: 'in', tick: 1, aims: [1] })
+      back.send({ t: 'in', tick: 1, aims: [2] })
+      await harness.settle()
+      assert.deepEqual(types(back), ['in'], 'the pair must go on reaching each other')
+      assert.deepEqual(types(host), ['in'])
+      host.close()
+      back.close()
+      looker.close()
+      stranger.close()
+    },
+  },
 
 
   // -- spectating -----------------------------------------------------------
@@ -1051,6 +1362,131 @@ export const SCENARIOS: Scenario[] = [
       assert.deepEqual(types(late), ['gone'], 'and the match should be off the books')
       watcher.close()
       late.close()
+    },
+  },
+  {
+    name: 'a watcher cannot open a lobby',
+    because:
+      'A watcher is in the table of watchers, and the only message that asked about that table was a second `spectate`. So a watcher could open a lobby, and whoever joined it was paired with a socket still being sent another match: two games down one connection, the watched one tagged with a seat and the played one not.',
+    async run(harness, assert) {
+      // A token of its own, so that the list below is this scenario's and
+      // nobody else's on a relay every scenario shares.
+      const mp = 'tok-watcher-hosts'
+      const match = await watchedMatch(harness, assert, mp)
+
+      match.watcher.send({ t: 'host', name: 'eye', levelName: 'L', mp, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(match.watcher), ['gone'], 'a watcher must not open a lobby')
+
+      const looker = await open(harness)
+      looker.send({ t: 'list', mp })
+      await harness.settle()
+      const listing = looker.inbox.find((m) => m.t === 'lobbies') as
+        | { lobbies: Array<Record<string, unknown>> }
+        | undefined
+      assert.equal(listing?.lobbies.length, 0, 'and there must be nothing for a stranger to join')
+
+      await stillWatching(harness, assert, match)
+
+      // And it is the watching that is refused, not the socket. A relay that
+      // never let a one-time watcher host again would pass everything above.
+      match.host.close()
+      match.guest.close()
+      await harness.settle()
+      match.watcher.inbox.length = 0
+      match.watcher.send({ t: 'host', name: 'eye', levelName: 'L', mp, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(match.watcher), ['hosted'], 'once the match is over the same socket is free')
+      match.watcher.close()
+      looker.close()
+    },
+  },
+  {
+    name: 'a watcher cannot join a game',
+    because:
+      'The same door from the other side. A watcher that joined a lobby was started as seat 1 of one match while still a watcher of another, and its partner was playing against a socket that had two games arriving on it.',
+    async run(harness, assert) {
+      const match = await watchedMatch(harness, assert)
+
+      const third = await open(harness)
+      third.send({ t: 'host', name: 'h3', levelName: 'L', mp: 'tok', v: harness.version })
+      await harness.settle()
+      const lobby = String(third.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+
+      match.watcher.send({ t: 'join', id: lobby, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(match.watcher), ['gone'], 'a watcher must not join a game')
+      assert.deepEqual(types(third), ['hosted'], 'and the third player must not be started against them')
+
+      await stillWatching(harness, assert, match)
+      match.host.close()
+      match.guest.close()
+      match.watcher.close()
+      third.close()
+    },
+  },
+  {
+    name: 'a watcher cannot take a seat',
+    because:
+      'The third way into a game, and the one with a token for a key. A watcher holding one was seated in that match and went on being sent the one it was watching.',
+    async run(harness, assert) {
+      const match = await watchedMatch(harness, assert)
+      const other = await hostLeftWaiting(harness, assert)
+
+      match.watcher.send({ t: 'resume', token: other.guestToken, mp: 'tok', since: 0, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(match.watcher), ['gone'], 'a watcher must not take a seat')
+      assert.deepEqual(types(other.host), [], 'and the player waiting on that seat must not be told somebody came back')
+
+      // The refusal must not have spent the token: the seat is still there
+      // for the player it was held for.
+      const otherBack = await playOn(harness, assert, other.host, other.guestToken)
+      await stillWatching(harness, assert, match)
+      match.host.close()
+      match.guest.close()
+      match.watcher.close()
+      other.host.close()
+      otherBack.close()
+    },
+  },
+  {
+    name: 'a socket that starts watching takes its own lobby down',
+    because:
+      'The same hole entered in the other order: open a lobby, then go and watch something. The lobby stayed on the list, and the stranger who joined it was paired with a watcher. A socket that joins or takes a seat back already gives its lobby up as it does; this is the third way to be somewhere else.',
+    async run(harness, assert) {
+      const mp = 'tok-host-watches'
+      const { host, guest, id } = await pair(harness, mp)
+
+      const watcher = await open(harness)
+      watcher.send({ t: 'host', name: 'eye', levelName: 'L', mp, v: harness.version })
+      await harness.settle()
+      const lobby = String(watcher.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+      watcher.inbox.length = 0
+
+      watcher.send({ t: 'spectate', id, mp, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(watcher), ['start'], 'a host may change their mind and watch instead')
+      assert.equal(watcher.inbox[0]?.you, -1)
+
+      const looker = await open(harness)
+      looker.send({ t: 'list', mp })
+      await harness.settle()
+      const listing = looker.inbox.find((m) => m.t === 'lobbies') as
+        | { lobbies: Array<Record<string, unknown>> }
+        | undefined
+      assert.equal(listing?.lobbies.length, 0, 'the lobby they left behind must not still be listed')
+
+      const stranger = await open(harness)
+      stranger.send({ t: 'join', id: lobby, mp, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(stranger), ['gone'], 'and must not be there to join')
+
+      await stillWatching(harness, assert, { host, guest, watcher })
+      host.close()
+      guest.close()
+      watcher.close()
+      looker.close()
+      stranger.close()
     },
   },
   {
