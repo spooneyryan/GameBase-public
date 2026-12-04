@@ -1,0 +1,84 @@
+<!--
+  Every .NET project in this repository inherits this. Add a project, get the
+  packaging standard for free; there is nothing to remember and nothing to
+  copy. A project overrides only what genuinely differs about it.
+
+  THE VERSION LIVES HERE, not in the csproj, and there is exactly one of it.
+  The wire format is a contract between a TypeScript client and a C# relay, so
+  the halves ship as one version in two package feeds; see the repository
+  README. scripts/check-protocol.mjs fails the build if this number and the one
+  in packages/coop/package.json disagree, and CI fails if either disagrees with
+  the release tag. Use `npm run version:set 1.0.1` rather than editing by hand:
+  it writes both places at once, which is the only way they cannot drift.
+-->
+<Project>
+
+  <PropertyGroup>
+    <Version>2.0.47</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!--
+    Shared package identity. PackageId, Description and AssemblyName stay in
+    the csproj, because those are the parts that actually differ.
+
+    There is no PackageLicenseExpression. These are proprietary and go to a
+    private feed; the npm half says "UNLICENSED" for the same reason. If a
+    package ever goes to nuget.org, a license becomes required.
+  -->
+  <PropertyGroup>
+    <Authors>Chris, Ryan</Authors>
+    <Company>CCLLC</Company>
+    <Product>GameBase</Product>
+    <Copyright>Copyright (c) Chris and Ryan</Copyright>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <PackageProjectUrl>https://ccllc.visualstudio.com/Games/_git/GameBase</PackageProjectUrl>
+    <RepositoryUrl>https://ccllc.visualstudio.com/Games/_git/GameBase</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <!--
+    Symbols are EMBEDDED IN THE ASSEMBLY rather than shipped as a .snupkg.
+    Azure Artifacts does not accept symbol packages: pushing a .nupkg with a
+    sibling .snupkg fails on the second file, after the first has already gone
+    through and become permanent. Embedded costs a larger dll and buys a
+    debuggable package with nothing extra to publish.
+
+    SourceLink is built into the SDK for Azure Repos, so these two lines are
+    all it needs. Step into the relay from a consuming game and the editor
+    fetches the matching source from this repository.
+  -->
+  <PropertyGroup>
+    <DebugType>embedded</DebugType>
+    <IncludeSymbols>false</IncludeSymbols>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <!--
+    A build is reproducible only if it does not depend on where it ran.
+    ContinuousIntegrationBuild normalises the absolute paths baked into the
+    PDB, which is exactly what makes two builds of one commit comparable. It
+    is CI-only because it also breaks local debugging of relative paths.
+  -->
+  <PropertyGroup Condition="'$(TF_BUILD)' == 'true' or '$(CI)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!--
+    Consumers get IntelliSense on the public surface, and an undocumented
+    public member becomes a build warning here rather than a question asked in
+    chat six months from now.
+  -->
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

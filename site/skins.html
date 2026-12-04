@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skins — GameBase</title>
+<meta name="description" content="A live demo of the @ccllc/arcade skin system: seven built-in skins, a whole palette from one hue, the same tokens reaching the chrome and the play field, and what happens to a skin file you did not write.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+<style>
+/* Page-local: the cabinet, the roster and the import box.
+ *
+ * Every colour here is a token, like everywhere else on this site -- with one
+ * difference that is the entire point of the page. INSIDE #stage the tokens are
+ * the demo's skin, written onto that element by applySkin; outside it they are
+ * the site's own, from the picker in the top bar. Two skins, one page, and no
+ * colour hard-coded in either direction. */
+
+.lab { margin-top: 18px; display: grid; gap: 16px; }
+
+/* ---- the cabinet: seventeen DOM tokens and eight canvas ones, in one box -- */
+.cab {
+  overflow: hidden;
+  border: 1px solid var(--game-border-default);
+  border-radius: var(--game-radius-panel);
+  background: var(--game-surface-canvas);
+  box-shadow: var(--game-shadow-panel);
+  color: var(--game-text-primary);
+  font-family: var(--game-font-body);
+}
+/* The same one-frame suppression site.css keeps for the root element, and for
+   the same Chrome bug: a transition whose value came from a custom property
+   stays stranded on the old value when the custom property is what changed. */
+.cab.skin-swapping, .cab.skin-swapping * { transition: none !important; }
+
+.cab-hud { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; background: var(--game-surface-panel); border-bottom: 1px solid var(--game-border-default); }
+.cab-title { font-family: var(--game-font-display); font-size: 1.16rem; letter-spacing: .04em; }
+.cab-meta { font-family: var(--mono); font-size: .78rem; color: var(--game-text-muted); }
+.cab-meta b { color: var(--game-text-primary); font-weight: 600; }
+.cab-pill { font-family: var(--mono); font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: .32em .62em; border-radius: var(--game-radius-control); }
+.cab-pill.ok { background: var(--game-status-success); color: var(--game-surface-canvas); }
+.cab-pill.warn { background: var(--game-status-warning); color: var(--game-surface-canvas); }
+.cab-hud .btn { margin-left: auto; cursor: pointer; font-family: inherit; }
+.cab canvas { display: block; width: 100%; aspect-ratio: 32 / 13; background: var(--game-canvas-ground); }
+.cab-foot { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 11px 16px; background: var(--game-surface-panel); border-top: 1px solid var(--game-border-default); font-size: .88rem; color: var(--game-text-muted); }
+.cab-foot label { display: inline-flex; align-items: center; gap: 7px; }
+.cab-foot input[type="checkbox"] { accent-color: var(--game-action-primary); }
+.cab-foot select { padding: 5px 8px; font: inherit; color: var(--game-text-primary); background: var(--game-surface-raised); border: 1px solid var(--game-border-default); border-radius: var(--game-radius-control); }
+.cab-foot .said { margin-left: auto; font-family: var(--mono); font-size: .78rem; }
+
+/* ---- the roster: seven chips, each wearing the skin it selects ----------- */
+.roster { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 8px 12px; cursor: pointer;
+  font: inherit; font-size: .9rem; font-family: var(--game-font-body);
+  color: var(--game-text-primary);
+  background: var(--game-surface-panel);
+  border: 1px solid var(--game-border-default);
+  border-radius: var(--game-radius-control);
+}
+.chip:hover { border-color: var(--game-action-primary); }
+.chip[aria-pressed="true"] { border-color: var(--game-action-primary); box-shadow: inset 0 0 0 1px var(--game-action-primary); }
+.chip-name { font-weight: 600; }
+.chip-dots { display: inline-flex; gap: 4px; }
+.chip-dots i { width: 9px; height: 9px; border-radius: 50%; }
+
+/* ---- the derive panel, borrowed wholesale from the playground ------------ */
+.lab-panel { padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 18px; border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel); background: var(--game-surface-panel); }
+.lab-panel fieldset { margin: 0; padding: 0; display: grid; gap: 8px; border: 0; min-width: 0; }
+.lab-panel legend { padding: 0; margin-bottom: 2px; color: var(--game-text-muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.lab-panel label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+.lab-panel label > span:last-child { color: var(--game-text-muted); font-variant-numeric: tabular-nums; }
+.lab-panel input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--game-action-primary); }
+.lab-panel .check { grid-template-columns: auto 1fr; justify-items: start; }
+.lab-panel input[type="checkbox"] { accent-color: var(--game-action-primary); }
+
+/* ---- the token tables --------------------------------------------------- */
+.tok-value { display: flex; align-items: center; gap: 10px; }
+.sample {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 22px; border-radius: 4px; font-size: .8rem;
+  outline: 1px solid color-mix(in srgb, var(--game-text-muted) 40%, transparent);
+  outline-offset: -1px;
+}
+
+/* ---- the import box ----------------------------------------------------- */
+.import textarea {
+  width: 100%; min-height: 270px; resize: vertical; display: block;
+  padding: 12px 14px;
+  font-family: var(--mono); font-size: .82rem; line-height: 1.55;
+  color: var(--game-text-primary);
+  background: var(--game-canvas-ground);
+  border: 1px solid var(--game-border-default);
+  border-radius: var(--game-radius-panel);
+}
+.import-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; }
+.import-actions .btn { cursor: pointer; font-family: inherit; }
+.verdict { margin-top: 18px; }
+.verdict-head { margin: 0 0 .35em; font-weight: 600; }
+.verdict-head.good { color: var(--game-status-success); }
+.verdict-head.bad { color: var(--game-status-warning); }
+.verdict-detail { margin: 0; color: var(--game-text-muted); font-size: .95rem; }
+.css-out { max-height: 430px; overflow: auto; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu" data-current="">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html" aria-current="page">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/pinball/" target="_blank" rel="noopener"><strong>Pinball Construction Set</strong><em>Build a table, then play it</em></a>
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/speegeball/" target="_blank" rel="noopener"><strong>Voidcut</strong><em>A tiny JezzBall-inspired game</em></a>
+        <a href="https://wonderful-mushroom-0edd54a0f.7.azurestaticapps.net/" target="_blank" rel="noopener"><strong>STARLINE Foundry</strong><em>Side-scrolling shooter construction set</em></a>
+        <a href="https://rustipede.azurewebsites.net/" target="_blank" rel="noopener"><strong>Rustipede</strong><em>Centipede, in Rust</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="doc">
+  <div class="wrap">
+    <div class="doc-grid">
+
+      <aside class="toc">
+        <h2>On this page</h2>
+        <ol>
+          <li><a href="#what">What this is</a></li>
+          <li><a href="#cabinet">The cabinet</a></li>
+          <li><a href="#halves">Both halves</a></li>
+          <li><a href="#emit">What it emits</a></li>
+          <li><a href="#import">A skin you did not write</a></li>
+          <li><a href="#adopt">What adopting it costs</a></li>
+        </ol>
+      </aside>
+
+      <article>
+        <p class="eyebrow">@ccllc/arcade/skin</p>
+        <h1>Skins</h1>
+        <p class="lede">
+          One object of <span id="count-all">25</span> tokens, and it dresses
+          both halves of a game: the chrome, as CSS custom properties, and the
+          play field, as the colours the renderer assigns to
+          <code>ctx.fillStyle</code>. Pick a skin below and watch a panel and a
+          canvas change together — then paste in a skin file written by somebody
+          you have no reason to trust, and watch what survives.
+        </p>
+
+        <section id="what">
+          <h2>What this is</h2>
+          <p>
+            The cabinet below is a small pretend game: a HUD, a button, two
+            status pills, a select, and a canvas with something moving on it.
+            Nothing in it carries a colour of its own. Every one is a token from
+            the contract, and the whole box is repainted by one call —
+            <code>applySkin(skin, cabinet)</code> for the chrome,
+            <code>skinCanvasColors(skin)</code> for the field.
+          </p>
+          <p>
+            <strong>The cabinet is skinned separately from the page around
+            it.</strong> That is not a trick of the demo; it is what a skin is.
+            <code>applySkin</code> writes custom properties onto whatever
+            element you hand it, so the tokens inside <code>#stage</code> are
+            the demo's and the tokens outside it are the site's — the ones the
+            picker in the top bar sets. Change either and the other stays put.
+            A game that owns its whole page calls <code>useSkin(skin)</code>
+            instead, which does the root element and the browser tab colour in
+            one, and that is what the picker up there is doing.
+          </p>
+          <div class="note">
+            <p>
+              This page imports the real package — no build step, no framework,
+              the same way the skin picker and
+              <a href="playground.html">the playground</a> do. It needs the site
+              to be <em>served</em> (<code>npm run site</code>) rather than
+              opened off the disk, because that import needs a module
+              resolution.
+            </p>
+          </div>
+        </section>
+
+        <section id="cabinet">
+          <h2>The cabinet</h2>
+          <div class="lab">
+            <div class="cab" id="stage">
+              <div class="cab-hud">
+                <span class="cab-title">VOID CUTTER</span>
+                <span class="cab-meta">SKIN <b id="stage-name">Sector</b></span>
+                <span class="cab-pill ok">Online</span>
+                <span class="cab-pill warn">2 lives</span>
+                <button class="btn" type="button" id="stage-pause">Pause</button>
+              </div>
+              <canvas id="stage-canvas" width="1280" height="520" aria-label="A play field drawn entirely in the canvas half of the current skin"></canvas>
+              <div class="cab-foot">
+                <label for="stage-difficulty">Difficulty
+                  <select id="stage-difficulty">
+                    <option>Rookie</option>
+                    <option selected>Veteran</option>
+                    <option>Ace</option>
+                  </select>
+                </label>
+                <label><input type="checkbox" id="stage-labels"> Name the tokens on the field</label>
+                <span class="said" id="stage-note">Starline's lime-and-cyan tactical display</span>
+              </div>
+            </div>
+
+            <div class="roster" id="skin-roster" role="group" aria-label="Built-in skins"></div>
+
+            <form id="derive" class="lab-panel">
+              <fieldset>
+                <legend>A palette from one number</legend>
+                <label><span>Hue</span><span class="val"></span><input type="range" id="hue" min="0" max="359" step="1" value="212"></label>
+                <label class="check"><input type="checkbox" id="light-ground"><span>Light ground</span></label>
+              </fieldset>
+              <fieldset>
+                <legend>Rotations</legend>
+                <label><span>Hazard offset</span><span class="val"></span><input type="range" id="danger-offset" min="0" max="359" step="5" value="285"></label>
+                <label><span>Signal offset</span><span class="val"></span><input type="range" id="alt-offset" min="0" max="359" step="5" value="175"></label>
+              </fieldset>
+            </form>
+          </div>
+
+          <p>
+            The <span id="count-skins">7</span> chips are
+            <code>builtInSkins</code>, and each one is wearing the skin it
+            selects: a chip is an element, and <code>applySkin</code> paints any
+            element you give it. Three of them are the palettes the three games
+            already ship, transcribed onto the token names — which is what the
+            migration to this contract actually was, a rename rather than a
+            redesign.
+          </p>
+          <p>
+            The sliders are <code>deriveSkinFromHue</code>. One number becomes a
+            complete, coherent palette because the hazard and signal colours are
+            not chosen, they are <em>rotations</em> of the hue you picked —
+            <span class="num">+285°</span> and <span class="num">+175°</span> by
+            default, which are SpeegeBall's numbers, tuned by eye and kept.
+            Drag them and you can see why the defaults are the defaults.
+          </p>
+
+          <pre><code class="lang-js">const skin = deriveSkinFromHue(212);      // a whole palette, from one number
+applySkin(skin, cabinet);                 // --game-* on that element and its subtree
+const colors = skinCanvasColors(skin);    // { ground, grid, accent, ... } for the renderer
+ctx.fillStyle = colors.accent;</code></pre>
+        </section>
+
+        <section id="halves">
+          <h2>Both halves</h2>
+          <p>
+            Live values, from the skin the cabinet is wearing right now. The
+            middle column is what the game actually types: a custom property for
+            the chrome, a key on the colours object for the field.
+          </p>
+
+          <h3>Chrome and text — <span id="count-dom">17</span> tokens</h3>
+          <div class="tablewrap">
+            <table class="tight">
+              <thead><tr><th>Token</th><th>Read as</th><th>Value</th></tr></thead>
+              <tbody id="dom-tokens"></tbody>
+            </table>
+          </div>
+
+          <h3>The play field — <span id="count-canvas">8</span> tokens</h3>
+          <p>
+            These are the reason the contract is not just the Skin Lab's. A game
+            draws with <code>ctx.fillStyle</code>, not with CSS, so a skin
+            system that reaches only the DOM leaves the actual game unskinned —
+            a themed menu in front of the same grey battlefield. Tick
+            <em>Name the tokens on the field</em> above to see which mark is
+            which.
+          </p>
+          <div class="tablewrap">
+            <table class="tight">
+              <thead><tr><th>Token</th><th>Read as</th><th>Value</th></tr></thead>
+              <tbody id="canvas-tokens"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="emit">
+          <h2>What it emits</h2>
+          <p>
+            <code>skinToCss</code>, for when the skin is known before the page
+            is — a build step, or a <code>&lt;style&gt;</code> block in the
+            document head. This is the current cabinet, scoped to its own
+            selector, and it updates as you change skins above.
+          </p>
+          <pre class="css-out"><code id="skin-css"></code></pre>
+        </section>
+
+        <section id="import">
+          <h2>A skin you did not write</h2>
+          <p>
+            A skin is a file, so a skin is something a player can send another
+            player. <code>parseSkinFile</code> is the only code in this
+            repository that treats its input as hostile, and this is it working:
+            edit the file, load it, and see exactly what was kept and what was
+            refused.
+          </p>
+          <div class="rule">
+            <p>
+              <strong>What comes back is always a complete skin.</strong>
+              Unknown tokens are dropped, unsafe values are dropped, and what
+              survives is layered over a skin already known to be good — here,
+              whichever one the cabinet is wearing. There is no state in which a
+              game is left holding half a palette.
+            </p>
+          </div>
+
+          <div class="import">
+            <textarea id="skin-file" spellcheck="false" aria-label="A skin file, as JSON"></textarea>
+            <div class="import-actions">
+              <button class="btn" type="button" id="skin-load">Load it</button>
+              <button class="btn ghost" type="button" id="preset-partial">A partial file</button>
+              <button class="btn ghost" type="button" id="preset-hostile">A hostile file</button>
+              <button class="btn ghost" type="button" id="preset-version">The wrong contract</button>
+              <button class="btn ghost" type="button" id="preset-current">The cabinet's own skin</button>
+            </div>
+            <div class="verdict" id="skin-verdict" role="status" aria-live="polite"></div>
+          </div>
+
+          <p>
+            The hostile file is worth reading before you load it. Every value in
+            it is something a skin file could plausibly contain and a stylesheet
+            must not: a value that closes its own declaration and starts a
+            request to somebody's server, a <code>url(javascript:…)</code>, a
+            <code>var()</code> reaching for a token outside the contract, a
+            comment left open, a radius past the cap, a duration long enough to
+            look like a hang, a font family carrying a
+            <code>&lt;/style&gt;</code>, and a token that does not exist. The
+            page still repaints, because the five honest values in it are
+            honest.
+          </p>
+          <p>
+            The rules are worth stating once. A value is rejected if it contains
+            <code>;</code> <code>{</code> <code>}</code>, <code>url(</code>,
+            <code>var(</code>, <code>expression(</code> or <code>@import</code>,
+            or runs past its length cap; then it must satisfy its declared type
+            — a colour and a shadow are checked against
+            <code>CSS.supports</code>, a dimension is pixels up to 64, a
+            duration is milliseconds up to 2000, and a font family may only be
+            letters, digits, spaces, commas, quotes and hyphens. A file
+            declaring a contract version other than
+            <span id="contract-version">2</span> is refused whole, because a
+            skin from an older contract is not a skin with some tokens missing —
+            it is a file whose token names may mean something else.
+          </p>
+          <p>
+            Point the same guards at any imported <em>document</em>, not just at
+            skins: <code>isValidTokenValue</code> and
+            <code>isSafeCssValue</code> are exported for that reason. A level
+            file that carries a colour is exactly as untrusted as a skin file.
+          </p>
+        </section>
+
+        <section id="adopt">
+          <h2>What adopting it costs</h2>
+          <p>
+            Rename. A game that already keeps <code>--ink</code>,
+            <code>--muted</code>, <code>--panel</code> and <code>--line</code>
+            in a <code>:root</code> block — which all three of ours did — moves
+            those values onto the token names and gets the roster, the hue
+            slider, the import path and the canvas half for free. The three
+            games' own palettes are in the roster above precisely because that
+            migration is a transcription, and each game still looks like itself.
+          </p>
+          <p>
+            The one rule it brings with it: <strong>no colour may be
+            hard-coded anywhere</strong>, or the light skin comes out
+            unreadable. This site keeps that rule — every colour in
+            <code>site.css</code> is a token, tints are <code>color-mix</code>
+            against one, and <code>Paper &amp; Ink</code> is in the roster to
+            make a breach obvious the moment it happens.
+          </p>
+          <p>
+            The API in full is in
+            <a href="docs/PACKAGE-ARCADE.html#skin">the arcade package reference</a>.
+          </p>
+        </section>
+
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>1.3.2</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://ccllc.visualstudio.com/Games/_git/GameBase">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+<script type="module" src="assets/skin-demo.js"></script>
+</body>
+</html>

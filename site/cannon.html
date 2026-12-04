@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cannon siege — GameBase</title>
+<meta name="description" content="The cannon genre pack in @ccllc/arcade/cannon, live: materials, impulse damage, TNT chains, targets, turns, and a playable round over the rigid-body engine.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+<style>
+#cannon-demo { margin-top: 18px; border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel); overflow: hidden; background: var(--game-surface-sunken); }
+#cannon-demo canvas { display: block; outline: none; }
+#cannon-demo canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--game-action-primary); }
+.demo-fallback { margin-top: 18px; padding: 14px 16px; border: 1px dashed var(--game-border-default); border-radius: var(--game-radius-panel); color: var(--game-text-muted); }
+#cannon-demo:not(:empty) + .demo-fallback { display: none; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu" data-current="">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html" aria-current="page">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/pinball/" target="_blank" rel="noopener"><strong>Pinball Construction Set</strong><em>Build a table, then play it</em></a>
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/speegeball/" target="_blank" rel="noopener"><strong>Voidcut</strong><em>A tiny JezzBall-inspired game</em></a>
+        <a href="https://wonderful-mushroom-0edd54a0f.7.azurestaticapps.net/" target="_blank" rel="noopener"><strong>STARLINE Foundry</strong><em>Side-scrolling shooter construction set</em></a>
+        <a href="https://rustipede.azurewebsites.net/" target="_blank" rel="noopener"><strong>Rustipede</strong><em>Centipede, in Rust</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="doc">
+  <div class="wrap">
+    <div class="doc-grid">
+
+      <aside class="toc">
+        <h2>On this page</h2>
+        <ol>
+          <li><a href="#what">What it is</a></li>
+          <li><a href="#demo">Play it</a></li>
+          <li><a href="#damage">Damage is the event stream</a></li>
+          <li><a href="#consuming">Consuming it</a></li>
+        </ol>
+      </aside>
+
+      <article>
+        <p class="eyebrow">@ccllc/arcade/cannon</p>
+        <h1>Cannon siege</h1>
+        <p class="lede">
+          Artillery versus arrangement: a cannon, a keep built from materials,
+          shots that are spent, targets that must fall — Angry Birds' shape
+          without being Angry Birds. The round below runs the real module over
+          <a href="arcade.html#physics">the rigid-body engine</a> it was built for.
+        </p>
+
+        <section id="what">
+          <h2>What it is</h2>
+          <p>
+            The genre layer the physics module shipped without. The engine
+            owns motion — stacking, toppling, impacts, sleeping, radial
+            blasts — and this package owns the game: five materials
+            (<code>wood</code>, <code>stone</code>, <code>glass</code>,
+            <code>metal</code>, <code>tnt</code>) a level may re-tune but
+            never extend, aim as one vector — the angle points the barrel,
+            clamped to the cannon's arc through its centre so a left-facing
+            emplacement crosses ±π safely, and the magnitude is the charge —
+            one ball in flight at a time, turns that pass when the shot
+            resolves, score, and both endings. A level is a
+            <code>core/document</code>: envelope, refusals, share links, a
+            download that names itself.
+          </p>
+        </section>
+
+        <section id="demo">
+          <h2>Play it</h2>
+          <p>
+            Click the field, then aim with the pointer — distance from the
+            cannon is the charge — and click to fire. Break both gold-ringed
+            targets inside eight shots. The cellar charge is the fun:
+            <kbd>R</kbd> restarts.
+          </p>
+          <div id="cannon-demo"></div>
+          <p class="demo-fallback">
+            The demo did not load. It needs the site to be <em>served</em> —
+            <code>npm run site</code> — because it imports the engine straight
+            out of <code>packages/arcade</code>; there is no bundle to fall
+            back to, which is the same stance as the skin picker.
+          </p>
+        </section>
+
+        <section id="damage">
+          <h2>Damage is the event stream</h2>
+          <p>
+            The engine reports a contact once, on the first step a pair
+            touches, carrying the hit's impulse — resting contact stays
+            silent. Damage is that stream read literally: impulses above a
+            bruise floor accumulate per block, past the material's strength
+            the block breaks, and a tower sitting still takes no damage,
+            ever, by construction. TNT ignores the ledger and asks one
+            question — was any single hit harder than its threshold? A blast
+            is a damage event as well as a launch, and a charge caught in one
+            chains <em>in the same step</em>, so a chain's shape belongs to
+            the level, not the debris. A target knocked off the field counts
+            as destroyed, which is the classic it sounds like.
+          </p>
+          <p>
+            Deterministic across machines, like every world here: the engine
+            is pinned arithmetic with rotation through <code>core/trig</code>,
+            the aim stick is quantized at the edge, and
+            <code>snapshot()</code>/<code>restore()</code> carry the physics
+            snapshot inside the genre's — so rollback
+            <a href="coop.html">co-op</a> needs nothing retrofitted.
+          </p>
+        </section>
+
+        <section id="consuming">
+          <h2>Consuming it</h2>
+          <pre><code>import { createSiege, emptyCannonLevel, makeCannonBlock } from "@ccllc/arcade/cannon";
+
+const level = emptyCannonLevel("First Keep");
+level.blocks.push(makeCannonBlock("glass", 543, 230, { target: true }));
+
+const siege = createSiege(level);              // normalizes for itself
+siege.step(1 / 120, [{ aim, fire }]);          // one CannonInput per seat
+for (const body of siege.physics.bodies)       // draw them however you like
+  render(body, siege.blockInfo(body.id));
+siege.drainEvents();                           // fired, hit, broke, detonated, won, lost</code></pre>
+          <p>
+            <code>defineCannonFormat</code> is the level as a save file and a
+            share link; <code>createCannonRecorder</code>/<code>replaySiege</code>
+            are replays over <code>net/input-log</code> — one <code>fire</code>
+            bit and one quantized <code>aim</code> channel per seat. Or skip
+            the wiring: <a href="gamemaker.html">GameMaker</a> generates a
+            project with this demo in it from the <code>genre.cannon</code>
+            selection.
+          </p>
+        </section>
+
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://ccllc.visualstudio.com/Games/_git/GameBase">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+<script type="module" src="assets/cannon-demo.js"></script>
+</body>
+</html>

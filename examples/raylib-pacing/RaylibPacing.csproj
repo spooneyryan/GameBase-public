@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The native pacing probe: the browser demo's twin (pacing-demo.html at the
+    repository root), built the way a native GameBase shell would be built —
+    Raylib-cs over NativeAOT — so browser and native can be compared on
+    identical content: same scene, same interpolation, same instrumentation.
+
+    Deliberately NOT in GameBase.sln and not packable: this is a prototype
+    answering two questions (how small is the exe, how solid is the pacing),
+    not a product. If a native shell graduates, it gets its own plan.
+
+    Publish with:
+      dotnet publish -c Release -r win-x64
+    NativeAOT needs the Visual Studio C++ build tools (the linker). Without
+    them, drop PublishAot and you still get a trimmed self-contained build —
+    bigger on disk, same pacing behaviour.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>PacingProbe</AssemblyName>
+    <RootNamespace>RaylibPacing</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <StripSymbols>true</StripSymbols>
+    <OptimizationPreference>Speed</OptimizationPreference>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Raylib-cs" Version="7.0.1" />
+  </ItemGroup>
+
+</Project>

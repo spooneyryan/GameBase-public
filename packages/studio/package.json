@@ -1,0 +1,71 @@
+{
+  "name": "@ccllc/studio",
+  "version": "2.0.47",
+  "description": "React authoring surfaces for the Chris and Ryan browser games: raster and vector sprite editors, the bullet-pattern designer, and the sound-effect designer — each editing a document format that @ccllc/arcade defines.",
+  "keywords": [
+    "sprite",
+    "editor",
+    "raster",
+    "vector",
+    "react",
+    "canvas",
+    "bullet-pattern",
+    "sfx",
+    "synthesizer"
+  ],
+  "license": "UNLICENSED",
+  "private": false,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://ccllc.visualstudio.com/Games/_git/GameBase",
+    "directory": "packages/studio"
+  },
+  "//build": "The first package here that is React, and therefore the first that CANNOT follow arcade's no-build-step rule: JSX has to be compiled, so this builds with tsc to dist/ the way coop does. The flip side of that choice is spelled out in the README -- the import-map games cannot consume this package at all, and that is accepted rather than accidental. The parts a non-React consumer might want (the shape renderer) are deliberately in their own subpath, ./render, which imports no React.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "default": "./dist/render.js"
+    },
+    "./styles.css": "./styles.css",
+    "./package.json": "./package.json"
+  },
+  "//styles": "styles.css ships uncompiled at the package root, not in dist -- there is no CSS toolchain here and inventing one for forty lines would be all ceremony. It is an export rather than something injected at runtime because the host app decides when and whether the editor's look loads, and because injecting styles from a component is the kind of global side effect the rest of this repository goes out of its way to avoid.",
+  "files": [
+    "dist",
+    "styles.css",
+    "README.md"
+  ],
+  "sideEffects": [
+    "./styles.css"
+  ],
+  "publishConfig": {
+    "registry": "https://pkgs.dev.azure.com/ccllc/Games/_packaging/GameBase/npm/registry/",
+    "access": "restricted"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "prepublishOnly": "npm run build",
+    "//pretest": "Tests run against dist, not src, so a test pass is also a statement that the published artifact works -- the same lesson the journal records about verifying against the real package instead of a path alias.",
+    "pretest": "npm run build",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "//peerDependencies": "react is a peer, never a dependency: two copies of React in one page is a hard runtime error, so the host must own the copy. @ccllc/arcade is a peer for the same one-copy reason -- this package edits documents that shmup defines and validates, and the types must be the host's types. The range is deliberately unbounded, and that is npm semantics rather than carelessness: a prerelease like 1.3.2-dev.99 satisfies NO bounded range that does not name its exact base version, so '>=1.3.1 <2' rejected every dev-channel build -- the channel this repository verifies releases through. The real floor is 1.3.1 for the sprite types, 1.3.2 for the pattern types and 1.3.3 for the sfx types; it lives here and in the README, which is where a floor npm cannot express has to live.",
+  "peerDependencies": {
+    "@ccllc/arcade": "*",
+    "react": ">=19"
+  },
+  "devDependencies": {
+    "@ccllc/arcade": "*",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.6.3"
+  }
+}

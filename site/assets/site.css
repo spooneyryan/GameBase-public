@@ -1,0 +1,565 @@
+/* The GameBase site.
+ *
+ * The colours are not invented here. Every one of them is a token from the skin
+ * contract in @ccllc/arcade/skin -- the same names a game gets from
+ * `applySkin` -- so the site is skinned by the library it documents. The values
+ * below are the `workshop` built-in (Pinball Construction Set's palette), which
+ * is `defaultSkin`; skin-picker.js swaps them at runtime by calling the real
+ * `applySkin` from the package, which writes these same custom properties onto
+ * the root element and wins over this block.
+ *
+ * That is also the constraint: nothing in here may hard-code a colour, or the
+ * light skins come out unreadable. Tints are `color-mix` against a token.
+ */
+
+:root {
+  /* --- the DOM half of the contract --- */
+  --game-surface-canvas: #07070a;
+  --game-surface-panel: #111117;
+  --game-surface-raised: #12151c;
+  --game-text-primary: #f5f7ff;
+  --game-text-muted: #9699aa;
+  --game-border-default: #30303b;
+  --game-action-primary: #42f5ec;
+  --game-action-primaryHover: #7ffff7;
+  --game-action-onPrimary: #07070a;
+  --game-status-success: #66f59a;
+  --game-status-warning: #f8f06b;
+  --game-radius-control: 8px;
+  --game-radius-panel: 8px;
+  --game-shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.35);
+  --game-font-display: Impact, "Arial Black", "Segoe UI", sans-serif;
+  --game-font-body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --game-motion-fast: 150ms;
+
+  /* --- the canvas half: the play field, and here the artwork --- */
+  --game-canvas-ground: #07070a;
+  --game-canvas-grid: rgba(122, 139, 165, 0.055);
+  --game-canvas-accent: #42f5ec;
+  --game-canvas-accentBright: #ff45df;
+  --game-canvas-danger: #ff45df;
+  --game-canvas-alt: #8c6cff;
+  --game-canvas-dim: #575b6d;
+  --game-canvas-ink: #f5f7ff;
+
+  /* --- the site's own layout scale, which no skin gets a say in --- */
+  --mono: ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  --page: 1140px;
+  --gap: 24px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Held for one frame while a skin is applied, and it is not cosmetic.
+ * A transition on a property whose value is a custom property gets stuck on its
+ * old value in Chrome when the custom property is what changed -- a hovered-fade
+ * button keeps the previous skin's fill for good. Suppressing transitions across
+ * the swap makes the new palette land in one step, which is what a skin switch
+ * should look like anyway. skins.js adds and removes it. */
+html.skin-swapping, html.skin-swapping *, html.skin-swapping *::before, html.skin-swapping *::after {
+  transition: none !important;
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+
+body {
+  margin: 0;
+  background: var(--game-surface-canvas);
+  color: var(--game-text-primary);
+  font-family: var(--game-font-body);
+  font-size: 16.5px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The grid token is a whisper by design -- it is meant to sit under a play
+   field, not a page -- so it is laid over a wash of the accent to read at all. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 620px at 15% -10%, color-mix(in srgb, var(--game-action-primary) 9%, transparent), transparent 70%),
+    radial-gradient(900px 520px at 100% 0%, color-mix(in srgb, var(--game-canvas-danger) 7%, transparent), transparent 65%),
+    repeating-linear-gradient(to right, var(--game-canvas-grid) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(to bottom, var(--game-canvas-grid) 0 1px, transparent 1px 48px);
+}
+
+a { color: var(--game-action-primary); text-decoration-color: color-mix(in srgb, var(--game-action-primary) 45%, transparent); text-underline-offset: 3px; }
+a:hover { color: var(--game-action-primaryHover); }
+
+h1, h2, h3, h4 { line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 .5em; }
+h1 { font-size: clamp(2rem, 4.4vw, 3rem); }
+h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); margin-top: 0; }
+h3 { font-size: 1.22rem; margin-top: 2.2em; }
+h4 { font-size: 1.02rem; margin-top: 1.8em; }
+p { margin: 0 0 1em; }
+hr { border: 0; border-top: 1px solid var(--game-border-default); margin: 3rem 0; }
+
+code, kbd, samp { font-family: var(--mono); font-size: .88em; }
+:not(pre) > code {
+  background: color-mix(in srgb, var(--game-action-primary) 10%, var(--game-surface-panel));
+  border: 1px solid color-mix(in srgb, var(--game-border-default) 70%, transparent);
+  border-radius: 5px;
+  padding: .1em .38em;
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute; left: -9999px; top: 0; z-index: 20;
+  background: var(--game-action-primary); color: var(--game-action-onPrimary);
+  padding: .6em 1em; border-radius: 0 0 var(--game-radius-control) 0;
+}
+.skip:focus { left: 0; }
+
+/* ---------------------------------------------------------------- top bar -- */
+
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: var(--gap);
+  padding: 12px max(20px, calc((100vw - var(--page)) / 2));
+  background: color-mix(in srgb, var(--game-surface-canvas) 82%, transparent);
+  border-bottom: 1px solid var(--game-border-default);
+  backdrop-filter: blur(12px);
+}
+
+.brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-weight: 700; font-size: 1.06rem; letter-spacing: -0.02em; }
+.brand img { display: block; }
+.brand em { font-style: normal; color: var(--game-action-primary); }
+
+.topbar nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.topbar nav a {
+  color: var(--game-text-muted); text-decoration: none;
+  padding: .35em .7em; border-radius: var(--game-radius-control);
+  font-size: .93rem; font-weight: 500;
+  transition: color var(--game-motion-fast), background-color var(--game-motion-fast);
+}
+.topbar nav a:hover { color: var(--game-text-primary); background: var(--game-surface-raised); }
+.topbar nav a[aria-current="page"] { color: var(--game-action-primary); background: color-mix(in srgb, var(--game-action-primary) 12%, transparent); }
+
+/* The four live-demo pages fold into one dropdown: nine flat links wrapped
+   the bar onto a second row (Ryan, 2026-08-18), and the next designer would
+   have made it three. A <details> so it works with no JS at all; site.js
+   only adds close-on-outside-click. data-current marks the menu when one of
+   its pages is the open one. */
+.nav-menu { position: relative; }
+.nav-menu summary {
+  list-style: none; cursor: pointer; user-select: none;
+  color: var(--game-text-muted);
+  padding: .35em .7em; border-radius: var(--game-radius-control);
+  font-size: .93rem; font-weight: 500;
+  transition: color var(--game-motion-fast), background-color var(--game-motion-fast);
+}
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu summary::after { content: " ▾"; font-size: .8em; opacity: .7; }
+.nav-menu summary:hover, .nav-menu[open] summary { color: var(--game-text-primary); background: var(--game-surface-raised); }
+.nav-menu[data-current] summary { color: var(--game-action-primary); background: color-mix(in srgb, var(--game-action-primary) 12%, transparent); }
+.nav-menu-panel {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 20;
+  display: grid; gap: 2px; min-width: 185px; padding: 6px;
+  background: var(--game-surface-panel);
+  border: 1px solid var(--game-border-default);
+  border-radius: var(--game-radius-panel);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--game-surface-canvas) 55%, transparent);
+}
+.nav-menu-panel a { display: block; }
+
+/* The skin picker only exists once the module loads -- it needs the real
+   `builtInSkins` from the package -- so it must cost nothing when it does not. */
+.skinpick { display: flex; align-items: center; gap: 6px; }
+.skinpick-label {
+  font-family: var(--mono); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--game-text-muted);
+}
+/* Two rows on a narrow screen: brand and the picker, then the nav across the
+   full width. In one row the picker is what pushes the page into a horizontal
+   scroll, and a docs site that slides sideways under your thumb is broken. */
+@media (max-width: 720px) {
+  html { scroll-padding-top: 104px; }
+  .skinpick-label { display: none; }
+  .topbar { flex-wrap: wrap; gap: 8px 12px; padding-left: 16px; padding-right: 16px; }
+  .topbar #skin-picker { order: 2; margin-left: auto; }
+  /* One scrolling row rather than two wrapped ones: four wrapped links make a
+     142px sticky header, which on a 375px screen is a third of the page. */
+  .topbar nav {
+    order: 3; width: 100%; margin-left: 0;
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  }
+  .topbar nav::-webkit-scrollbar { display: none; }
+  .topbar nav a { white-space: nowrap; }
+  /* Inside the scrolling row an absolute panel would be clipped by the nav's
+     overflow, so anchor it to the (sticky, therefore positioned) topbar
+     instead and let it span the bar's width. */
+  .nav-menu { position: static; }
+  .nav-menu summary { white-space: nowrap; }
+  .nav-menu-panel { left: 16px; right: 16px; top: 100%; min-width: 0; }
+}
+.skinpick select {
+  font: inherit; font-size: .86rem;
+  color: var(--game-text-muted);
+  background: var(--game-surface-raised);
+  border: 1px solid var(--game-border-default);
+  border-radius: var(--game-radius-control);
+  padding: .3em 1.6em .3em .55em;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 12px top 55%, right 7px top 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.skinpick select:hover { color: var(--game-text-primary); }
+
+/* ------------------------------------------------------------------ layout -- */
+
+main { display: block; }
+.wrap { width: 100%; max-width: var(--page); margin: 0 auto; padding: 0 20px; }
+/* Bands on the landing page. Doc pages override this below: what reads as
+   rhythm between full-bleed bands reads as dead air between paragraphs. */
+section { padding: clamp(40px, 5.5vw, 68px) 0; }
+section > .wrap > h2 + .lede { margin-top: -.4em; }
+.lede { color: var(--game-text-muted); font-size: 1.08rem; max-width: 72ch; }
+
+.eyebrow {
+  font-family: var(--mono); font-size: .74rem; font-weight: 600;
+  letter-spacing: .18em; text-transform: uppercase;
+  color: var(--game-action-primary);
+  margin: 0 0 .8em;
+}
+
+/* -------------------------------------------------------------------- hero -- */
+
+.hero { padding: clamp(46px, 8vw, 96px) 0 clamp(36px, 5vw, 60px); }
+.hero .lockup { width: min(360px, 84vw); height: auto; display: block; margin-bottom: 28px; }
+.hero h1 { max-width: 26ch; font-size: clamp(1.85rem, 4.2vw, 2.9rem); }
+.hero h1 .split { color: var(--game-text-muted); }
+.hero .lede { font-size: 1.16rem; max-width: 62ch; }
+
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 0; }
+.btn {
+  display: inline-flex; align-items: center; gap: .5em;
+  padding: .68em 1.15em;
+  border-radius: var(--game-radius-control);
+  font-weight: 600; font-size: .96rem; text-decoration: none;
+  border: 1px solid var(--game-action-primary);
+  background: var(--game-action-primary); color: var(--game-action-onPrimary);
+  transition: background-color var(--game-motion-fast), transform var(--game-motion-fast);
+}
+.btn:hover { background: var(--game-action-primaryHover); color: var(--game-action-onPrimary); transform: translateY(-1px); }
+.btn.ghost { background: transparent; color: var(--game-text-primary); border-color: var(--game-border-default); }
+.btn.ghost:hover { background: var(--game-surface-raised); border-color: var(--game-action-primary); color: var(--game-text-primary); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 30px 0 0; padding: 0; list-style: none; }
+.chips li {
+  font-family: var(--mono); font-size: .78rem;
+  color: var(--game-text-muted);
+  border: 1px solid var(--game-border-default);
+  border-radius: 999px;
+  padding: .3em .8em;
+  background: color-mix(in srgb, var(--game-surface-panel) 70%, transparent);
+}
+.chips b { color: var(--game-text-primary); font-weight: 600; }
+
+/* The public landing page is organized around a creator's journey rather than
+   package internals. These small additions give that journey visible stages
+   while continuing to use the same card and skin-token vocabulary as the rest
+   of the site. */
+.promise-chips li { font-family: var(--game-font-body); font-size: .82rem; }
+.overview-grid, .feature-grid, .steps-grid, .examples-grid, .benefits-grid { margin-top: 32px; }
+.step-number {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; margin-bottom: 16px;
+  border: 1px solid color-mix(in srgb, var(--game-action-primary) 55%, var(--game-border-default));
+  border-radius: 999px;
+  color: var(--game-action-primary); background: color-mix(in srgb, var(--game-action-primary) 9%, transparent);
+  font-family: var(--mono); font-size: .78rem; font-weight: 700;
+}
+.steps-grid .card pre { margin-top: auto; margin-bottom: 0; }
+.first-run { margin-top: 28px; }
+.journey-list { list-style: none; counter-reset: journey; margin: 24px 0; padding: 0; }
+.journey-list li {
+  counter-increment: journey;
+  position: relative; min-height: 46px; padding: 0 0 22px 54px;
+  color: var(--game-text-muted);
+}
+.journey-list li::before {
+  content: counter(journey);
+  position: absolute; top: -4px; left: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px;
+  border: 1px solid color-mix(in srgb, var(--game-action-primary) 55%, var(--game-border-default));
+  border-radius: 999px;
+  color: var(--game-action-primary); background: color-mix(in srgb, var(--game-action-primary) 9%, transparent);
+  font-family: var(--mono); font-size: .78rem; font-weight: 700;
+}
+.journey-list strong { display: block; color: var(--game-text-primary); }
+#features, #examples, .final-cta {
+  background: color-mix(in srgb, var(--game-surface-panel) 48%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--game-border-default) 65%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--game-border-default) 65%, transparent);
+}
+.benefits-grid > div {
+  padding: 24px;
+  border-top: 2px solid var(--game-action-primary);
+  background: color-mix(in srgb, var(--game-surface-panel) 68%, transparent);
+}
+.benefits-grid h3:first-child { margin-top: 0; }
+.final-cta .wrap { max-width: 880px; text-align: center; }
+.final-cta .lede { margin-left: auto; margin-right: auto; }
+.final-cta .cta { justify-content: center; }
+
+/* ------------------------------------------------------------------- cards -- */
+
+.grid { display: grid; gap: var(--gap); }
+.grid.three { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.card {
+  display: flex; flex-direction: column;
+  background: color-mix(in srgb, var(--game-surface-panel) 88%, transparent);
+  border: 1px solid var(--game-border-default);
+  border-radius: var(--game-radius-panel);
+  padding: 24px;
+}
+.card.link { text-decoration: none; color: inherit; transition: border-color var(--game-motion-fast), transform var(--game-motion-fast), box-shadow var(--game-motion-fast); }
+.card.link:hover { border-color: var(--game-action-primary); transform: translateY(-2px); box-shadow: var(--game-shadow-panel); color: inherit; }
+.card h3 { margin-top: 0; font-family: var(--mono); font-size: 1.05rem; letter-spacing: -0.01em; word-break: break-word; }
+.card p { color: var(--game-text-muted); font-size: .96rem; }
+.card p:last-of-type { margin-bottom: 0; }
+.card .more { margin-top: auto; padding-top: 18px; font-weight: 600; font-size: .93rem; color: var(--game-action-primary); }
+/* A plain card's own link line: the cards on the Features page that have a
+   page to send you to, without the whole card becoming one link. */
+.card .more-line { margin-top: auto; padding-top: 14px; font-weight: 600; font-size: .93rem; }
+/* The line under the overview's feature grid that points at the list of everything. */
+.feature-map { margin-top: 28px; color: var(--game-text-muted); max-width: 72ch; }
+
+.tag {
+  display: inline-block; font-family: var(--mono); font-size: .7rem; font-weight: 600;
+  letter-spacing: .1em; text-transform: uppercase;
+  padding: .25em .6em; border-radius: 4px; margin-bottom: 14px;
+  color: var(--game-action-onPrimary); background: var(--game-action-primary);
+}
+.tag.nuget { background: var(--game-canvas-alt); color: var(--game-surface-canvas); }
+.tag.ghost { background: transparent; color: var(--game-text-muted); border: 1px solid var(--game-border-default); }
+
+/* ------------------------------------------------------- code and callouts -- */
+
+pre {
+  margin: 1.2em 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  background: var(--game-canvas-ground);
+  border: 1px solid var(--game-border-default);
+  border-radius: var(--game-radius-panel);
+  font-family: var(--mono);
+  font-size: .855rem;
+  line-height: 1.62;
+  tab-size: 2;
+}
+pre code { font-size: inherit; }
+figure { margin: 1.4em 0; }
+figure pre { margin: 0; }
+figcaption {
+  font-family: var(--mono); font-size: .76rem; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--game-text-muted);
+  border: 1px solid var(--game-border-default); border-bottom: 0;
+  border-radius: var(--game-radius-panel) var(--game-radius-panel) 0 0;
+  background: var(--game-surface-panel);
+  padding: .5em 14px;
+}
+figcaption + pre,
+figcaption + .codeblock pre { border-radius: 0 0 var(--game-radius-panel) var(--game-radius-panel); }
+
+/* site.js wraps every <pre> so the copy button does not scroll away with the
+   long line it exists to help you copy. The wrapper has no border and no
+   padding, so the margins of the <pre> still collapse through it. */
+.codeblock { position: relative; }
+.codeblock:hover .copy, .copy:focus-visible { opacity: 1; }
+.copy {
+  position: absolute; top: 8px; right: 8px;
+  font-family: var(--mono); font-size: .72rem; letter-spacing: .06em;
+  color: var(--game-text-muted);
+  background: var(--game-surface-raised);
+  border: 1px solid var(--game-border-default);
+  border-radius: 5px;
+  padding: .25em .55em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--game-motion-fast), color var(--game-motion-fast);
+}
+.copy:hover { color: var(--game-action-primary); border-color: var(--game-action-primary); }
+
+.tok-comment { color: var(--game-text-muted); font-style: italic; }
+.tok-string { color: var(--game-status-success); }
+.tok-number { color: var(--game-canvas-alt); }
+.tok-keyword { color: var(--game-canvas-danger); }
+.tok-call { color: var(--game-action-primary); }
+
+.note, .warn, .rule {
+  margin: 1.6em 0;
+  padding: 16px 18px;
+  border-radius: var(--game-radius-panel);
+  border: 1px solid var(--game-border-default);
+  border-left-width: 3px;
+  background: color-mix(in srgb, var(--game-surface-panel) 75%, transparent);
+  font-size: .97rem;
+}
+.note { border-left-color: var(--game-action-primary); }
+.warn { border-left-color: var(--game-status-warning); }
+.rule { border-left-color: var(--game-canvas-danger); }
+.note > :last-child, .warn > :last-child, .rule > :last-child { margin-bottom: 0; }
+.note strong, .warn strong, .rule strong { color: var(--game-text-primary); }
+
+blockquote {
+  margin: 1.6em 0;
+  padding-left: 20px;
+  border-left: 3px solid var(--game-action-primary);
+  color: var(--game-text-primary);
+  font-size: 1.08rem;
+}
+blockquote p:last-child { margin-bottom: 0; }
+
+/* ------------------------------------------------------------------ tables -- */
+
+.tablewrap { overflow-x: auto; margin: 1.4em 0; border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel); }
+table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+thead th {
+  text-align: left; font-size: .74rem; letter-spacing: .12em; text-transform: uppercase;
+  font-family: var(--mono); font-weight: 600;
+  color: var(--game-text-muted);
+  background: var(--game-surface-panel);
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+tbody td, tbody th { padding: 11px 14px; border-top: 1px solid var(--game-border-default); vertical-align: top; text-align: left; }
+tbody th { font-weight: 600; white-space: nowrap; }
+tbody tr:hover { background: color-mix(in srgb, var(--game-surface-raised) 55%, transparent); }
+td code, th code { white-space: nowrap; }
+table.tight td, table.tight th { padding: 8px 14px; }
+.num { font-family: var(--mono); text-align: right; white-space: nowrap; }
+.good { color: var(--game-status-success); font-weight: 600; }
+.bad { color: var(--game-status-warning); font-weight: 600; }
+
+/* ------------------------------------------------------------- doc + aside -- */
+
+.doc { padding: 40px 0 80px; }
+/* Sections inside an article are headed text blocks, not bands; the band
+   padding above gave them up to 168px of air between neighbours (Ryan,
+   2026-08-18: "excessive", and it was). 24px each side reads as prose. */
+.doc section { padding: 24px 0; }
+.doc-grid { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 56px; align-items: start; }
+.doc-grid > article { min-width: 0; }
+.doc-grid > article > h1 { margin-top: 0; }
+.doc-grid > article > .lede { font-size: 1.12rem; margin-bottom: 2em; }
+
+.toc { position: sticky; top: 88px; max-height: calc(100vh - 110px); overflow-y: auto; font-size: .9rem; }
+.toc h2 {
+  font-family: var(--mono); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--game-text-muted); margin: 0 0 .9em;
+}
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: .3em 0 .3em 12px; color: var(--game-text-muted); text-decoration: none; border-left: 2px solid var(--game-border-default); }
+.toc a:hover { color: var(--game-text-primary); border-left-color: var(--game-action-primary); }
+.toc a.on { color: var(--game-action-primary); border-left-color: var(--game-action-primary); }
+.toc .sub a { padding-left: 26px; font-size: .95em; }
+.toc-details { display: none; }
+
+@media (max-width: 1000px) {
+  .doc-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .toc { display: none; }
+  .toc-details {
+    display: block; margin: 0 0 2.5em;
+    border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel);
+    background: var(--game-surface-panel); padding: 12px 16px;
+  }
+  .toc-details summary { cursor: pointer; font-weight: 600; }
+  .toc-details ol { list-style: none; padding: 12px 0 0; margin: 0; columns: 2; column-gap: 24px; font-size: .93rem; }
+  .toc-details a { color: var(--game-text-muted); text-decoration: none; display: block; padding: .25em 0; }
+}
+@media (max-width: 560px) {
+  .toc-details ol { columns: 1; }
+}
+
+/* --------------------------------------------------------- api reference -- */
+
+.api { margin: 1.4em 0 2.5em; }
+.api-item { padding: 18px 0; border-top: 1px solid var(--game-border-default); }
+.api-item:last-child { border-bottom: 1px solid var(--game-border-default); }
+.api-item > h4 { margin: 0 0 .6em; font-family: var(--mono); font-size: 1rem; color: var(--game-text-primary); }
+.api-item > h4 .kind {
+  font-family: var(--game-font-body); font-size: .68rem; font-weight: 600;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--game-text-muted);
+  border: 1px solid var(--game-border-default); border-radius: 4px;
+  padding: .15em .45em; margin-left: .6em; vertical-align: 2px;
+}
+.api-item > p { margin: 0 0 .6em; color: var(--game-text-muted); font-size: .95rem; }
+.api-item > p:last-child { margin-bottom: 0; }
+.api-item pre { margin: .4em 0 .9em; }
+
+.modhead {
+  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  margin-top: 3.4em; padding-bottom: .5em;
+  border-bottom: 1px solid var(--game-border-default);
+}
+.modhead h3 { margin: 0; font-family: var(--mono); }
+.modhead .from { font-size: .82rem; color: var(--game-text-muted); font-family: var(--mono); }
+
+/* -------------------------------------------------------------- misc bits -- */
+
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 1.4em 0; font-size: .95rem; }
+.kv dt { font-family: var(--mono); color: var(--game-text-muted); font-size: .88rem; }
+.kv dd { margin: 0; }
+
+.hooklist { list-style: none; padding: 0; margin: 1.4em 0; }
+.hooklist li { padding: 12px 0 12px 0; border-top: 1px solid var(--game-border-default); }
+.hooklist li:last-child { border-bottom: 1px solid var(--game-border-default); }
+.hooklist code:first-child { color: var(--game-action-primary); }
+.hooklist p { margin: .35em 0 0; color: var(--game-text-muted); font-size: .95rem; }
+
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 1em 0 1.6em; padding: 0; list-style: none; }
+.pill-row li {
+  font-family: var(--mono); font-size: .82rem;
+  border: 1px solid var(--game-border-default); border-radius: var(--game-radius-control);
+  padding: .25em .6em; color: var(--game-text-primary);
+  background: color-mix(in srgb, var(--game-surface-panel) 70%, transparent);
+}
+
+.anchor { color: var(--game-text-muted); text-decoration: none; opacity: 0; margin-left: .4em; font-weight: 400; }
+h2:hover .anchor, h3:hover .anchor, h4:hover .anchor { opacity: 1; }
+
+footer {
+  border-top: 1px solid var(--game-border-default);
+  padding: 40px 0 56px;
+  color: var(--game-text-muted);
+  font-size: .92rem;
+}
+footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; }
+footer nav { display: flex; gap: 18px; flex-wrap: wrap; margin-left: auto; }
+footer a { color: var(--game-text-muted); }
+footer a:hover { color: var(--game-action-primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition-duration: 0ms !important; }
+  .btn:hover, .card.link:hover { transform: none; }
+}
+
+/* The Games menu.
+   Its links carry a name and a one-line description, unlike the demo menu's
+   bare labels, because these leave the site: a visitor deciding whether to
+   open Rustipede in a new tab deserves to know what it is first. */
+.games-menu .nav-menu-panel { min-width: 265px; }
+.games-menu .nav-menu-panel a { padding: 6px 9px; border-radius: var(--game-radius-panel); }
+.games-menu .nav-menu-panel a strong { display: block; font-weight: 600; }
+.games-menu .nav-menu-panel a em {
+  display: block; margin-top: 1px;
+  color: var(--game-text-muted); font-size: .82em; font-style: normal; line-height: 1.35;
+}
+.games-menu .nav-menu-panel a:hover { background: var(--game-surface-raised); }
+.games-menu .nav-menu-panel a:hover em { color: var(--game-text-secondary, var(--game-text-muted)); }
+/* They open in a new tab, and saying so is cheaper than surprising somebody. */
+.games-menu .nav-menu-panel a strong::after { content: " ↗"; opacity: .45; font-weight: 400; }

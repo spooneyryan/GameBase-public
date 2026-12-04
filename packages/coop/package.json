@@ -1,0 +1,53 @@
+{
+  "name": "@ccllc/coop",
+  "version": "2.0.47",
+  "description": "Deterministic lockstep + rollback netcode for two-player games. Client half; the relay ships as CCLLC.Coop.Relay.",
+  "keywords": ["netcode", "lockstep", "rollback", "multiplayer", "deterministic"],
+  "license": "UNLICENSED",
+  "private": false,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://ccllc.visualstudio.com/Games/_git/GameBase",
+    "directory": "packages/coop"
+  },
+  "//exports": "./determinism is a second entry point rather than part of the main one, and the reason is the procedure in AGENTS.md: steps 1 to 3 -- find the simulation, make it deterministic, prove it -- are most of the work in an existing game and none of them mention networking. Importing a netcode session to get a generator you can snapshot would put the hardest part of the job behind the easiest, and it is exactly backwards from the order the docs ask people to work in.",
+  "exports": {
+    ".": {
+      "types": "./dist/coop.d.ts",
+      "default": "./dist/coop.js"
+    },
+    "./spectate": {
+      "types": "./dist/spectate.d.ts",
+      "default": "./dist/spectate.js"
+    },
+    "./replay": {
+      "types": "./dist/replay.d.ts",
+      "default": "./dist/replay.js"
+    },
+    "./determinism": {
+      "types": "./dist/determinism.d.ts",
+      "default": "./dist/determinism.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/coop.d.ts",
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "publishConfig": {
+    "//": "Belt and braces. The root .npmrc already routes @ccllc to the feed, but this makes the destination a property of the package rather than of whatever npmrc the publishing shell happened to pick up -- so `npm publish` cannot quietly go to npmjs.org because a config file was missing.",
+    "registry": "https://pkgs.dev.azure.com/ccllc/Games/_packaging/GameBase/npm/registry/",
+    "access": "restricted"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

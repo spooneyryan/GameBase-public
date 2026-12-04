@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>CoopSample</AssemblyName>
+
+    <!-- In the solution so that `npm run build` compiles it and the sample
+         cannot quietly rot, but it is a sample and not a product: without
+         this, `dotnet pack GameBase.sln` would build a CoopSample package and
+         push it to the feed alongside the real ones.
+
+         TargetFramework, Nullable and ImplicitUsings now come from
+         Directory.Build.props at the root, which is also where the one version
+         number lives. -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The relay, from the package beside it. A consuming game would write
+         a PackageReference here instead; this is the same code either way. -->
+    <ProjectReference Include="../../packages/relay/CCLLC.Coop.Relay.csproj" />
+  </ItemGroup>
+
+</Project>

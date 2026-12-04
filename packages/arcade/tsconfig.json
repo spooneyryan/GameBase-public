@@ -1,0 +1,34 @@
+{
+  // The `typecheck` script named this file and it did not exist, so nothing
+  // ever validated the hand-written declarations at all. Declarations that
+  // drift are worse than none: an editor confidently autocompletes a signature
+  // nobody implemented.
+  //
+  // This checks the .d.ts files themselves -- that they parse, that the types
+  // they reference exist, that they agree with each other. It is a modest
+  // check and it passes.
+  //
+  // checkJs is ON, and the JSDoc across this package now says what the code
+  // actually accepts. It did not: every module destructured options its own
+  // JSDoc never mentioned, so `createLoop`'s report sink and `createInput`'s
+  // gamepad bindings were undocumented for anyone reading the source. Fifty
+  // errors, all of that shape, all now fixed -- which is what makes turning
+  // this on affordable.
+  //
+  // noEmit: this package ships its sources. Nothing here is ever compiled.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    // DOM.Iterable is where FormData.entries() and friends are declared. Without
+    // it the checker rejects iteration that works fine at runtime.
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": false
+  },
+  "include": ["index.js", "index.d.ts", "core", "editor", "sprite", "patterns", "physics", "burst", "cannon", "maze", "topdown", "runnjump", "wheels", "racing", "platform", "render", "shmup", "skin", "hud", "telemetry", "net"],
+  "exclude": ["tests", "desktop", "node_modules"]
+}

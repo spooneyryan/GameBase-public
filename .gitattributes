@@ -1,0 +1,52 @@
+# Line endings are decided here, not by whatever each machine has configured.
+#
+# Without this file, git falls back to each developer's core.autocrlf, so the
+# bytes committed depend on who committed them -- which is why every commit was
+# printing "LF will be replaced by CRLF". It is harmless until two people with
+# different settings touch one file and the diff is the whole file.
+#
+# text=auto eol=lf: normalise to LF in the repository, check out LF. Editors on
+# Windows have handled LF for a decade, and CI runs on Linux, so LF everywhere
+# is one fewer thing that differs between the two.
+* text=auto eol=lf
+
+# Shell scripts must be LF even on Windows: CRLF makes bash fail on the shebang
+# with a "bad interpreter" error that names a line, not the real problem.
+*.sh text eol=lf
+*.mjs text eol=lf
+
+# Files Windows tooling still expects CRLF in.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Never touched. Normalising a binary corrupts it, and the corruption is
+# invisible until something tries to read it.
+*.png binary
+*.jpg binary
+*.ico binary
+*.gif binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.nupkg binary
+*.tgz binary
+*.snk binary
+*.dll binary
+*.pdb binary
+
+# Lockfiles are generated and enormous, and it is tempting to mark them `-diff`
+# so they stop drowning pull requests. DO NOT. `-diff` makes git treat the file
+# as binary, so adding a dependency shows up as
+#
+#   package-lock.json | Bin 1040 -> 1191 bytes
+#   1 file changed, 0 insertions(+), 0 deletions(-)
+#
+# and a new package, or a changed `resolved` URL pointing somewhere else
+# entirely, becomes invisible to review. A lockfile change is a supply-chain
+# event and is precisely the generated file worth reading.
+#
+# linguist-generated only collapses the diff by default in GitHub's web UI, and
+# still lets it be expanded. It does nothing at all on Azure DevOps, which is
+# where these actually get reviewed -- kept only in case this is ever mirrored.
+package-lock.json linguist-generated=true

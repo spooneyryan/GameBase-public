@@ -1,0 +1,15 @@
+{
+  "name": "gamebase-site-host",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "//": "The App Service payload's manifest. It sits at the top of the deployed tree beside server.mjs, one level ABOVE the static site in site/ -- which is what keeps both of these files off the public website. It declares no dependencies and never will: the whole point of this host is that the drop is static files plus one file of node: builtins, so nothing installs at boot and nothing can fail to.",
+  "//not-a-workspace": "Deliberately absent from the root package.json's workspaces, for the same reason examples/air-hockey is: it is not part of the library build and must not be linked into it. Nothing here is ever installed, so the trap that warning is really about -- `npm install --prefix` walking up and writing \"gamebase\": \"file:../..\" into a manifest that then ships -- has no way to fire.",
+  "//start": "The pipeline sets the same command as the App Service startup command, so this script is not what normally boots the site. It is here for the day somebody clears that field in the portal: without it the Node image finds no entry point and serves nothing, with it the platform falls back to `npm start` and the site stays up.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

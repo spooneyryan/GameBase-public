@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GameBase Project Builder</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <p class="kicker">GameBase</p>
+        <h1>Build the game starter you actually need.</h1>
+        <p class="hero-copy">Choose capabilities, see every consequence immediately, then create a clean project with a runnable, deeply documented demo for each choice.</p>
+      </div>
+      <div class="privacy"><span aria-hidden="true">●</span> Local to this machine</div>
+    </header>
+
+    <main class="layout">
+      <form id="builder" class="builder">
+        <section class="panel identity-panel">
+          <div class="section-heading"><span>01</span><div><h2>Name and location</h2><p>The builder never merges into a folder that already contains files.</p></div></div>
+          <div class="fields">
+            <label>Project name<input id="display-name" name="displayName" value="My Game" autocomplete="off" required /></label>
+            <label>Project folder<span class="path-input-row"><input id="target-dir" name="targetDir" value="../my-game" autocomplete="off" required /><button id="browse-target" type="button" class="browse-button">Browse…</button></span><small>Select or create a folder, or type a path. Relative paths start where you launched the builder.</small></label>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading"><span>02</span><div><h2>Choose capabilities</h2><p>Select outcomes, not package names. The builder derives the simplest compatible build, prerequisites, and installation roles.</p></div></div>
+          <div id="features" class="feature-groups" aria-live="polite"><p class="loading">Loading the package catalog…</p></div>
+        </section>
+      </form>
+
+      <aside class="consequences" aria-label="Selection consequences">
+        <div class="consequence-card">
+          <p class="kicker">Live selection</p>
+          <div id="selection-summary" aria-live="polite"><p class="muted">Loading…</p></div>
+          <button id="review-button" type="submit" form="builder" disabled>Review project</button>
+          <p id="form-error" class="error" role="alert"></p>
+        </div>
+      </aside>
+    </main>
+
+    <div id="build-toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+      <span class="toast-mark" aria-hidden="true">i</span>
+      <span class="toast-copy"><strong id="build-toast-title"></strong><span id="build-toast-message"></span></span>
+      <button id="close-build-toast" class="toast-close" type="button" aria-label="Dismiss build change message">×</button>
+    </div>
+
+    <dialog id="review-dialog">
+      <div class="dialog-shell">
+        <div class="dialog-heading"><div><p class="kicker">Final review</p><h2>One folder, exactly as shown</h2></div><button id="close-review" class="icon-button" aria-label="Close review">×</button></div>
+        <div id="review-content"></div>
+        <div class="dialog-actions"><button id="back-button" class="secondary">Back to choices</button><button id="generate-button">Create project</button></div>
+        <p id="generate-error" class="error" role="alert"></p>
+      </div>
+    </dialog>
+
+    <dialog id="success-dialog">
+      <div class="dialog-shell success-shell">
+        <button id="close-success" class="icon-button success-close" type="button" aria-label="Close project created message">×</button>
+        <p class="success-mark" aria-hidden="true">✓</p>
+        <p class="kicker">Project created</p>
+        <h2 id="success-title">Your starter is ready.</h2>
+        <p id="success-path" class="path"></p>
+        <div class="success-actions">
+          <button id="open-created" class="secondary" type="button">Open destination folder</button>
+          <button id="copy-path" class="secondary" type="button">Copy path</button>
+        </div>
+        <div class="next-commands"><code>npm install</code><code>npm run dev</code></div>
+        <p>The one-shot builder has released its write permission. You can close this page or return to your settings.</p>
+        <p id="success-error" class="error" role="alert"></p>
+        <button id="return-to-settings" class="secondary" type="button">Back to settings</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

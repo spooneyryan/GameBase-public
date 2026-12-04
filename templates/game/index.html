@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__GAME_NAME__</title>
+<style>
+  body { margin: 0; background: #06080f; color: #dbe7ff; font: 15px/1.6 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.3rem; margin: 0 0 12px; }
+  canvas { display: block; background: #0b1020; border-radius: 8px; image-rendering: pixelated; }
+  #lobby { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  button, input { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #2b3a55; background: #131c30; color: inherit; }
+  button { cursor: pointer; }
+  #lobbies { display: flex; gap: 6px; flex-wrap: wrap; }
+  #status { color: #9fb2cc; min-height: 1.6em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>__GAME_NAME__</h1>
+  <div id="lobby">
+    <button id="host" type="button">Host a game</button>
+    <button id="join" type="button">Find a game</button>
+    <input id="code" type="text" placeholder="code" size="6" maxlength="4" aria-label="Join code">
+    <button id="join-code" type="button">Join by code</button>
+    <div id="lobbies"></div>
+  </div>
+  <p id="status"></p>
+  <div><canvas id="screen" width="960" height="540"></canvas></div>
+  <p>Arrow keys or A/D to move. Two players, one deterministic simulation each, and nothing on the wire but inputs.</p>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

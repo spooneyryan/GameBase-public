@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin-stick — scratch demo</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; padding: 24px; background: #0b0d12; color: #d7dbe4;
+    font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start;
+  }
+  canvas { background: #10141d; border: 1px solid #222836; image-rendering: pixelated; }
+  .panel { min-width: 300px; max-width: 380px; }
+  h1 { font-size: 15px; margin: 0 0 4px; letter-spacing: .04em; text-transform: uppercase; }
+  h2 { font-size: 12px; margin: 18px 0 6px; color: #7f8ba3; letter-spacing: .08em; text-transform: uppercase; }
+  p { margin: 4px 0 0; color: #98a2b8; }
+  button {
+    font: inherit; background: #171d29; color: #d7dbe4; border: 1px solid #2b3446;
+    padding: 5px 9px; margin: 0 4px 4px 0; cursor: pointer; border-radius: 3px;
+  }
+  button[aria-pressed="true"] { background: #2d6cdf; border-color: #2d6cdf; color: #fff; }
+  table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+  td { padding: 1px 8px 1px 0; color: #98a2b8; }
+  td.v { color: #d7dbe4; text-align: right; font-variant-numeric: tabular-nums; }
+  kbd { background: #1b2130; border: 1px solid #2b3446; border-radius: 3px; padding: 0 4px; }
+  .warn { color: #e0a458; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="640" height="384"></canvas>
+
+<div class="panel">
+  <h1>Twin-stick, driven by the real stage</h1>
+  <p>This runs <code>createStage</code> from <code>runnjump</code> and feeds it
+  <code>move</code> and <code>aim</code> off <code>input.stick()</code>. Nothing
+  is faked.</p>
+
+  <h2>Aim source</h2>
+  <div id="sources"></div>
+  <p id="sourceHelp"></p>
+
+  <h2>Aim resolution</h2>
+  <div id="resolutions"></div>
+
+  <h2>Satellite</h2>
+  <div id="satellite"></div>
+  <p>Forgotten Worlds: a pushed aim <em>places</em> it. <kbd>Q</kbd>/<kbd>E</kbd>
+  crank it the old way, <kbd>Shift</kbd> locks the body and aims alone.</p>
+
+  <h2>Live</h2>
+  <table>
+    <tr><td>move</td><td class="v" id="vMove">0, 0</td></tr>
+    <tr><td>aim (input)</td><td class="v" id="vAim">0, 0</td></tr>
+    <tr><td>aim (resolved)</td><td class="v" id="vResolved">1, 0</td></tr>
+    <tr><td>angle</td><td class="v" id="vAngle">0&deg;</td></tr>
+    <tr><td>speed</td><td class="v" id="vSpeed">0</td></tr>
+    <tr><td>pad</td><td class="v" id="vPad">keyboard</td></tr>
+  </table>
+
+  <h2>Controls</h2>
+  <p>
+    Move <kbd>WASD</kbd> or left stick &middot; aim <kbd>&larr;&uarr;&darr;&rarr;</kbd>,
+    right stick, or the mouse over the canvas &middot; fire <kbd>space</kbd> or
+    <kbd>RT</kbd> &middot; jump <kbd>Z</kbd> or <kbd>A</kbd>.
+  </p>
+  <p id="note" class="warn"></p>
+</div>
+
+<script type="module">
+import { createInput } from "./packages/arcade/platform/input.js";
+import { createStage, normalizeGame, neutralInput } from "./packages/arcade/runnjump/index.js";
+import { stickAngle, stickIsCentred, stickFromPointer, stickMagnitude } from "./packages/arcade/core/stick.js";
+
+const TILE = 16;
+const COLS = 40;
+const ROWS = 24;
+
+// A flat room with a couple of ledges, as glyphs, because a level is data.
+const MAP = [
+  "........................................",
+  "........................................",
+  "........................................",
+  "........................................",
+  "..........####..........................",
+  "........................................",
+  "........................................",
+  "....................######..............",
+  "........................................",
+  "........................................",
+  "......####..............................",
+  "........................................",
+  "........................................",
+  "..............................####......",
+  "........................................",
+  "........................................",
+  "........................................",
+  "........................................",
+  "........................................",
+  "........................................",
+  "........................................",
+  "........................................",
+  "........................................",
+  "########################################",
+];
+
+const cells = [];
+for (const row of MAP) for (const glyph of row) cells.push(glyph === "#" ? 1 : 0);
+
+// Rebuilt whenever the aim settings change: the aim mode is game DATA, so
+// changing it is a new game document, not a flag poked into a running world.
+let state = { aimSource: "stick", aimResolution: "free", satellite: true };
+let stage = null;
+
+function build() {
+  const game = normalizeGame({
+    levels: [{
+      cols: COLS, rows: ROWS, tiles: cells,
+      camera: { viewCols: COLS, viewRows: ROWS, mode: "fixed" },
+      walls: "solid",
+      spawns: [{ x: 5 * TILE, y: 20 * TILE }],
+      actors: [],
+    }],
+    player: {
+      abilities: { shoot: true, run: true, duck: true, jump: true },
+      weapon: {
+        aimSource: state.aimSource,
+        aimResolution: state.aimResolution,
+        fireRate: 8,
+        projectileSpeed: 320,
+        ttl: 1.4,
+      },
+      satellite: state.satellite
+        ? { enabled: true, distance: 34, restAngle: 270, orbitSpeed: 200, aimSpeed: 200, autoFireRate: 0, fireRate: 6, projectileSpeed: 300 }
+        : { enabled: false },
+    },
+  });
+  stage = createStage(game, { players: 1 });
+}
+build();
+
+const canvas = document.getElementById("screen");
+const context = canvas.getContext("2d");
+
+// The action map. Two sets of four directions is the whole of twin-stick:
+// axes 0/1 are the left stick, 2/3 the right.
+const input = createInput({
+  actions: {
+    left: { keys: ["KeyA"], pad: { buttons: [14], axis: { index: 0, dir: -1 } } },
+    right: { keys: ["KeyD"], pad: { buttons: [15], axis: { index: 0, dir: 1 } } },
+    up: { keys: ["KeyW"], pad: { buttons: [12], axis: { index: 1, dir: -1 } } },
+    down: { keys: ["KeyS"], pad: { buttons: [13], axis: { index: 1, dir: 1 } } },
+    aimLeft: { keys: ["ArrowLeft"], pad: { axis: { index: 2, dir: -1 } } },
+    aimRight: { keys: ["ArrowRight"], pad: { axis: { index: 2, dir: 1 } } },
+    aimUp: { keys: ["ArrowUp"], pad: { axis: { index: 3, dir: -1 } } },
+    aimDown: { keys: ["ArrowDown"], pad: { axis: { index: 3, dir: 1 } } },
+    jump: { keys: ["KeyZ"], pad: { buttons: [0] } },
+    fire: { keys: ["Space"], pad: { buttons: [7, 2] } },
+    run: { keys: ["ShiftLeft"], pad: { buttons: [1] } },
+    satCCW: { keys: ["KeyQ"], pad: { buttons: [4] } },
+    satCW: { keys: ["KeyE"], pad: { buttons: [5] } },
+    satLock: { keys: ["ShiftRight", "ShiftLeft"], pad: { buttons: [6] } },
+  },
+  // The pointer, mapped out of client space into the canvas's own pixels --
+  // exactly the job `mapPointer` exists for, and why input does not guess it.
+  mapPointer(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left) / (rect.width || 1) * canvas.width,
+      y: (clientY - rect.top) / (rect.height || 1) * canvas.height,
+    };
+  },
+});
+
+const MOVE = { left: "left", right: "right", up: "up", down: "down" };
+const AIM = { left: "aimLeft", right: "aimRight", up: "aimUp", down: "aimDown" };
+
+let mouseAiming = false;
+canvas.addEventListener("pointermove", () => { mouseAiming = true; });
+canvas.addEventListener("pointerleave", () => { mouseAiming = false; });
+
+const el = (id) => document.getElementById(id);
+const num = (value) => value.toFixed(3).replace(/\.?0+$/, "") || "0";
+
+function buttons(host, options, key, help) {
+  host.replaceChildren();
+  for (const [value, label, hint] of options) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(state[key] === value));
+    button.addEventListener("click", () => {
+      state[key] = value;
+      build();
+      render();
+      if (help && hint) el(help).textContent = hint;
+    });
+    host.append(button);
+  }
+}
+
+function render() {
+  buttons(el("sources"), [
+    ["facing", "facing", "The gun is the body. Every game written before aiming existed."],
+    ["move", "move — Contra", "The d-pad steers the legs and the barrel. Release it and the gun levels."],
+    ["stick", "stick — Abuse", "A second source aims independently. Let go and the crosshair stays put."],
+  ], "aimSource", "sourceHelp");
+  buttons(el("resolutions"), [
+    ["free", "any angle"], ["eight", "8-way"], ["four", "4-way"],
+  ], "aimResolution");
+  buttons(el("satellite"), [[true, "on"], [false, "off"]], "satellite");
+}
+render();
+el("sourceHelp").textContent = "A second source aims independently. Let go and the crosshair stays put.";
+
+let last = performance.now();
+let accumulator = 0;
+const STEP = 1 / 60;
+
+function frame(now) {
+  accumulator += Math.min(0.25, (now - last) / 1000);
+  last = now;
+  input.poll();
+
+  const player = stage.state.players[0];
+
+  // Both vectors, off the same reader, twice. That is the whole feature.
+  const move = input.stick(MOVE, { resolution: "free" });
+  let aim = input.stick(AIM, { resolution: state.aimResolution });
+  // The mouse wins while it is over the canvas and the pad is idle: Abuse.
+  if (stickIsCentred(aim) && mouseAiming && input.pointer.active) {
+    aim = stickFromPointer(
+      player.x + player.w / 2, player.y + player.h / 2,
+      input.pointer.x, input.pointer.y,
+      { range: 90, resolution: state.aimResolution },
+    );
+  }
+
+  const pad = {
+    ...neutralInput(),
+    jump: input.isDown("jump"),
+    fire: input.isDown("fire"),
+    run: input.isDown("run"),
+    satCCW: input.isDown("satCCW"),
+    satCW: input.isDown("satCW"),
+    satLock: input.isDown("satLock"),
+    move,
+    aim,
+  };
+
+  while (accumulator >= STEP) {
+    stage.step(STEP, [pad]);
+    accumulator -= STEP;
+  }
+
+  draw(move, aim);
+  requestAnimationFrame(frame);
+}
+
+function draw(move, aim) {
+  const s = stage.state;
+  const player = s.players[0];
+
+  context.fillStyle = "#10141d";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.fillStyle = "#2b3446";
+  for (let row = 0; row < ROWS; row += 1) {
+    for (let col = 0; col < COLS; col += 1) {
+      if (cells[row * COLS + col] === 1) context.fillRect(col * TILE, row * TILE, TILE, TILE);
+    }
+  }
+
+  for (const actor of s.actors) {
+    if (!actor.alive) continue;
+    context.fillStyle = actor.source === "satellite" ? "#e0a458" : "#8fd0ff";
+    context.fillRect(actor.x, actor.y, actor.w, actor.h);
+  }
+
+  context.fillStyle = "#d7dbe4";
+  context.fillRect(player.x, player.y, player.w, player.h);
+
+  // The aim, drawn from the middle of the player. This is `player.aimX/aimY`
+  // straight off the simulation -- not the input, the resolved answer.
+  const cx = player.x + player.w / 2;
+  const cy = player.y + player.h / 2;
+  context.strokeStyle = "#2d6cdf";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(cx, cy);
+  context.lineTo(cx + player.aimX * 46, cy + player.aimY * 46);
+  context.stroke();
+  context.fillStyle = "#2d6cdf";
+  context.beginPath();
+  context.arc(cx + player.aimX * 46, cy + player.aimY * 46, 3, 0, Math.PI * 2);
+  context.fill();
+
+  if (state.satellite) {
+    const radians = player.satAngle * (Math.PI / 180);
+    const sx = cx + Math.cos(radians) * 34;
+    const sy = cy + Math.sin(radians) * 34;
+    context.fillStyle = "#e0a458";
+    context.fillRect(sx - 4, sy - 4, 8, 8);
+    const aimRadians = player.satAim * (Math.PI / 180);
+    context.strokeStyle = "#e0a45877";
+    context.beginPath();
+    context.moveTo(sx, sy);
+    context.lineTo(sx + Math.cos(aimRadians) * 22, sy + Math.sin(aimRadians) * 22);
+    context.stroke();
+  }
+
+  el("vMove").textContent = `${num(move.x)}, ${num(move.y)}`;
+  el("vAim").textContent = `${num(aim.x)}, ${num(aim.y)}`;
+  el("vResolved").textContent = `${num(player.aimX)}, ${num(player.aimY)}`;
+  const degrees = stickAngle({ x: player.aimX, y: player.aimY }) * 180 / Math.PI;
+  el("vAngle").textContent = `${degrees.toFixed(1)}°`;
+  el("vSpeed").textContent = `${Math.abs(player.vx).toFixed(0)} px/s (${num(stickMagnitude(move))} of full)`;
+  el("vPad").textContent = input.connected ? input.gamepadName.slice(0, 28) : "keyboard + mouse";
+}
+
+requestAnimationFrame(frame);
+
+// A console handle, because requestAnimationFrame does not run in a hidden
+// tab and "the demo is blank" is otherwise indistinguishable from "the demo
+// is broken". `__demo.drive({right: 1}, {x: 0, y: -1}, 60)` steps it by hand.
+globalThis.__demo = {
+  get stage() { return stage; },
+  get settings() { return state; },
+  input,
+  drive(move, aim, steps = 1) {
+    const pad = { ...neutralInput(), move: move ?? { x: 0, y: 0 }, aim: aim ?? { x: 0, y: 0 } };
+    for (let i = 0; i < steps; i += 1) stage.step(STEP, [pad]);
+    const player = stage.state.players[0];
+    return {
+      x: player.x, y: player.y, vx: player.vx,
+      aimX: player.aimX, aimY: player.aimY,
+      satAngle: player.satAngle, satAim: player.satAim,
+    };
+  },
+};
+
+el("note").textContent = "Scratch file, not part of the site. Delete it when you are done.";
+</script>
+</body>
+</html>

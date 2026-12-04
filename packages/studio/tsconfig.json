@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    // Sources travel inside the .map, because this package publishes dist/ and
+    // not src/. Without it every consumer's bundler reports one "points to
+    // missing source files" per module -- fifteen lines of red on every Starline
+    // dev start, for maps that could never resolve. Inlined, they resolve
+    // everywhere and stepping into this package shows the .tsx it was written as.
+    "inlineSources": true,
+    // A red typecheck must not leave a dist/ behind. Without this, tsc reports
+    // the error, exits non-zero AND writes the emit anyway -- which is how a
+    // SfxStudio.js referencing an unimported SFX_FIELD_LIST reached the
+    // published dist and then the site's bundled demo, where it threw at module
+    // evaluation. The failing build was visible the whole time; the broken
+    // artifact it produced was the part nobody looked at.
+    // (The `//key` convention used in package.json cannot work here: tsc
+    // rejects unknown compiler options outright. tsconfig is JSONC, so this is
+    // a real comment.)
+    "noEmitOnError": true,
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src"]
+}

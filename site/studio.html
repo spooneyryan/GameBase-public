@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprite studio — GameBase</title>
+<meta name="description" content="@ccllc/studio: React sprite editors — a pixel grid, a full-resolution image editor with png/jpg/gif import, and vector shapes — over the SpriteAsset document format from @ccllc/arcade. Live demo on this page.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/studio-demo.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+<style>
+/* Page-local: the demo cards, and the one genuinely interesting rule on this
+   page -- the editor takes its accent and confirm colours from whatever skin
+   the picker in the corner has applied, which is the theming section's claim
+   demonstrated rather than described. */
+.studio-backdrop {
+  --studio-accent: var(--game-action-primary);
+  --studio-confirm: var(--game-status-success);
+}
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin-top: 18px; }
+.demo-card { padding: 16px; display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel); background: var(--game-surface-panel); }
+.demo-card details { grid-column: 1 / -1; }
+.demo-card details pre { max-height: 260px; overflow: auto; }
+.demo-card-copy { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.demo-card-copy small { color: var(--game-text-muted); }
+.demo-preview { width: 96px; height: 96px; border: 1px solid var(--game-border-default); border-radius: var(--game-radius-control); background:
+  repeating-conic-gradient(color-mix(in srgb, var(--game-text-muted) 12%, transparent) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px; }
+.demo-card-wide { grid-column: 1 / -1; grid-template-columns: minmax(220px, 260px) 1fr; align-items: start; }
+.demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-actions .btn { cursor: pointer; font-family: inherit; }
+.walk-stage { min-width: 0; }
+.walk-stage canvas { display: block; width: 100%; cursor: pointer; border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel); background: var(--game-canvas-ground); image-rendering: pixelated; }
+.walk-stage p { margin: 8px 0 0; color: var(--game-text-muted); font-size: .88rem; }
+.walk-stage strong { color: var(--game-text-primary); font-family: var(--mono); }
+@media (max-width: 700px) { .demo-card-wide { grid-template-columns: 1fr; } }
+.demo-fallback { margin-top: 18px; padding: 14px 16px; border: 1px dashed var(--game-border-default); border-radius: var(--game-radius-panel); color: var(--game-text-muted); }
+#studio-demo:not(:empty) + .demo-fallback { display: none; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu" data-current="">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html" aria-current="page">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/pinball/" target="_blank" rel="noopener"><strong>Pinball Construction Set</strong><em>Build a table, then play it</em></a>
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/speegeball/" target="_blank" rel="noopener"><strong>Voidcut</strong><em>A tiny JezzBall-inspired game</em></a>
+        <a href="https://wonderful-mushroom-0edd54a0f.7.azurestaticapps.net/" target="_blank" rel="noopener"><strong>STARLINE Foundry</strong><em>Side-scrolling shooter construction set</em></a>
+        <a href="https://rustipede.azurewebsites.net/" target="_blank" rel="noopener"><strong>Rustipede</strong><em>Centipede, in Rust</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="doc">
+  <div class="wrap">
+    <div class="doc-grid">
+
+      <aside class="toc">
+        <h2>On this page</h2>
+        <ol>
+          <li><a href="#what">What it is</a></li>
+          <li><a href="#demo">Try it</a></li>
+          <li><a href="#animation">Animated sprites</a></li>
+          <li><a href="#document">The document</a></li>
+          <li><a href="#theming">Theming</a></li>
+          <li><a href="#files">Saving and opening</a></li>
+          <li><a href="#fields">Panels from a schema</a></li>
+          <li><a href="#more">The other editors</a></li>
+          <li><a href="#render">The render subpath</a></li>
+          <li><a href="#consuming">Consuming it</a></li>
+          <li><a href="#tests">Tests</a></li>
+        </ol>
+      </aside>
+
+      <article>
+        <p class="eyebrow">@ccllc/studio</p>
+        <h1>The sprite studio</h1>
+        <p class="lede">
+          Three sprite editors — a pixel grid, a full-resolution image, and
+          vector shapes — the modal that picks between them, and
+          <a href="patterns.html">the bullet-hell pattern designer</a>, which
+          has its own page. They author the <code>SpriteAsset</code> document
+          that <a href="arcade.html#shmup">the arcade runtime</a> defines,
+          validates and renders; this package is only the pencil. Proven in
+          Starline, where the first two ran in production for months — and all
+          three are live on this page, below.
+        </p>
+
+        <section id="what">
+          <h2>What it is</h2>
+          <p>
+            The sprite half of the package is four React components:
+            <code>SpriteStudio</code>, which opens the
+            right editor for an asset's <code>kind</code>, and the three
+            editors it dispatches to, exported individually for hosts that
+            want one without the modal. (The package holds more than sprites —
+            <a href="#more">the other editors</a> are listed below.) The whole API is three props — an asset in, the
+            edited copy out through <code>onSave</code>, nothing through
+            <code>onCancel</code>. The editors never mutate their input, never
+            touch storage, and hold no global state; persistence stays the
+            host's problem, which is what lets one editor serve any number of
+            games with different ideas about where documents live.
+          </p>
+          <p>
+            The raster editor is a pixel grid — pencil, eraser, flood fill,
+            eyedropper, flips, an undo history — at 8 to 128 pixels square.
+            The image editor is the same tools on a full-resolution picture,
+            plus a sized brush, crop, scale and a zoom, up to 2048 pixels
+            square. The vector editor is shapes — rectangles, ellipses,
+            lines, freehand paths, with grouping, layering, rotation and the
+            same undo — on a scalable canvas.
+          </p>
+          <p>
+            <strong>Both raster editors import <code>png</code>,
+            <code>jpg</code>, <code>gif</code> and <code>webp</code>.</strong>
+            Into the pixel grid, a picture is area-averaged down to the cells
+            and quantized to a palette chosen for that picture — which is the
+            difference between pixel art and a smeared thumbnail. Into the
+            image editor it keeps its own resolution. An animated GIF decodes
+            to <em>all</em> of its frames, and
+            <code>pictureToAnimation</code> turns one into image assets plus
+            an <code>AnimationClip</code>: a walk cycle somebody drew in 1998
+            is already an animation document, and only a decoder stood
+            between the two.
+          </p>
+          <p>
+            The editors ship compiled and peer-depend on your React 19. No
+            bundler, or no React? Take the React-free pieces instead: the
+            document format lives in the arcade package and
+            <a href="#render">the renderer</a> has its own subpath, so a game
+            can draw saved sprites without ever loading an editor.
+          </p>
+        </section>
+
+        <section id="demo">
+          <h2>Try it</h2>
+          <p>
+            The real package, bundled for this page — the demo below is also
+            the smallest complete host: it seeds its assets, opens the studio
+            over a copy, and takes the copy back on save. Edit any sprite; the
+            preview and the document underneath it update when you save. The
+            fourth card is a whole character: click the stage to make it jump,
+            and open the animation editor to change what it does.
+          </p>
+          <div id="studio-demo"></div>
+          <p class="demo-fallback">
+            The demo did not load. It is the one thing on this site that needs
+            a build: <code>npm run site</code> bundles it before serving, so if
+            you are reading this straight off the disk, that is the missing
+            step.
+          </p>
+        </section>
+
+        <section id="animation">
+          <h2>Animated sprites</h2>
+          <p>
+            A character is three documents. <strong>Sprites</strong> are the
+            poses. An <strong>animation set</strong> is clips over those
+            sprites — a clip is frames, each naming a sprite, holding for a
+            duration, optionally mirrored, under one of three modes:
+            <code>loop</code>, <code>once</code>, or <code>pingpong</code>,
+            which walks the frames there and back without holding the
+            turnaround twice. And the set's <strong>state bindings</strong>
+            say which clip plays while the game is in a state it names.
+          </p>
+          <p>
+            <code>AnimationStudio</code> composes all of it: add frames, order
+            them, set each duration or every duration at once, mirror a frame
+            horizontally or vertically, duplicate one, and build a whole clip
+            from the sprite library in one move. The preview beside the
+            timeline runs <em>the game's own arithmetic</em> —
+            <code>clipFrameAt</code>, the same function the character on this
+            page is drawn with — so what an author sees is what ships. An
+            animated GIF dropped in decodes to all of its frames and arrives
+            as a clip.
+          </p>
+          <p>
+            The bindings are what turn clips into a character. A state with no
+            binding still finds a clip of its own name, so a set authored
+            before bindings existed keeps working; bind one when the clip is
+            called something the simulation never says. The walker above plays
+            <code>Walk</code>, <code>Breathe</code> and <code>Leap</code>, and
+            the states bound to them are the lowercase words a simulation
+            emits — which is exactly what
+            <a href="runnjump.html">2DRunNJump</a> hands a game as
+            <code>player.anim</code> and <code>player.animAge</code>.
+          </p>
+          <pre><code>import { drawAnimationState } from "@ccllc/studio/render";
+
+context.translate(player.x, player.y);
+drawAnimationState(context, hero, player.anim, player.animAge, sprites, {
+  extent: 32, flipX: player.facing &lt; 0,
+});</code></pre>
+          <p>
+            That is the whole play-time surface: a state name, how long it has
+            been true, and the sprites the frames reference. The game's own
+            mirroring is XORed with the frame's, so a left-facing character
+            playing an already-mirrored frame comes out right rather than
+            twice flipped, and the call reports whether anything was drawn —
+            a deleted sprite or an undecoded image is a cue to draw your own
+            placeholder rather than a silent hole.
+            <code>animationFrameAt</code> in
+            <code>@ccllc/arcade/sprite</code> answers the same question
+            without drawing, for a game that paints its own pixels; both are
+            pure, so a rolled-back tick asks again and gets the same frame.
+          </p>
+        </section>
+
+        <section id="document">
+          <h2>The document</h2>
+          <p>
+            Sprites are data, and the data belongs to the arcade runtime, not
+            to this package. <code>RasterSpriteAsset</code> is a flat row-major
+            array of CSS colour strings, empty string for transparent;
+            <code>ImageSpriteAsset</code> is a base64 data URL and the size it
+            decodes to; <code>VectorSpriteAsset</code> is an ordered list of
+            shapes. They are three kinds rather than two-with-a-mode
+            deliberately: a grid of named colours is what makes palette swaps
+            and indexed rendering work, and a megapixel photograph in that
+            structure would be a million strings. All three
+            live in <code>@ccllc/arcade/sprite</code> alongside
+            <code>normalizeAssets</code>, which clamps sizes, counts and name
+            lengths on the way into a level — run saved assets through it the
+            same as any other part of the document. The types are re-exported
+            here, so the editor stays the obvious place to import them from
+            even though it is not where they live.
+          </p>
+        </section>
+
+        <section id="files">
+          <h2>Saving and opening</h2>
+          <p>
+            The sprite editors were once the only designers here with
+            <strong>no file I/O at all</strong> — no export, no import, no
+            download. Somebody could draw a ship in the demo below and have
+            nowhere to put it, and a game embedding the editor had to invent
+            transport from scratch.
+          </p>
+          <pre><code class="lang-ts">import { saveSprite, openSprite } from '@ccllc/studio'
+
+saveSprite(asset)                       // hands the player a .sprite.json
+const { asset, error } = await openSprite(file)   // and says WHY a bad one was bad</code></pre>
+          <p>
+            It goes through <code>defineSpriteFormat</code> in the arcade rather
+            than becoming a third copy of the
+            <code>JSON.stringify</code>-and-click-an-anchor the other two
+            designers had each invented separately. So it also refuses another
+            application’s file, refuses one written by a newer build, and tells
+            you which of those went wrong instead of <em>import failed</em>.
+          </p>
+          <div class="note">
+            <p>
+              Every document format in the arcade now has the same transport:
+              levels, sounds, bullet patterns, sprites and skins. Which means
+              they all get <strong>share links</strong> too — a sound is a couple
+              of hundred bytes and a pattern a few kilobytes, and both are exactly
+              the artefact somebody wants to send to somebody else.
+            </p>
+          </div>
+        </section>
+
+        <section id="fields">
+          <h2>Panels from a schema</h2>
+          <p>
+            <code>FieldsPanel</code> and <code>FieldControl</code> render a
+            property panel from <code>core/fields</code> — the React half of a
+            schema whose other half is an imperative renderer in the games with no
+            bundler. The labels, steps, units, decimals and conditional visibility
+            are stated once.
+          </p>
+          <pre><code class="lang-tsx">&lt;FieldsPanel schema={schema} document={draft}
+             onChange={(key, value) =&gt; mutate((d) =&gt; schema.apply(d, key, value))} /&gt;</code></pre>
+          <p>
+            It deliberately does not take over layout. The sound designer pairs
+            particular sliders side by side because that is its judgement about
+            which knobs belong together, and a generic renderer that flattened
+            that would be a downgrade — so <code>FieldControl</code> renders one
+            row and a panel with an opinion keeps it.
+          </p>
+          <p>
+            The designers here also use <code>useHistory</code> and
+            <code>useKeymap</code>, which are thin React over the arcade’s own
+            <code>createHistory</code> and <code>editor/keymap</code>. The
+            coalescing is <em>derived</em>: <code>singleChangedPath</code> diffs
+            the snapshots and returns the one leaf that moved, so a slider drag
+            collapses into a single undo step while a preset load — which changes
+            many fields at once — cannot be swallowed into the drag before it.
+            No key at any call site, and so no call site to forget.
+          </p>
+        </section>
+
+        <section id="more">
+          <h2>The other editors</h2>
+          <p>
+            The sprite editors are a part of the package. The rest edit the
+            other documents the arcade defines, and every one has the same
+            shape: a document in, the edited copy out, and nothing saved
+            behind the host's back.
+          </p>
+          <ul>
+            <li><code>AnimationStudio</code> — the clip editor <a href="#animation">described above</a>, live in the demo.</li>
+            <li><code>BulletPatternStudio</code> — the bullet-pattern designer, on <a href="patterns.html">its own page</a>.</li>
+            <li><code>SfxStudio</code> — the sound-effect designer, on <a href="sfx.html">its own page</a>.</li>
+            <li><code>BurstStudio</code> — the explosion designer as a dialog a host opens; <a href="burst.html">the explosion page</a> designs the same document.</li>
+            <li><code>TilesetStudio</code> — collision shapes and flags painted onto a platformer tileset, with a preview that draws the surface the collision code will honour. It edits the tileset <a href="runnjump.html">2DRunNJump</a> plays on.</li>
+            <li><code>HitboxEditor</code> — the shape a sprite is struck within: circles and polygons drawn over the art, for when the outline the engine reads off the picture is not the one the author wants.</li>
+            <li><code>Shell</code>, <code>Workspace</code>, <code>DocumentBar</code>, <code>OpenDialog</code>, <code>HelpSheet</code>, <code>SettingsSheet</code> and <code>Launcher</code> — the frame a whole construction set sits in, on <a href="shell.html">the shell page</a>.</li>
+          </ul>
+          <p>
+            The tileset and hitbox editors have no demo on this site yet.
+            <a href="docs/FEATURES.html#authoring-ccllcstudio">The feature map</a>
+            lists every component and hook the package exports, and
+            <a href="docs/PACKAGE-STUDIO.html">the package reference</a>
+            covers how a host uses them.
+          </p>
+        </section>
+
+        <section id="theming">
+          <h2>Theming</h2>
+          <p>
+            The stylesheet ships the editor's whole look, and exactly three
+            custom properties open it up: <code>--studio-font</code>,
+            <code>--studio-accent</code>, <code>--studio-confirm</code>. Set
+            them anywhere above the modal. Unset, the defaults reproduce the
+            editor pixel-for-pixel as it shipped in Starline. On this page they
+            are mapped to the skin tokens — change the skin in the corner and
+            open an editor: the accent follows.
+          </p>
+        </section>
+
+        <section id="render">
+          <h2>The render subpath</h2>
+          <p>
+            <code>@ccllc/studio/render</code> is the drawing half with no React
+            in it: the checkerboard, the shape rasteriser the vector editor
+            previews with, the cached per-asset offscreen canvas for raster
+            sprites, <code>drawSpriteAsset</code>, which draws any of the
+            three kinds centred and fitted to an extent, and
+            <code>drawAnimationState</code> and <code>drawClipFrame</code>
+            for a character in motion. It is a separate subpath so a game
+            can render saved sprites without pulling in React — and so the
+            editor and the game draw one shape one way, because they call one
+            function.
+          </p>
+        </section>
+
+        <section id="consuming">
+          <h2>Consuming it</h2>
+          <p>
+            <code>npm install @ccllc/studio</code> from the feed, with
+            <code>react ≥ 19</code>, a bundler, and <code>@ccllc/arcade</code>
+            for the types — the peer range floor is the release the asset
+            types landed in, and the package manifest states it exactly.
+            Import the component, import the stylesheet once, hand it an
+            asset:
+          </p>
+          <pre><code>import { SpriteStudio } from "@ccllc/studio";
+import "@ccllc/studio/styles.css";
+
+&lt;SpriteStudio
+  asset={editing}
+  onSave={(asset) =&gt; { saveIntoDocument(asset); setEditing(null); }}
+  onCancel={() =&gt; setEditing(null)}
+/&gt;</code></pre>
+          <p>
+            <a href="docs/PACKAGE-STUDIO.html">The package README</a> carries
+            the rest, including the seed shapes for new assets and the
+            peer-range reasoning.
+          </p>
+        </section>
+
+        <section id="tests">
+          <h2>Tests</h2>
+          <p>
+            <code>node --test</code>, run against the built
+            <code>dist/</code> rather than the source — a pass is a statement
+            about the artifact that ships. They cover the pure logic: flood
+            fill, flips, the undo history and its coalescing, hit-testing,
+            picture import and conversion, the document bar's verbs, the
+            shell's rail arithmetic, and the shape renderer
+            against a recording stub context. The React shells are thin by
+            design and are exercised by the consuming games, and by the demo
+            above.
+          </p>
+        </section>
+
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>1.3.2</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://ccllc.visualstudio.com/Games/_git/GameBase">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+<script type="module" src="assets/studio-demo.js"></script>
+</body>
+</html>

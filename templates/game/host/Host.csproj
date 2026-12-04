@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>__GAME_NAMESPACE__.Host</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A floating major rather than a pinned version, and stamped by
+         create-game.mjs rather than written here. A literal "2.0.0" names a
+         version that may never have published - NuGet then resolves the
+         nearest above and says NU1603 while doing it, which is a warning on
+         the first build of every new game for no reason. See the npm ranges
+         in package.json, which float for the same reason. -->
+    <PackageReference Include="CCLLC.Coop.Relay" Version="__GB_MAJOR__.*" />
+  </ItemGroup>
+
+</Project>

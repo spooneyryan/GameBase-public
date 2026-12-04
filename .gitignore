@@ -1,0 +1,41 @@
+node_modules/
+dist/
+artifacts/
+bin/
+obj/
+*.tgz
+*.nupkg
+examples/host/wwwroot/
+
+# JetBrains. The IDE writes here constantly; nothing in it is shared state.
+.idea/
+
+# The deployable copy of site/, from scripts/build-site.mjs. Generated: it is
+# site/ plus a staged copy of packages/arcade, with one import repointed.
+site-dist/
+
+# The documentation pages, from scripts/render-docs.mjs. Generated from the
+# repository's .md files, which are the only source -- never edit these.
+site/docs/
+
+# The bundled demos, from scripts/build-studio-demo.mjs. Generated from
+# site/demo/*, which ARE committed. coop-demo is not React and would not need
+# a bundler for that -- it needs one because it imports @ccllc/coop-testkit,
+# a bare specifier no browser resolves.
+site/assets/studio-demo.js
+site/assets/studio-demo.css
+site/assets/pattern-demo.js
+site/assets/pattern-demo.css
+site/assets/sfx-demo.js
+site/assets/sfx-demo.css
+site/assets/shell-demo.js
+site/assets/shell-demo.css
+site/assets/coop-demo.js
+# Not a demo: the sfx synth's render worker, bundled out of
+# packages/arcade/sfx/worker.js. It is emitted under exactly this name because
+# createSfxRenderer starts it with a URL relative to the bundle beside it.
+site/assets/worker.js
+
+# Claude Code. Same reasoning as .idea/ above, and the same line the games
+# repository uses: a launch config is local convenience, not shared state.
+**/.claude/

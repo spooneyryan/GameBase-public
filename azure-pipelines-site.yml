@@ -1,0 +1,251 @@
+# Deploys site-dist/ to the GameBase Static Web App.
+#
+# IT USED TO BE AN APP SERVICE, running deploy/appservice/server.mjs to hand
+# over a folder of files. A static host does that for nothing, so this pipeline
+# moved on 2026-10-16: one fewer app on the shared B1 plan, and one fewer process
+# to patch. Its first successful run was 2026-12-03 (GameBase-Site run 712).
+# deploy/appservice/ stays for now because the old App Service still runs it:
+# the custom domain points there until its DNS record is moved, and
+# docs/APP-SERVICE.md has that. (`npm run site` does not use it -- it serves
+# with scripts/serve-site.mjs.)
+#
+# THAT MOVE SIMPLIFIED THE CROSS-ORGANISATION SETUP. The deploy authenticates
+# with a deployment token rather than an ARM service connection, so the stub in
+# *Morrison Hotel* / *Main* no longer needs `gamebase-servcon` at all -- only the
+# Azure Repos connection that reaches ccllc, plus one secret variable. The stub
+# is at the bottom of this comment and docs/STATIC-WEB-APP.md covers the rest.
+#
+# The substance stays in this repository on purpose. This site's deploy already
+# lives in somebody else's pipeline once -- the arcade's Static Web App, built
+# from a clone by the games repository -- and what that cost is written up in
+# JOURNAL.md: five failed deploys spent on one credential, none of them
+# debuggable from here. A template keeps the second host's definition beside the
+# thing it deploys and under review here, and leaves the other organisation
+# holding six lines that almost never change.
+#
+# TWO HOSTS, DELIBERATELY, and they do not fight. The arcade serves this site
+# under /GameBase/ and is replaced wholesale by the games repository's deploy;
+# this Static Web App serves the same drop at its own root and is replaced
+# wholesale by this pipeline. Neither deploy can see the other's files -- which
+# is exactly why a second HOST is safe where a second pipeline aimed at the
+# FIRST host would take three games down every time it ran.
+#
+# NOTHING HERE TRIGGERS ON A PUSH. Azure Pipelines fires CI triggers for a
+# `resources.repositories` entry only when that repository is in the same
+# organisation as the pipeline, and this one is not. A push to ccllc `main` is
+# invisible in Morrison Hotel: this deploy is a run somebody starts, or a
+# schedule in the stub if you decide you want one.
+#
+# The stub, committed to a repository in Morrison Hotel/Main (since 2026-10-27,
+# Main/GameBaseSite, registered as the GameBase-Site pipeline):
+#
+#   resources:
+#     repositories:
+#       - repository: gamebase          # the alias is load-bearing -- see below
+#         type: git
+#         name: Games/GameBase
+#         endpoint: GameBase-site-servcon
+#         ref: refs/heads/main
+#
+# `endpoint` is an Azure Repos service connection reaching ccllc. It is now the
+# ONLY connection the stub needs: the ARM one, `gamebase-servcon`, went away with
+# the App Service. What replaces it is a secret variable on the stub's pipeline,
+# AZURE_STATIC_WEB_APPS_API_TOKEN, holding the Static Web App's deployment token.
+#
+# Its "Verify" button fails, on either URL form, with an untrusted-host error
+# naming a shared-platform host nobody typed. Save it without verification: that
+# check runs server-side against an allow-list that cross-organisation identity
+# lookups are not on, while the checkout below runs on the agent and does not go
+# near it. docs/APP-SERVICE.md has the message and the reasoning.
+#
+#   trigger: none
+#   pr: none
+#
+#   extends:
+#     template: azure-pipelines-site.yml@gamebase
+
+parameters:
+  # The repository alias `gamebase` is load-bearing: the checkout below names
+  # it, and the stub is where it gets declared. Renaming it in one place and not
+  # the other fails at compile time, which is the good version of that mistake.
+
+  # The Static Web App this deploys to. There is no ARM service connection any
+  # more: the deploy authenticates with a token, which the stub supplies as a
+  # secret variable named AZURE_STATIC_WEB_APPS_API_TOKEN. Rotate it with
+  #   az staticwebapp secrets reset-api-key --name gamebase -g max12charact_group
+  # and update that variable; nothing here has to change.
+  - name: staticWebAppName
+    type: string
+    default: gamebase
+
+  # Used only by the check at the end, which cannot ask the deploy task for a
+  # URL the way the App Service task used to hand one back.
+  - name: staticWebAppHost
+    type: string
+    default: happy-coast-0d7687a0f.2.azurestaticapps.net
+
+  - name: environment
+    type: string
+    default: GameBase-Site
+
+stages:
+  - stage: Site
+    displayName: Build and deploy the site
+    jobs:
+      # A deployment job, matching the package pipeline in this repository: it
+      # gives the app service a deployment history in Azure DevOps, and it is
+      # where a manual approval goes if this ever wants one.
+      - deployment: Site
+        displayName: Build and deploy
+        environment: ${{ parameters.environment }}
+        pool:
+          vmImage: ubuntu-latest
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                # Deployment jobs check out nothing by default, and this one is
+                # very nearly made of a checkout.
+                #
+                # `path: s` is the part worth keeping. A pipeline that checks out
+                # a repository other than its own is multi-repo, and multi-repo
+                # checkouts nest every repository under
+                # $(Agent.BuildDirectory)/s/<repo> instead of leaving the sources
+                # at $(Agent.BuildDirectory)/s -- which moves every relative path
+                # in the file at once. Pinning it to `s` means
+                # $(Build.SourcesDirectory) still means what it says, here and in
+                # anything added later.
+                #
+                # And it is `checkout:`, not a hand-rolled `git clone`. The clone
+                # is the version that does not work: $(System.AccessToken) does
+                # not carry the resource-scoped credential Azure provisions for a
+                # declared repository, so it answers TF401019 however many Read
+                # grants you add. The agent's own checkout does carry it. That
+                # lesson cost this repository five deploys; it is in JOURNAL.md.
+                - checkout: gamebase
+                  path: s
+                  clean: true
+                  displayName: Check out GameBase from ccllc
+
+                # UseNode@1, not the deprecated NodeTool@0 -- and note the input
+                # is `version` here where it was `versionSpec` there. Swapping
+                # only the task name leaves an unrecognised input, and the agent
+                # quietly builds on whatever Node it shipped with.
+                #
+                # 22.x to match this repository's package pipeline. Nothing built
+                # here runs on the agent's Node beyond the build scripts
+                # themselves, and now that the host is static there is no runtime
+                # version left to match anyway.
+                - task: UseNode@1
+                  inputs:
+                    version: '22.x'
+                  displayName: Node
+
+                # NO FEED CREDENTIAL, and that is a property rather than an
+                # oversight. .npmrc redirects the @ccllc scope at ccllc's Azure
+                # Artifacts feed, which this organisation's build service cannot
+                # reach -- but those four packages are workspaces in this
+                # repository, so the lockfile resolves them to links on disk and
+                # not one resolved URL in it points at that feed. Everything npm
+                # actually fetches here is public. Give this repository a real
+                # dependency ON the feed and this step is where it stops.
+                - script: npm ci
+                  workingDirectory: $(Build.SourcesDirectory)
+                  displayName: Install
+
+                # Build the workspaces before the site. Found the hard way on
+                # 2026-08-30, building this exact sequence by hand: the
+                # rollback-lab bundle imports @ccllc/coop-testkit, whose dist/
+                # is compiled output that npm ci does not produce -- so
+                # `install, build:site` alone dies in esbuild with an
+                # unresolvable import. The package pipeline never sees this
+                # because it runs the full build; this template skipped it and,
+                # never having run, never learned.
+                - script: npm run build:npm
+                  workingDirectory: $(Build.SourcesDirectory)
+                  displayName: Build the workspaces
+
+                # The FULL build:site, where the games repository runs
+                # build-site.mjs on its own. That shortcut is right over there --
+                # it needs no install, because that script is node: builtins and
+                # a relative import -- and it silently drops the five live
+                # demos, which are esbuild bundles of site/demo/* and the
+                # only built artifacts on the site. Serving this site at its own
+                # root with studio.html, patterns.html, sfx.html, shell.html and
+                # rollback.html quietly missing their bundles is not worth
+                # saving an npm ci.
+                #
+                # No resolve-version step, deliberately. The pages take their
+                # version from packages/coop/package.json as committed on the ref
+                # this checked out, so deploying `main` documents what `main`
+                # says. Point the stub's `ref` at a tag if this site should track
+                # releases rather than code.
+                - script: npm run build:site
+                  workingDirectory: $(Build.SourcesDirectory)
+                  displayName: Build the site
+                # site-dist/ is already the complete, portable static drop, so
+                # there is no payload to assemble any more: a static host serves
+                # those files directly, which is all server.mjs ever did.
+                # deploy/appservice/ stays in the repository only until the old
+                # App Service is retired (see the top of this file).
+                - script: |
+                    set -euo pipefail
+                    out="$(Build.SourcesDirectory)/site-dist"
+                    test -f "$out/index.html" || { echo "##vso[task.logissue type=error]site-dist/index.html is missing"; exit 1; }
+                    test -f "$out/staticwebapp.config.json" || { echo "##vso[task.logissue type=error]staticwebapp.config.json did not reach site-dist"; exit 1; }
+                    test -f "$out/shared/arcade/skin/index.js" || { echo "##vso[task.logissue type=error]the staged arcade skin is missing"; exit 1; }
+                    find "$out" -type f | wc -l | xargs echo "site files:"
+                  displayName: Assert the built site
+
+                # Published BEFORE the deploy, so the exact bytes are downloadable
+                # even on a run where the deploy is what failed.
+                - task: PublishPipelineArtifact@1
+                  inputs:
+                    targetPath: $(Build.SourcesDirectory)/site-dist
+                    artifact: site
+                  displayName: Publish the site as an artifact
+
+                # There is deliberately NO navigationFallback in
+                # site/staticwebapp.config.json. This is a multi-page site, and a
+                # fallback would turn every missing asset into a silent 200 of the
+                # home page rather than an honest 404.
+                #
+                # The token is a secret variable on the pipeline that extends this
+                # template. That is simpler than what the App Service needed: it
+                # replaces the ARM service connection entirely, so the stub now
+                # needs only the Azure Repos connection that reaches ccllc.
+                - task: AzureStaticWebApp@0
+                  inputs:
+                    cwd: $(Build.SourcesDirectory)/site-dist
+                    app_location: /
+                    output_location: ''
+                    api_location: ''
+                    skip_app_build: true
+                    skip_api_build: true
+                    azure_static_web_apps_api_token: $(AZURE_STATIC_WEB_APPS_API_TOKEN)
+                  displayName: Deploy to Azure Static Web Apps
+
+                # A deploy that reports success and a site that answers are two
+                # different claims. The questions are the ones the App Service
+                # health check asked: does the home page come back, is the version
+                # in it the version just built, and does the skin import that
+                # build-site.mjs repointed actually resolve.
+                - script: |
+                    set -euo pipefail
+                    url="https://${{ parameters.staticWebAppHost }}"
+                    page="$(Agent.TempDirectory)/gamebase-index.html"
+                    expected=$(node -p "require('$(Build.SourcesDirectory)/packages/coop/package.json').version")
+                    echo "checking $url for $expected"
+                    for attempt in 1 2 3 4 5 6; do
+                      if curl -fsS --max-time 30 "$url/" -o "$page"; then
+                        break
+                      fi
+                      echo "  no answer yet (attempt $attempt); the deploy may still be propagating"
+                      sleep 10
+                    done
+                    grep -q "$expected" "$page" \
+                      || { echo "##vso[task.logissue type=error]the deployed home page does not carry version $expected"; exit 1; }
+                    curl -fsS --max-time 30 -o /dev/null "$url/assets/skins.js"
+                    curl -fsS --max-time 30 -o /dev/null "$url/shared/arcade/skin/index.js"
+                    echo "up, serving $expected, and the skin import resolves"
+                  displayName: Check the deployed site answers

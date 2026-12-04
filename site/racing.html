@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC and tabletop racing — GameBase</title>
+<meta name="description" content="The top-down racing genre in @ccllc/arcade/racing, live: an RC truck on a walled stadium circuit and a toy car on a breakfast table, one engine, where a track is a route rather than a picture and the computer's cars are part of the simulation.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+<style>
+#racing-demo { margin-top: 12px; border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel); overflow: hidden; background: var(--game-surface-sunken); }
+#racing-demo canvas { display: block; outline: none; }
+#racing-demo canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--game-action-primary); }
+#racing-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+#racing-picker:empty { display: none; }
+#racing-status { margin-top: 10px; color: var(--game-text-muted); font-size: .92rem; }
+.demo-fallback { margin-top: 18px; padding: 14px 16px; border: 1px dashed var(--game-border-default); border-radius: var(--game-radius-panel); color: var(--game-text-muted); }
+/* `~` rather than `+`: the status line sits between the canvas and the
+   fallback, so the adjacent-sibling form silently never matches and a
+   working demo announces its own failure. */
+#racing-demo:not(:empty) ~ .demo-fallback { display: none; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu" data-current="">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html" aria-current="page">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/pinball/" target="_blank" rel="noopener"><strong>Pinball Construction Set</strong><em>Build a table, then play it</em></a>
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/speegeball/" target="_blank" rel="noopener"><strong>Voidcut</strong><em>A tiny JezzBall-inspired game</em></a>
+        <a href="https://wonderful-mushroom-0edd54a0f.7.azurestaticapps.net/" target="_blank" rel="noopener"><strong>STARLINE Foundry</strong><em>Side-scrolling shooter construction set</em></a>
+        <a href="https://rustipede.azurewebsites.net/" target="_blank" rel="noopener"><strong>Rustipede</strong><em>Centipede, in Rust</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="doc">
+  <div class="wrap">
+    <div class="doc-grid">
+
+      <aside class="toc">
+        <h2>On this page</h2>
+        <ol>
+          <li><a href="#what">What it is</a></li>
+          <li><a href="#demo">Race both</a></li>
+          <li><a href="#route">The track is a route</a></li>
+          <li><a href="#rig">The rig and the field</a></li>
+          <li><a href="#consuming">Consuming it</a></li>
+        </ol>
+      </aside>
+
+      <article>
+        <p class="eyebrow">@ccllc/arcade/racing</p>
+        <h1>RC and tabletop racing</h1>
+        <p class="lede">
+          RC Pro-Am's radio-controlled trucks on a walled dirt circuit and
+          Micro Machines' toy cars on a breakfast table —
+          <strong>one module and two flavours</strong>, because they differ
+          in data rather than in kind. Both below run on the same engine;
+          only their documents differ.
+        </p>
+
+        <section id="what">
+          <h2>What it is</h2>
+          <p>
+            The genre that laps. A car is a rigid body on two
+            friction-limited axles, seen from above, racing a field of
+            computer cars round a track whose only geometry is a
+            <strong>centreline with a width</strong>. Laps, positions,
+            weapons, pickups, ramps, falls off the edge of the table and
+            the head-to-head where dropping out of the picture loses the
+            round are all rules over that one route.
+          </p>
+          <p>
+            It sits beside <a href="topdown.html">top-down action</a> rather
+            than inside it, because a dungeon is rooms and doors on a grid
+            and a racing game is a lap: what matters about a car is how far
+            round it is, and a grid has no idea.
+          </p>
+        </section>
+
+        <section id="demo">
+          <h2>Race both</h2>
+          <p>
+            Pick a track, click it, then <kbd>&uarr;</kbd> to accelerate,
+            <kbd>&darr;</kbd> to brake and reverse, <kbd>&larr;</kbd>
+            <kbd>&rarr;</kbd> to steer and <kbd>Space</kbd> for the
+            handbrake. On the stadium <kbd>Z</kbd> fires a missile and
+            <kbd>X</kbd> drops a bomb, once you have picked them up.
+            <strong>Two players</strong> is the head-to-head on one keyboard —
+            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> against the
+            arrows — and <kbd>R</kbd> restarts.
+          </p>
+          <div id="racing-picker"></div>
+          <div id="racing-demo"></div>
+          <p id="racing-status"></p>
+          <p class="demo-fallback">
+            The demo did not load. It needs the site to be <em>served</em> —
+            <code>npm run site</code> — because it imports the engine straight
+            out of <code>packages/arcade</code>; there is no bundle to fall
+            back to, which is the same stance as the skin picker.
+          </p>
+          <p>
+            <strong>Stadium Circuit</strong> is the RC Pro-Am shape: walls,
+            a ramp over a pit on the main straight, a zipper before the
+            hairpin, a puddle on the inside of the infield U and oil at the
+            chicane, with missiles, bombs, letters and a motor upgrade on the
+            road and three computer trucks that use what they pick up.
+            <strong>Breakfast Table</strong> is the Micro Machines shape: a
+            figure of eight crossing itself round a cereal bowl and a juice
+            glass, on a table whose edge is a drop and whose leaf gap has to
+            be jumped twice a lap. Both ship <em>with the package</em>, as
+            documents, and the test suite asserts that the computer's own
+            driver finishes them — and that a driver who never brakes is
+            slower round both.
+          </p>
+          <p>
+            Try the <strong>three-quarter view</strong> on either. It is the
+            same state as the overhead one, projected through a different
+            function: the simulation is flat, with a height channel for
+            jumps, so RC Pro-Am's look is a drawing decision and not an
+            engine.
+          </p>
+        </section>
+
+        <section id="route">
+          <h2>The track is a route</h2>
+          <p>
+            A track's geometry is <strong>one closed centreline</strong>: a
+            few dozen nodes, each with a width, drawn through as a smooth
+            curve and sampled at an even spacing, so that a sample's index
+            <em>is</em> its distance round the lap. Everything a racing game
+            asks is answered from it. Inside the width is road; beside it a
+            verge; past the verge, per side, a wall, a drop or more open
+            ground. How far round a car is gives laps, positions, split
+            times and the start grid. Where it fell gives where it goes
+            back to — never just short of a jump. And the curve's own
+            bends give the computer's cars their racing line and how fast
+            to take each corner.
+          </p>
+          <p>
+            A tile grid is what both originals shipped, and it loses here on
+            everything but nostalgia: it says nothing about progress, so laps
+            and the AI need a second path that has to agree with the tiles
+            forever; its walls face a staircase; and a painted map does not
+            fit in a share link, where a route of forty nodes does with room
+            to spare. Puddles, oil, zippers, ramps and holes are
+            <strong>patches</strong> laid over the route, so they are one
+            mechanism rather than five.
+          </p>
+          <p>
+            The cost, said out loud: the route is one level. Two stretches
+            that cross meet at a junction — the breakfast table's figure of
+            eight does exactly that — but there are no bridges.
+          </p>
+        </section>
+
+        <section id="rig">
+          <h2>The rig and the field</h2>
+          <p>
+            The car is the model nearly every driving game runs underneath:
+            a front axle that steers and two tyres whose sideways force grows
+            with slip until it meets a friction limit. Nothing in it is called
+            drift. Understeer is the front letting go first; power oversteer
+            is the friction circle, a rear tyre asked to drive hard having
+            less left to hold the car sideways; the handbrake turn is the
+            rear's grip multiplied down. Every driver number is an
+            <strong>acceleration or a speed</strong> — the lesson
+            <a href="wheels.html">the wheels pack</a> learned about torques,
+            carried across.
+          </p>
+          <p>
+            The computer's cars are <strong>part of the simulation</strong>.
+            Each step the world asks one function, from state alone, what
+            every computer car would press — the same input shape a keyboard
+            makes — before anything moves. So two machines racing together
+            see the same field, a rollback re-drives it through the
+            corrected past, and the same function is an autopilot for a
+            player who dropped out and the test suite's reference driver.
+            There is no randomness anywhere in the module: a driver's
+            character is its skill, its line and its aggression, which are
+            numbers in the track.
+          </p>
+        </section>
+
+        <section id="consuming">
+          <h2>Consuming it</h2>
+          <pre><code>import { createRace, sampleStadiumCircuit } from "@ccllc/arcade/racing";
+
+const race = createRace(sampleStadiumCircuit(), { players: 2 });
+
+race.step(1 / 60, [pad0, pad1]);  // steer and drive channels, four buttons
+race.route; race.state;           // the route, and everything on it
+race.drainEvents();               // laps, hits, falls, jumps, the finish
+race.snapshot(); race.restore(s); // rollback, scrubbing, replays</code></pre>
+          <p>
+            <code>defineRacingFormat</code> is a track as a save file and a
+            share link; <code>createRacingRecorder</code> and
+            <code>replayRacingRace</code> are replays over the same recorder
+            every genre here uses, which is also how a ghost lap works — and
+            the field needs no tape, because it is driven from state.
+            <code>racingDriverInput</code> is the computer's driver, for any
+            seat. Snap <code>steer</code> and <code>drive</code> through
+            <code>stickFromKeys</code> at the input edge: the recorder
+            quantizes analogue channels. Or skip the wiring:
+            <a href="gamemaker.html">GameMaker</a> generates a project with
+            either game in it from the <code>genre.circuit</code> and
+            <code>genre.tabletop</code> selections.
+          </p>
+        </section>
+
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.40</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://ccllc.visualstudio.com/Games/_git/GameBase">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+<script type="module" src="assets/racing-demo.js"></script>
+</body>
+</html>

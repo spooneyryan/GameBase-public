@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="gb-title gb-desc">
+  <title id="gb-title">GameBase</title>
+  <desc id="gb-desc">Two opposed play triangles — one per seat — whose overlap is a single bright diamond, above a row of simulation ticks: two settled, one current, two predicted.</desc>
+  <defs>
+    <linearGradient id="gb-ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1f2e"/>
+      <stop offset="1" stop-color="#07070a"/>
+    </linearGradient>
+    <linearGradient id="gb-seat-a" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1fbfb6"/>
+      <stop offset="1" stop-color="#42f5ec"/>
+    </linearGradient>
+    <linearGradient id="gb-seat-b" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#d92fb8"/>
+      <stop offset="1" stop-color="#ff45df"/>
+    </linearGradient>
+  </defs>
+
+  <!-- the base -->
+  <rect width="64" height="64" rx="15" fill="url(#gb-ground)"/>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#42f5ec" stroke-opacity=".3"/>
+
+  <!-- seat 0 and seat 1, each running the whole simulation -->
+  <path d="M14 8 L14 44 L41 26 Z" fill="url(#gb-seat-a)"/>
+  <path d="M50 8 L50 44 L23 26 Z" fill="url(#gb-seat-b)"/>
+  <!-- exactly where they agree -->
+  <path d="M23 26 L32 20 L41 26 L32 32 Z" fill="#f5f7ff"/>
+
+  <!-- the tick track: settled, current, predicted -->
+  <g fill="#42f5ec">
+    <rect x="13" y="50" width="6" height="5" rx="1.5"/>
+    <rect x="21" y="50" width="6" height="5" rx="1.5"/>
+  </g>
+  <rect x="29" y="50" width="6" height="5" rx="1.5" fill="#f5f7ff"/>
+  <g fill="#ff45df" fill-opacity=".4">
+    <rect x="37" y="50" width="6" height="5" rx="1.5"/>
+    <rect x="45" y="50" width="6" height="5" rx="1.5"/>
+  </g>
+</svg>

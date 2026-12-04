@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameMaker — start a GameBase project</title>
+<meta name="description" content="GameMaker is the guided GameBase project generator. Choose what your game needs and receive a ready-to-run folder with focused dependencies, examples, tests, and instructions.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties before first paint. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html" aria-current="page">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/pinball/" target="_blank" rel="noopener"><strong>Pinball Construction Set</strong><em>Build a table, then play it</em></a>
+        <a href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/speegeball/" target="_blank" rel="noopener"><strong>Voidcut</strong><em>A tiny JezzBall-inspired game</em></a>
+        <a href="https://wonderful-mushroom-0edd54a0f.7.azurestaticapps.net/" target="_blank" rel="noopener"><strong>STARLINE Foundry</strong><em>Side-scrolling shooter construction set</em></a>
+        <a href="https://rustipede.azurewebsites.net/" target="_blank" rel="noopener"><strong>Rustipede</strong><em>Centipede, in Rust</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="doc">
+  <div class="wrap">
+    <div class="doc-grid">
+
+      <aside class="toc">
+        <h2>On this page</h2>
+        <ol>
+          <li><a href="#why">Why use it</a></li>
+          <li><a href="#choices">What you can choose</a></li>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#result">What you get</a></li>
+          <li><a href="#start">Start a project</a></li>
+          <li><a href="#safe">Safe by design</a></li>
+          <li><a href="#automation">For automation</a></li>
+        </ol>
+      </aside>
+
+      <article>
+        <p class="eyebrow">The GameBase project generator</p>
+        <h1>GameMaker</h1>
+        <p class="lede">
+          Tell GameMaker what kind of help your game needs. It creates a focused,
+          ready-to-run project with the right GameBase features, a working
+          example for every choice, and clear instructions for what to do next.
+        </p>
+
+        <div class="cta">
+          <a class="btn" href="#start">Create your first project &rarr;</a>
+          <a class="btn ghost" href="index.html#features">Browse GameBase features &rarr;</a>
+        </div>
+
+        <section id="why">
+          <h2>Start with game decisions, not tool decisions</h2>
+          <p>
+            A blank folder leaves you deciding on packages, build tools, file
+            layout, examples, and tests before the game exists. A giant starter
+            gives you the opposite problem: too much code you did not ask for.
+          </p>
+          <p>
+            GameMaker takes the middle path. You choose outcomes such as input,
+            sound, a 2D platformer foundation, creative tools, or online co-op.
+            It adds only what those choices need and explains important
+            tradeoffs before it writes anything.
+          </p>
+
+          <div class="grid three overview-grid">
+            <div class="card">
+              <span class="step-number">01</span>
+              <h3>Choose in plain language</h3>
+              <p>Select what the game should do. You do not need to know which package provides it.</p>
+            </div>
+            <div class="card">
+              <span class="step-number">02</span>
+              <h3>See the consequences</h3>
+              <p>Prerequisites, added tools, and caveats stay visible while you make choices.</p>
+            </div>
+            <div class="card">
+              <span class="step-number">03</span>
+              <h3>Begin from proof</h3>
+              <p>Each selected feature arrives with a working demo and a guide beside the source.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="choices">
+          <h2>What you can choose</h2>
+          <p>
+            GameMaker groups GameBase around recognizable parts of a game:
+          </p>
+          <div class="grid two overview-grid">
+            <div class="card">
+              <h3>Game essentials</h3>
+              <p>
+                Display and timing, keyboard/gamepad/touch input, settings, a
+                high-score board, saved documents, sound effects and music,
+                physics, explosions, a HUD, visual skins, pixel presentation,
+                bullet patterns, and reporting.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Genre foundations</h3>
+              <p>
+                Playable starting rules for nine kinds of game: platformer,
+                scrolling shooter, cannon siege, maze bomber, top-down action,
+                moon rover, stunt bike, RC circuit racer, and tabletop racer.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Creative tools</h3>
+              <p>
+                Editors for sprites, animations, tilesets, bullet patterns,
+                sound effects, and game-object properties, and the
+                construction-set shell a level editor sits in.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Two-player games</h3>
+              <p>
+                Online sessions, responsive controls, reconnects, match
+                recording, replays, spectators, and realistic network tests.
+              </p>
+            </div>
+          </div>
+          <p>
+            That is 35 features in all.
+            <a href="docs/FEATURES.html#gamemaker-the-35-features-you-can-select">Everything in GameBase</a>
+            lists each one with what it is built on.
+          </p>
+        </section>
+
+        <section id="how">
+          <h2>How it works</h2>
+          <ol class="journey-list">
+            <li>
+              <strong>Name the project and choose its folder.</strong>
+              Type a path or use the normal folder browser.
+            </li>
+            <li>
+              <strong>Select the features your game needs.</strong>
+              GameMaker automatically includes anything those choices depend on.
+            </li>
+            <li>
+              <strong>Review the plan.</strong>
+              See the project type, dependencies, caveats, and exact file list
+              before anything is created.
+            </li>
+            <li>
+              <strong>Create and run.</strong>
+              GameMaker writes one new project folder and shows the commands to
+              open it.
+            </li>
+          </ol>
+        </section>
+
+        <section id="result">
+          <h2>What you get</h2>
+          <p>
+            The generated folder is a small game project, not a dump of the
+            GameBase repository. It includes:
+          </p>
+          <ul>
+            <li>a working home page and source entry point;</li>
+            <li>only the GameBase features and supporting tools the choices need;</li>
+            <li>a <code>demos/</code> page for every feature you selected;</li>
+            <li>well-commented example source designed to be adapted;</li>
+            <li>a project README with setup, run, test, and caveat guidance;</li>
+            <li>an agent guide that teaches a coding assistant how to use GameBase;</li>
+            <li>tests appropriate to the selected features; and</li>
+            <li>a small multiplayer server only when online co-op needs one.</li>
+          </ul>
+          <div class="note">
+            <p>
+              <strong>The setup follows the selection.</strong> A simple browser
+              game stays simple. GameMaker adds Vite, React, or .NET only when a
+              feature genuinely requires it, and tells you when that happens.
+            </p>
+          </div>
+        </section>
+
+        <section id="start">
+          <h2>Start a project</h2>
+          <p>
+            From a checkout of the GameBase repository, run:
+          </p>
+          <pre><code class="lang-bash">npm run create:game</code></pre>
+          <p>
+            GameMaker opens in your browser. After it creates the project, move
+            into the new folder and run:
+          </p>
+          <pre><code class="lang-bash">npm install
+npm run dev</code></pre>
+          <p>
+            For your first GameBase project, you need Node 22.13 or newer and
+            access to the private Games package feed. Follow the
+            <a href="docs/CONSUMING.html">getting-started guide</a> for the
+            one-time sign-in.
+          </p>
+        </section>
+
+        <section id="safe">
+          <h2>Safe by design</h2>
+          <p>
+            GameMaker can create a folder, so its authority is deliberately
+            narrow:
+          </p>
+          <ul>
+            <li>it runs only on your machine and only for the current session;</li>
+            <li>it shows the exact plan before creating anything;</li>
+            <li>it refuses to merge into or overwrite a non-empty folder;</li>
+            <li>it creates files in a temporary folder and moves them into place only after verification; and</li>
+            <li>it never installs packages, deploys, or stores a feed credential.</li>
+          </ul>
+        </section>
+
+        <section id="automation">
+          <h2>For automation</h2>
+          <p>
+            The browser is the easiest way to learn the choices. Scripts and
+            continuous-integration jobs can use the same generator without the
+            wizard:
+          </p>
+          <pre><code class="lang-bash">npm run create:game -- --name "My Game" --out ../MyGame --features arcade.input,arcade.skins,genre.runnjump --plan</code></pre>
+          <p>
+            <code>--plan</code> previews without writing. Remove it to create
+            the folder. Run <code>npm run builder:catalog</code> to see the
+            current feature IDs, or read the
+            <a href="docs/GAMEMAKER.html">complete GameMaker guide</a>.
+          </p>
+        </section>
+
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://ccllc.visualstudio.com/Games/_git/GameBase">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+</body>
+</html>

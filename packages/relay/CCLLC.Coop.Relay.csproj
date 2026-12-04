@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Version, authorship, symbol and SourceLink settings are inherited from
+       Directory.Build.props at the repository root, which is where the one
+       version number for both halves lives. What is left here is what is
+       genuinely particular to this package. -->
+
+  <PropertyGroup>
+    <RootNamespace>CCLLC.Coop</RootNamespace>
+    <AssemblyName>CCLLC.Coop.Relay</AssemblyName>
+
+    <PackageId>CCLLC.Coop.Relay</PackageId>
+    <Description>Lobby and relay for deterministic two-player lockstep. Holds no game state and steps no simulation: it pairs clients and forwards opaque input frames.</Description>
+    <PackageTags>netcode;lockstep;rollback;websockets;multiplayer</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ASP.NET Core types (WebSocket handling) without carrying the whole
+         web SDK: this is a library, not an app. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

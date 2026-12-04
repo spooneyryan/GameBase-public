@@ -1,0 +1,247 @@
+# Builds both halves of every GameBase package, together, and publishes them to
+# one Azure Artifacts feed.
+#
+# TOGETHER IS THE POINT. The wire format is a contract between a TypeScript
+# client and a C# relay, so a release is one version number appearing in two
+# package feeds. Publishing them from separate pipelines, or on separate
+# triggers, is how you get a 1.2 client talking to a 1.1 relay and no single
+# commit anywhere that is wrong.
+#
+#   push to dev      -> 1.0.1-dev.<build>   published, npm dist-tag `dev`
+#   push a tag v1.0.1 -> 1.0.1              published, npm dist-tag `latest`
+#   pull request     -> built and packed, published nowhere
+#
+# The version is decided once, by scripts/resolve-version.mjs, and stamped into
+# both halves. Nothing downstream takes a version on the command line, so there
+# is no place for a second opinion about what is being released.
+#
+# EVERY BUILD PACKS, including pull requests. A packaging problem that only
+# appears on release day is a packaging problem discovered at the worst
+# possible moment; here the .tgz and .nupkg are built and attached to every
+# run, so you can download and inspect the exact bits before any tag exists.
+
+trigger:
+  branches:
+    include:
+      - dev
+      - main
+  tags:
+    include:
+      - v*
+
+pr:
+  branches:
+    include:
+      - main
+      - dev
+
+variables:
+  # Named in nuget.config, so this pipeline and a developer machine cannot
+  # disagree about which feed "GameBase" is.
+  nugetSource: 'GameBase'
+
+stages:
+  - stage: Build
+    displayName: Build and pack
+    jobs:
+      - job: Build
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+            clean: true
+
+          # UseNode@1, not the deprecated NodeTool@0. Note the input is
+          # `version` here and was `versionSpec` there: swapping only the task
+          # name leaves an unrecognised input, and the agent quietly builds on
+          # whatever Node it shipped with rather than failing.
+          - task: UseNode@1
+            inputs:
+              version: '22.x'
+            displayName: Node
+
+          - task: UseDotNet@2
+            inputs:
+              version: '10.x'
+            displayName: .NET SDK
+
+          # One lockfile at the repository root; packages/ is an npm workspace.
+          # `npm ci` and not `npm install`, so the build cannot quietly resolve
+          # a dependency differently from the machine the lockfile came from.
+          - script: npm ci
+            displayName: Install
+
+          # `check` is two things: the two halves agree about the protocol and
+          # the version, and the sample still typechecks against the source it
+          # documents. The sample is not decoration -- it is the file an agent
+          # is told to read first, and sample code that no longer compiles is
+          # worse than none.
+          #
+          # It installs with `npm ci --prefix`, never `npm install --prefix`.
+          # The install form walks up, finds the private root manifest, and
+          # writes `"gamebase": "file:../.."` into the sample's dependencies,
+          # which then travels to anyone who copies it.
+          - script: npm run check
+            displayName: The two halves agree, and the sample compiles
+
+          # Decides the version from the branch or tag, refuses a tag that
+          # disagrees with the files, and stamps the result into both halves.
+          # --apply edits tracked files, which is safe only because this
+          # checkout is thrown away at the end of the job.
+          - script: node scripts/resolve-version.mjs --apply
+            displayName: Resolve version
+
+          - script: npm run build:npm
+            displayName: Build client half
+
+          - script: npm run build:nuget
+            displayName: Build relay half
+
+          # No test projects in the solution yet; this passes and costs a
+          # second. It is here so that adding the first one needs no pipeline
+          # change, which is the difference between tests that get written and
+          # tests that get written eventually.
+          - script: npm run test:nuget
+            displayName: Test relay half (no test projects yet — passes empty)
+
+          # The same npm scripts a developer runs locally, deliberately, so the
+          # packages CI produces are the packages you can reproduce by hand.
+          - script: npm run pack:npm
+            displayName: Pack client half
+
+          - script: npm run pack:nuget
+            displayName: Pack relay half
+
+          # The artifact carries artifacts/release.json alongside the packages,
+          # so the publish stage reads the version out of the thing it is about
+          # to publish rather than recomputing it and hoping for a match.
+          - task: PublishPipelineArtifact@1
+            inputs:
+              targetPath: artifacts
+              # Not "packages" -- the repository already has a packages/
+              # directory, and two different things under that name in one job
+              # is a path someone eventually gets wrong.
+              artifact: release
+            displayName: Publish packages as an artifact
+
+          # The project site, as a SECOND artifact rather than part of `release`:
+          # folding a website into the drop the publish stage reads would mean
+          # carrying it into two package feeds.
+          #
+          # THIS IS NOT THE DEPLOY PATH, and it is worth being clear about that.
+          # The site is served under /GameBase/ on the arcade's Static Web App,
+          # and the games repository's pipeline puts it there -- it clones this
+          # repository and runs build-site.mjs itself, because a Static Web App
+          # deploy replaces the whole site and a second pipeline aimed at that
+          # app would take the three games down every time it ran. Building it
+          # from a clone rather
+          # than from this artifact means that deploy waits on nothing here.
+          #
+          # What this artifact is for is looking at: every run produces one, pull
+          # requests included, for the same reason every run packs. A site that
+          # only breaks on the deploy branch breaks on the day you wanted to ship.
+          #
+          # AFTER resolve-version, deliberately. build-site.mjs reads the version
+          # out of a workspace manifest, which that step has just stamped, so a
+          # dev build's pages say 1.3.2-dev.<build> instead of whatever number was
+          # hand-typed into the HTML.
+          - script: npm run build:site
+            displayName: Build the site
+
+          - task: PublishPipelineArtifact@1
+            inputs:
+              targetPath: site-dist
+              artifact: site
+            displayName: Publish the site as an artifact
+
+  - stage: Publish
+    displayName: Publish to Azure Artifacts
+    dependsOn: Build
+    # Tags and dev only. A pull request or a push to main builds and packs
+    # above, and stops here.
+    condition: >-
+      and(
+        succeeded(),
+        or(
+          startsWith(variables['Build.SourceBranch'], 'refs/tags/v'),
+          eq(variables['Build.SourceBranch'], 'refs/heads/dev')
+        )
+      )
+    jobs:
+      # A deployment job rather than a plain one: it gives the feed a
+      # deployment history, and it is the hook for a manual approval if you
+      # ever want one. Note that an approval added to this environment gates
+      # PRERELEASES TOO -- split this into two jobs by channel if that is not
+      # what you want.
+      - deployment: Packages
+        environment: GameBase-Packages
+        pool:
+          vmImage: ubuntu-latest
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                # Deployment jobs do not check out by default, and this one
+                # needs to: .npmrc and nuget.config are what tell the two
+                # publish commands where the feed is.
+                - checkout: self
+                  clean: true
+
+                - task: UseNode@1
+                  inputs:
+                    version: '22.x'
+                  displayName: Node
+
+                - task: UseDotNet@2
+                  inputs:
+                    version: '10.x'
+                  displayName: .NET SDK
+
+                - download: current
+                  artifact: release
+                  displayName: Download packages
+
+                # Into artifacts/ beside the checkout, which is where both
+                # publish steps look. Nothing is rebuilt here: these are the
+                # bytes the Build stage produced.
+                - script: |
+                    set -e
+                    mkdir -p artifacts
+                    cp -r "$(Pipeline.Workspace)/release/." artifacts/
+                    ls -l artifacts
+                    node -e "console.log(JSON.stringify(require('./artifacts/release.json'), null, 2))"
+                  displayName: Unpack the artifact
+
+                # Writes a token into the repository's .npmrc for the duration
+                # of the job. Nothing is committed and no secret is ever in the
+                # repository.
+                - task: npmAuthenticate@0
+                  inputs:
+                    workingFile: .npmrc
+                  displayName: Authenticate npm feed
+
+                # Reads the dist-tag out of the artifact, skips versions the
+                # feed already has, and discovers packages rather than naming
+                # them -- so when @ccllc/arcade moves into this repository as a
+                # second workspace, it publishes here with no edit.
+                - script: node scripts/publish-npm.mjs
+                  displayName: Publish npm packages
+
+                - task: NuGetAuthenticate@1
+                  displayName: Authenticate NuGet feed
+
+                # --skip-duplicate makes a re-run of a partly-failed publish
+                # safe. A feed version is immutable, so without it the second
+                # attempt fails on the package that already succeeded and never
+                # reaches the one that did not.
+                - script: >-
+                    dotnet nuget push "artifacts/*.nupkg"
+                    --source "$(nugetSource)"
+                    --api-key az
+                    --skip-duplicate
+                  displayName: Publish NuGet packages
+
+                - script: >-
+                    node -p "const r = require('./artifacts/release.json');
+                    'published ' + r.version + ' to both feeds (' + r.channel + ')'"
+                  displayName: Summary

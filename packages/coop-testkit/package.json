@@ -1,0 +1,47 @@
+{
+  "name": "@ccllc/coop-testkit",
+  "version": "2.0.47",
+  "description": "The two-client test harness for @ccllc/coop: a conformant fake relay, a simulated link with latency, jitter and loss, and the drain-and-compare the docs describe. A devDependency, never a dependency.",
+  "keywords": ["netcode", "rollback", "testing", "test-harness", "deterministic"],
+  "license": "UNLICENSED",
+  "private": false,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://ccllc.visualstudio.com/Games/_git/GameBase",
+    "directory": "packages/coop-testkit"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "publishConfig": {
+    "registry": "https://pkgs.dev.azure.com/ccllc/Games/_packaging/GameBase/npm/registry/",
+    "access": "restricted"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "prepublishOnly": "npm run build",
+    "pretest": "npm run build",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "//peerDependencies": "@ccllc/coop is a peer rather than a dependency for the reason that decides every peer here: this harness drives the CONSUMER'S copy of the client. Two copies of the session in one test would prove nothing about the one the game ships. The range is unbounded deliberately -- a prerelease like 1.3.7-dev.4 satisfies no bounded range that does not name its exact base version, and the dev channel is how releases are verified here.",
+  "peerDependencies": {
+    "@ccllc/coop": "*"
+  },
+  "//devDependencies": "The @ccllc/coop range is unbounded and must stay that way. A pinned or bounded range does NOT resolve to the sibling workspace once the workspaces move past it -- npm then goes to the REGISTRY for a package sitting in the next directory, and a CI install fails with E401 before anything is built. A major bump is what exposes it: the old pin of 1.3.6 was satisfied by the workspace right up until the workspace became 2.0.0, and then it was satisfied by nothing. Same argument as the peer range above, arrived at the hard way. scripts/check-protocol.mjs now refuses a sibling range the sibling cannot satisfy.",
+  "devDependencies": {
+    "@ccllc/coop": "*",
+    "typescript": "^5.6.3"
+  }
+}

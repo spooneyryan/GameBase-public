@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Air Hockey — @ccllc/coop sample</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0; height: 100%; overflow: hidden; background: #070a10; color: #cfd8e3;
+        font: 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+        touch-action: none; -webkit-user-select: none; user-select: none;
+      }
+      #wrap { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
+      #table { border-radius: 10px; box-shadow: 0 0 0 2px #1e2c42, 0 18px 40px #0007; touch-action: none; }
+      #stats { color: #5f6f82; font-size: 12px; }
+      #panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+               justify-content: center; gap: 14px; background: #070a10e8; padding: 24px; text-align: center; }
+      /* #panel is an ID selector, so a bare .hidden rule loses to it and the
+         panel stays up over a running game. Specificity, not JavaScript. */
+      #panel.hidden, .hidden { display: none; }
+      h1 { font-size: 20px; letter-spacing: 0.18em; margin: 0; color: #eaf0f7; font-weight: 600; }
+      p { margin: 0; color: #9fb0c3; max-width: 32ch; line-height: 1.5; }
+      button { font: inherit; padding: 11px 20px; min-width: 132px; background: #16223a; color: #dce6f2;
+               border: 1px solid #2a3c5c; border-radius: 8px; cursor: pointer; }
+      button:hover { background: #1d2c4a; }
+      #lobbies, #row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+      #lobbies { flex-direction: column; }
+      #again { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <canvas id="table"></canvas>
+      <div id="stats">first to 7</div>
+    </div>
+    <button id="again" class="hidden" type="button">play again</button>
+    <div id="panel">
+      <h1>AIR HOCKEY</h1>
+      <p id="panel-text">first to 7</p>
+      <div id="lobbies"></div>
+      <div id="row">
+        <button id="host" type="button">host a game</button>
+        <button id="join" type="button">join a game</button>
+      </div>
+      <p style="font-size:12px;color:#5f6f82">open this page in a second window to play</p>
+    </div>
+    <script type="module" src="/game.ts"></script>
+  </body>
+</html>
