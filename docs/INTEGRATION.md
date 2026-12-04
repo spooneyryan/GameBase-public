@@ -427,7 +427,9 @@ message names identical, and add nothing that inspects a frame.
 Minimum viable UI, and it is genuinely this small:
 
 - **Host** → `coop.host({...})`, then show whatever `on.status` reports
-  ("waiting for a player…"). `coop.hostedLobbyId` names the lobby you opened.
+  ("waiting for a player…"). `coop.hostedLobbyId` names the lobby you opened,
+  and goes back to null if the player joins somebody else's instead: the
+  relay takes a lobby down when its host starts a game elsewhere.
 - **Join** → `coop.list()`, render `on.lobbies` as buttons, each calling
   `coop.join(id)` — **filtering on `joinable` first.** One relay serves every
   game built on this, so the list holds other games' lobbies and older builds

@@ -385,6 +385,69 @@ test('a host can cancel its lobby and keep the socket', async () => {
   join.dispose()
 })
 
+test('a host who joins somebody else no longer names a lobby', async () => {
+  // The path a lobby list left on screen beside a Host button takes: list,
+  // host, then click a row. `join` goes out on whatever socket the session
+  // holds, which by then is the hosting one, and the relay takes that socket's
+  // own lobby down as it pairs it. The session went on naming the lobby all
+  // the same -- an id for something that was no longer there, and to a game
+  // that hands its lobby id to people who want to watch, a match that was not
+  // this one.
+  const a = makeGame(0)
+  const b = makeGame(1)
+  const started = [-1, -1]
+  let listed = []
+
+  const theirs = createCoop({
+    url: URL,
+    token: 'host-joins-test',
+    hooks: a.hooks,
+    on: { started: (s) => (started[0] = s.seat), status: () => {} },
+  })
+  const mine = createCoop({
+    url: URL,
+    token: 'host-joins-test',
+    hooks: b.hooks,
+    on: {
+      started: (s) => (started[1] = s.seat),
+      lobbies: (ls) => (listed = ls),
+      status: () => {},
+    },
+  })
+
+  // Disposed whatever happens. A session keeps a heartbeat, and the first
+  // time this test failed, as it was written to, the two it left running
+  // held the whole run open after the last test had reported.
+  try {
+    theirs.host({ name: 'theirs', levelName: 't', payload: {}, seed: 9 })
+    await new Promise((r) => setTimeout(r, 800))
+    mine.list()
+    await new Promise((r) => setTimeout(r, 800))
+    const row = listed.find((l) => l.id === theirs.hostedLobbyId)
+    assert.ok(row, 'their lobby should be on the list')
+
+    // Private, so that there is a code to lose as well as an id.
+    mine.host({ name: 'mine', levelName: 't', payload: {}, seed: 10, private: true })
+    await new Promise((r) => setTimeout(r, 800))
+    assert.ok(mine.hostedLobbyId, 'a host should hold the id of the lobby it opened')
+    assert.ok(mine.hostedCode, 'and its code')
+
+    mine.join(row.id)
+    await new Promise((r) => setTimeout(r, 800))
+    assert.deepEqual(started, [0, 1], 'the row still on screen should pair them, the one who clicked as the joiner')
+    assert.equal(mine.hostedLobbyId, null, 'a session that joined somebody else has no lobby left to name')
+    assert.equal(mine.hostedCode, null, 'and no code to read out')
+    assert.equal(
+      theirs.hostedLobbyId,
+      row.id,
+      'the host keeps its id: the lobby became the match, and the id is how a watcher finds it',
+    )
+  } finally {
+    theirs.dispose()
+    mine.dispose()
+  }
+})
+
 test('a mismatched pairing token refuses to pair', async () => {
   // Joined BY ID rather than through the list, deliberately. Protocol 2 scopes
   // the list, so a client on the wrong token now sees nothing to click -- which

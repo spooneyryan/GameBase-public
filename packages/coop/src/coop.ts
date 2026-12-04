@@ -427,6 +427,11 @@ export interface CoopSession {
    * client used to throw it away, so a host had no handle on its own lobby —
    * it could not name it, could not tell its own row in the list from anyone
    * else's, and could not take it down.
+   *
+   * Still set once somebody joins: the lobby became the match, and this id
+   * is the one a watcher asks for. Null again if this session went and
+   * joined somebody else's lobby instead, because the relay takes its own
+   * down as it does.
    */
   readonly hostedLobbyId: string | null
   /**
@@ -435,7 +440,8 @@ export interface CoopSession {
    * Only set when `host` was called with `private: true`. Four characters
    * from an alphabet with no vowels and no O/0 or I/1 — so a code is never a
    * word in front of anybody, and never one of the pairs people mistype when
-   * reading it out.
+   * reading it out. Null again, with `hostedLobbyId`, if this session joined
+   * somebody else's lobby instead.
    */
   readonly hostedCode: string | null
   /**
@@ -1288,6 +1294,18 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
         resumeToken = typeof msg.resume === 'string' ? msg.resume : null
         payload = msg.level
         seat = (Number(msg.you) | 0) === 1 ? 1 : 0
+        // A JOINER HAS NO LOBBY. `join` goes out on whatever socket this
+        // session holds, and a lobby list left on screen beside a Host button
+        // makes that the hosting one. The relay takes a socket's own lobby
+        // down as it pairs it with somebody else's, and says nothing more
+        // about it than this `start` -- so this is where the handle goes.
+        // Kept, it named a lobby that was no longer there, and to a game that
+        // hands its lobby id to people who want to watch, a match that is not
+        // this one. The host's stays on purpose: its lobby became the match.
+        if (seat === 1) {
+          hostedId = null
+          hostedCode = null
+        }
         players = 2
         running = true
         sizeDelay()
