@@ -4,11 +4,17 @@
 // top bar and the footer. By 2026-12 the copies had drifted into four menus on
 // one site. scripts/site-nav.mjs now holds the menu and rewrites the pages;
 // this is the check that a page edited by hand, or added by copying an old
-// one, still agrees with it. Reads files and nothing else.
+// one, still agrees with it. Reads files, and renders the guides into a
+// temporary folder to read their links; binds no port and needs no install.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { existsSync, statSync } from "node:fs";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { EXAMPLES, footerNav, sitePages, topNav } from "../scripts/site-nav.mjs";
+import { fileURLToPath } from "node:url";
+import { renderDocs } from "../scripts/render-docs.mjs";
+import { EXAMPLES, REPOSITORY, footerNav, repositoryUrl, sitePages, topNav } from "../scripts/site-nav.mjs";
 import { TEST_COUNT, unwrappedVersion } from "../scripts/site-stamp.mjs";
 
 const count = (text, needle) => text.split(needle).length - 1;
@@ -83,4 +89,71 @@ test("no page states a version outside a marker, or a count of tests", async () 
     if (count) stale.push(`${page.name}: "${count}" -- say what the suite proves, not how big it is`);
   }
   assert.deepEqual(stale, []);
+});
+
+// ------------------------------------------------- links to the repository --
+//
+// The repository of record is in Azure DevOps, which answers a visitor with a
+// sign-in page. Until 2026-12 the footer of every page, one link in a page's
+// body and sixty-odd links in the rendered guides all went there. The site now
+// sends a reader to the public copy on GitHub, and these keep it that way.
+
+const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
+
+// An address in a git host that asks for an account before it shows a file.
+const NEEDS_SIGN_IN = /https?:\/\/[^"'\s<>]*(?:visualstudio\.com|dev\.azure\.com)[^"'\s<>]*\/_git\/[^"'\s<>]*/g;
+
+const hrefs = (html) => [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1].replaceAll("&amp;", "&"));
+
+test("the repository link is one a visitor can open without an account", () => {
+  assert.match(REPOSITORY, /^https:\/\/github\.com\/[\w-]+\/[\w.-]+$/);
+  assert.ok(footerNav({ current: "index.html" }).includes(`<a href="${REPOSITORY}">Repository</a>`));
+  assert.equal(repositoryUrl(), REPOSITORY);
+  assert.equal(repositoryUrl("docs/future.md"), `${REPOSITORY}/blob/main/docs/future.md`);
+  assert.equal(repositoryUrl("/templates/game/", true), `${REPOSITORY}/tree/main/templates/game`);
+});
+
+test("no hand-written page links to a repository that asks for a sign-in", async () => {
+  const found = [];
+  for (const page of await sitePages()) {
+    for (const address of page.html.match(NEEDS_SIGN_IN) ?? []) found.push(`${page.name}: ${address}`);
+  }
+  assert.deepEqual(found, [], "link to the public copy instead: REPOSITORY in scripts/site-nav.mjs");
+});
+
+test("every guide's link into the repository names something that is there, in public", async () => {
+  // The guides are rendered from Markdown whose links are written for a
+  // reader in the repository: a link to a file the site does not publish
+  // becomes a link to that file in the public copy. Rendered here the way the
+  // build renders them, so the test reads the links a visitor would follow.
+  const out = await mkdtemp(join(tmpdir(), "gamebase-guides-"));
+  try {
+    await renderDocs(out);
+    const guides = (await readdir(out)).filter((name) => name.endsWith(".html"));
+    assert.ok(guides.length >= 20, "the guides should have rendered");
+    const wrong = [];
+    let intoRepository = 0;
+    for (const name of guides) {
+      const html = await readFile(join(out, name), "utf8");
+      for (const address of html.match(NEEDS_SIGN_IN) ?? []) wrong.push(`${name}: ${address} asks for a sign-in`);
+      for (const href of hrefs(html)) {
+        if (!href.startsWith(REPOSITORY + "/")) continue;
+        intoRepository += 1;
+        const match = /^\/(blob|tree)\/main\/([^#?]+)/.exec(href.slice(REPOSITORY.length));
+        if (!match) {
+          wrong.push(`${name}: ${href} is not a file or a folder on main`);
+          continue;
+        }
+        const onDisk = resolve(repoRoot, decodeURI(match[2]));
+        if (!existsSync(onDisk)) wrong.push(`${name}: ${href} names nothing in the repository`);
+        else if (statSync(onDisk).isDirectory() !== (match[1] === "tree")) {
+          wrong.push(`${name}: ${href} uses ${match[1]} for a ${match[1] === "tree" ? "file" : "folder"}`);
+        }
+      }
+    }
+    assert.deepEqual(wrong, []);
+    assert.ok(intoRepository > 0, "the guides link to files the site does not publish; none was found");
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
 });

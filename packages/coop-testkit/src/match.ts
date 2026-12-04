@@ -243,7 +243,11 @@ export function createMatch<TInput>(options: MatchOptions<TInput>): Match {
       let remaining = ms
       while (remaining > 0) {
         const slice = Math.min(stepMs, remaining)
-        link.advance(slice)
+        // Through the relay rather than straight to the link: the same clock,
+        // and then the relay retires the seats whose window shut in the
+        // slice. A real relay wakes itself for that; this one has to be told
+        // that time passed, or a survivor who sends nothing is never told.
+        relay.advance(slice)
         gameClock += slice
         if (gameClock - lastPumped[0] >= every[0]) {
           host.pump(gameClock)

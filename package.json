@@ -49,7 +49,7 @@
     "version:resolve": "node scripts/resolve-version.mjs",
     "version:set": "node scripts/set-version.mjs",
     "publish:npm": "node scripts/publish-npm.mjs",
-    "//test:site": "Is in `test`: it reads the site's HTML and nothing else. The pages under site/ are hand-written and each carries its own top bar and footer; scripts/site-nav.mjs holds the one menu they all show and rewrites them (`node scripts/site-nav.mjs`), and this fails when a page has drifted from it or sits on no menu at all.",
+    "//test:site": "Is in `test`: it reads the site's HTML, renders the guides into a temporary folder, and binds no port. The pages under site/ are hand-written and each carries its own top bar and footer; scripts/site-nav.mjs holds the one menu they all show and rewrites them (`node scripts/site-nav.mjs`), and this fails when a page has drifted from it or sits on no menu at all. It also fails a page or a guide that links to a repository a visitor cannot open, or to a file the repository does not hold.",
     "test:site": "node --test tests/site-nav.test.mjs",
     "//test:features": "Is in `test`: it reads files and imports the built packages, and binds no port. docs/FEATURES.md is the list of everything GameBase ships -- every entry point, factory, editor, catalog feature and site page -- and a list is only worth reading while it is complete. This reads the manifests, the modules, the GameMaker catalog and site/ and fails when one of them holds something the page does not name, so a new feature arrives on the page in the change that adds it. It runs after the workspace tests, which are what build the dist/ folders it imports.",
     "test:features": "node --test tests/feature-map.test.mjs",

@@ -43,7 +43,7 @@ previous architecture went wrong:
 
 So the fake here is held to a **conformance suite** (`SCENARIOS`) that the real
 C# relay is held to as well, in `tests/relay.test.mjs` at the repository root.
-Thirty-four scenarios, each one a bug that actually shipped or a property something
+Forty scenarios, each one a bug that actually shipped or a property something
 else depends on, each carrying the reason it exists so a failure explains itself.
 
 ## The link
@@ -99,9 +99,16 @@ codes and resume tokens are deterministic here where the real relay's are
 random, so a run reproduces.
 
 Leave the link out and every frame is delivered synchronously — the localhost
-case, useful for protocol assertions and useless for netcode ones. A held
-seat also never expires without one, because expiry is read off the link's
-clock: there are no timers anywhere in this package.
+case, useful for protocol assertions and useless for netcode ones.
+
+There are no timers anywhere in this package, so the fake cannot wake itself
+when a held seat's window shuts, as the real relay does. It looks when a
+message arrives, and when it is told that time has passed:
+`relay.advance(ms)` moves the link's clock, delivering whatever falls due, and
+then retires every seat whose window shut. The player left waiting is sent
+`peer-gone`, and so is anybody watching that match. Without a link, `advance`
+moves a clock of the relay's own and is the only way a held seat expires.
+`match.advance` goes through it, so a match needs nothing extra.
 
 A `Link` is that clock and one delivery queue, shared by every socket in the
 match so that "advance 16 ms" means the same thing to all of them.
@@ -120,7 +127,7 @@ With `ordered` on, a frame never overtakes an earlier one on the same
 connection in the same direction. Two connections are not ordered against
 each other, which is what TCP promises and no more.
 
-The conformance list runs against anything that can be given three members:
+The conformance list runs against anything that can be given five members:
 
 ```ts
 import test from 'node:test'
@@ -129,8 +136,10 @@ import { SCENARIOS, TESTKIT_PROTOCOL_VERSION } from '@ccllc/coop-testkit'
 
 const harness = {
   version: TESTKIT_PROTOCOL_VERSION,
+  resumeWindowMs: 30_000,                // how long the relay under test holds a dropped seat
   connect() { /* one client: { inbox, send(message), close() } */ },
-  settle() { link.settle() },
+  settle() { link.settle() },            // let everything in flight arrive
+  advanceMs(ms) { relay.advance(ms) },   // let time pass, with the relay acting on it
 }
 
 for (const scenario of SCENARIOS) {
@@ -138,10 +147,12 @@ for (const scenario of SCENARIOS) {
 }
 ```
 
-`connect` and `settle` may be asynchronous, which is how the same list runs
-against the C# relay over a real socket. A scenario uses four assertions and
-no others — `equal`, `notEqual`, `deepEqual`, `ok` — so either runner can run
-all of them.
+`connect`, `settle` and `advanceMs` may be asynchronous, which is how the same
+list runs against the C# relay over a real socket. There both waits are
+sleeps, so that run starts its host with a three-second window and declares
+that: one scenario waits a window out to see who is told when it shuts. A
+scenario uses four assertions and no others — `equal`, `notEqual`,
+`deepEqual`, `ok` — so either runner can run all of them.
 
 ## Drops, watchers and recordings
 

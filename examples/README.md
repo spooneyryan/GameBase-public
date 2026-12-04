@@ -61,6 +61,7 @@ is, because the relay never looks inside a frame:
 |---|---|
 | `app.Map("/ws/mp", …)` with `Relay.Run(socket)` | the relay: accept a WebSocket and hand it over |
 | `Relay.Log = …` | the relay says nothing until it is given somewhere to say it; this prints its events to the console |
+| `Relay:ResumeWindowMs` from configuration | how long a dropped seat is held, when the thirty-second default is not wanted: `--Relay:ResumeWindowMs=3000` on the command line, or `Relay__ResumeWindowMs` in the environment. The relay's own tests start it with three seconds |
 | `app.MapGet("/health/relay", …)` | `Relay.Stats()` as an endpoint: open sockets, listed lobbies, active pairs, totals since start |
 | the trailing-slash redirect | so the game still works under a virtual directory; see [../docs/TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md) |
 | `UseDefaultFiles`, `UseStaticFiles`, the fallback | serving the built client |

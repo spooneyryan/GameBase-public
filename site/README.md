@@ -294,7 +294,10 @@ Which documents publish, and in what order, is the `PAGES` list at the top of
 `render-docs.mjs`: the guides in `docs/`, `AGENTS.md`, the package READMEs and
 `examples/README.md`. `JOURNAL.md`, `future.md` and the genre and product
 plans are deliberately not on it; links to anything unpublished resolve to
-the repository's web view, so no rendered link is ever dead. Docs pages are exempt from the version-stamp
+the public copy of the repository on GitHub (`REPOSITORY` in `scripts/site-nav.mjs`),
+so no rendered link is ever dead and none asks a visitor to sign in;
+`npm run test:site` renders the guides and fails a link that names nothing in
+the repository. Docs pages are exempt from the version-stamp
 check on purpose — they quote version numbers as prose examples — and are
 rendered after it runs. Their top bar and footer come from
 `scripts/site-nav.mjs`, the same menus the hand-written pages carry.

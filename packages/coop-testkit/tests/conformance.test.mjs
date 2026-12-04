@@ -10,6 +10,13 @@ import assert from "node:assert/strict";
 import { SCENARIOS, TESTKIT_PROTOCOL_VERSION, createFakeRelay, Link } from "../dist/index.js";
 
 /**
+ * How long the fake holds a dropped seat here: the real relay's default. A
+ * scenario that waits the window out costs nothing, because the clock it
+ * waits on is the link's.
+ */
+const RESUME_WINDOW_MS = 30_000;
+
+/**
  * Adapter for the fake: a simulated link, and "settle" means flush it.
  *
  * Note the link has a small latency rather than none. A zero-latency link
@@ -18,10 +25,11 @@ import { SCENARIOS, TESTKIT_PROTOCOL_VERSION, createFakeRelay, Link } from "../d
  */
 function harnessFor() {
   const link = new Link({ latencyMs: 5 });
-  const relay = createFakeRelay(link);
+  const relay = createFakeRelay(link, RESUME_WINDOW_MS);
   const clients = [];
   return {
     version: TESTKIT_PROTOCOL_VERSION,
+    resumeWindowMs: RESUME_WINDOW_MS,
     relay,
     link,
     connect() {
@@ -40,6 +48,12 @@ function harnessFor() {
     },
     settle() {
       link.settle();
+    },
+    advanceMs(ms) {
+      // The relay's own advance rather than the link's: it moves the same
+      // clock and then retires the seats whose window shut, which is the wake
+      // a relay with a timer gives itself.
+      relay.advance(ms);
     },
     disposeAll() {
       for (const client of clients) client.close();

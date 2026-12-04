@@ -14,6 +14,13 @@
  * fills that in with a real socket and a sleep; the fake fills it in with a
  * simulated link and a flush.
  *
+ * It can also let time pass, with `advanceMs()`, because part of the protocol
+ * is a deadline: a dropped seat is held for `resumeWindowMs` and no longer.
+ * `settle()` cannot stand in for that. Against a socket it is a 400ms sleep,
+ * and against the fake it moves the simulated clock only as far as the newest
+ * queued frame — about 5ms — so for as long as it was the only clock a
+ * scenario had, nothing here could watch a window shut, and nothing did.
+ *
  * Every scenario here corresponds to a bug that was actually shipped, or to a
  * property something else in the system depends on. None of them are here for
  * coverage.
@@ -30,6 +37,20 @@ export interface ConformanceHarness {
   settle(): Promise<void> | void
   /** Protocol version the implementation under test declares. */
   version: number
+  /**
+   * How long the implementation under test holds a dropped seat, in
+   * milliseconds. Declared, exactly as `version` is: the runner says what it
+   * configured, and a scenario that crosses the window checks the relay's own
+   * `peer-dropped` against it before waiting on it.
+   */
+  resumeWindowMs: number
+  /**
+   * Let this much time pass, with the relay acting on it. A sleep against a
+   * real socket; the simulated clock against the fake. Frames the relay sends
+   * as a result may still be in flight afterwards, so follow it with
+   * `settle()` before reading an inbox.
+   */
+  advanceMs(ms: number): Promise<void> | void
 }
 
 export interface Scenario {
@@ -59,11 +80,20 @@ async function open(harness: ConformanceHarness): Promise<ConformanceClient> {
   return await harness.connect()
 }
 
-/** Host a lobby and join it, handing back both with cleared inboxes. */
+/**
+ * Host a lobby and join it, handing back both with cleared inboxes, and the
+ * resume token each was started with.
+ */
 async function pair(
   harness: ConformanceHarness,
   token = 'tok',
-): Promise<{ host: ConformanceClient; guest: ConformanceClient; id: string }> {
+): Promise<{
+  host: ConformanceClient
+  guest: ConformanceClient
+  id: string
+  hostToken: string
+  guestToken: string
+}> {
   const host = await open(harness)
   const guest = await open(harness)
   host.send({ t: 'host', name: 'h', levelName: 'L', seed: 7, mp: token, v: harness.version })
@@ -71,9 +101,23 @@ async function pair(
   const id = String(host.inbox.find((m) => m.t === 'hosted')?.id ?? '')
   guest.send({ t: 'join', id, mp: token, v: harness.version })
   await harness.settle()
+  const hostToken = String(host.inbox.find((m) => m.t === 'start')?.resume ?? '')
+  const guestToken = String(guest.inbox.find((m) => m.t === 'start')?.resume ?? '')
   host.inbox.length = 0
   guest.inbox.length = 0
-  return { host, guest, id }
+  return { host, guest, id, hostToken, guestToken }
+}
+
+/** A fresh socket taking a held seat back with its token, as a returning player does. */
+async function comeBack(
+  harness: ConformanceHarness,
+  token: string,
+  mp = 'tok',
+): Promise<ConformanceClient> {
+  const back = await open(harness)
+  back.send({ t: 'resume', token, mp, since: 0, v: harness.version })
+  await harness.settle()
+  return back
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -376,6 +420,41 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: 'a lobby name is cut at 24 characters, and not before',
+    because:
+      'A lobby name is whatever a player typed, shown in somebody else’s list, so the relay caps it. The cap was 12 until “Untitled Game” listed as “Untitled Gam” and the real relay moved to 24; the fake had been written the day before and stayed at 12, so a lobby screen tested against it was laid out for names half as long as the ones the real relay sends.',
+    async run(harness, assert) {
+      const short = await open(harness)
+      const long = await open(harness)
+      short.send({ t: 'host', name: 'Untitled Game', levelName: 'L', mp: 'tok-names', v: harness.version })
+      long.send({ t: 'host', name: 'abcdefghijklmnopqrstuvwxyz0123', levelName: 'L', mp: 'tok-names', v: harness.version })
+      await harness.settle()
+      const shortId = String(short.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+      const longId = String(long.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+
+      const looker = await open(harness)
+      looker.send({ t: 'list', mp: 'tok-names' })
+      await harness.settle()
+      const listed = (looker.inbox.find((m) => m.t === 'lobbies') as
+        | { lobbies: Array<Record<string, unknown>> }
+        | undefined)?.lobbies ?? []
+
+      assert.equal(
+        listed.find((l) => l.id === shortId)?.name,
+        'Untitled Game',
+        'thirteen characters should be listed whole',
+      )
+      assert.equal(
+        listed.find((l) => l.id === longId)?.name,
+        'abcdefghijklmnopqrstuvwx',
+        'thirty should be cut to the first twenty-four',
+      )
+      short.close()
+      long.close()
+      looker.close()
+    },
+  },
+  {
     name: 'a private lobby is not listed and joins by code',
     because:
       'Playing with somebody you already know is most co-op, and the public list is the wrong shape for it. A code that appeared in the list would be worse than no code at all.',
@@ -629,6 +708,36 @@ export const SCENARIOS: Scenario[] = [
       client.close()
     },
   },
+  {
+    name: 'a held seat is given up when the player waiting on it leaves too',
+    because:
+      'A seat is held for somebody: the player still connected. When that player left inside the window as well, nothing closed the vacancy, so the one coming back was answered `resumed`, paired with a dead socket and never sent `peer-gone` — reconnected, by every sign it could read, to a match with nobody in it.',
+    async run(harness, assert) {
+      const host = await open(harness)
+      const guest = await open(harness)
+      host.send({ t: 'host', name: 'h', levelName: 'L', mp: 'tok', v: harness.version })
+      await harness.settle()
+      const id = String(host.inbox.find((m) => m.t === 'hosted')?.id ?? '')
+      guest.send({ t: 'join', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      const token = String(guest.inbox.find((m) => m.t === 'start')?.resume ?? '')
+
+      guest.close()
+      await harness.settle()
+      // Without this the scenario would pass against a relay that holds no
+      // seats at all, where every resume is `gone` for a duller reason.
+      assert.ok(types(host).includes('peer-dropped'), 'the seat should be held while the host waits')
+
+      host.close()
+      await harness.settle()
+
+      const back = await open(harness)
+      back.send({ t: 'resume', token, mp: 'tok', since: 1, v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(back), ['gone'], 'nobody is left to play with, so there is no seat to take')
+      back.close()
+    },
+  },
 
 
   // -- spectating -----------------------------------------------------------
@@ -794,6 +903,154 @@ export const SCENARIOS: Scenario[] = [
       await harness.settle()
       assert.ok(types(watcher).includes('peer-gone'), 'a watcher should be told the match is over')
       watcher.close()
+    },
+  },
+  {
+    name: 'a watcher is told when a held seat expires',
+    because:
+      'When the window shut on a dropped player the survivor was sent `peer-gone` and the watchers were sent nothing. The match stayed on the books with one player in it, so a watcher sat in front of a frozen game until the survivor happened to close their own socket — which is the frozen game with no explanation that `peer-gone` exists to prevent.',
+    async run(harness, assert) {
+      const { host, guest, id } = await pair(harness)
+      const watcher = await open(harness)
+      watcher.send({ t: 'spectate', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+
+      guest.close()
+      await harness.settle()
+      const dropped = host.inbox.find((m) => m.t === 'peer-dropped')
+      assert.ok(dropped, 'the seat should be held first')
+      // Said before waiting on it: a relay holding seats for longer than this
+      // harness believes would fail below for a reason nobody could read.
+      assert.equal(
+        dropped?.ms,
+        harness.resumeWindowMs,
+        'the relay should be holding seats for the window this harness declares',
+      )
+      assert.equal(
+        types(watcher).includes('peer-gone'),
+        false,
+        'a held seat is still a match: the watcher stays until the window shuts',
+      )
+
+      await harness.advanceMs(harness.resumeWindowMs)
+      await harness.settle()
+      assert.ok(types(host).includes('peer-gone'), 'the survivor should be told the wait is over')
+      assert.ok(types(watcher).includes('peer-gone'), 'and so should whoever was watching')
+
+      // Forgotten as well as told: the match is no longer there to watch, and
+      // the watcher is free to go and watch another.
+      const late = await open(harness)
+      late.send({ t: 'spectate', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(late), ['gone'], 'an expired match cannot be watched')
+
+      const next = await pair(harness)
+      watcher.inbox.length = 0
+      watcher.send({ t: 'spectate', id: next.id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(watcher), ['start'], 'and its watcher can watch something else')
+
+      host.close()
+      watcher.close()
+      late.close()
+      next.host.close()
+      next.guest.close()
+    },
+  },
+  {
+    name: 'a watcher still receives a returning player, under the seat they came back to',
+    because:
+      'A resume put the returning socket back in the pair and not back in the match, so its frames stopped reaching the watchers. A watcher steps a tick only when it holds both seats’ input for it, so from the first drop anybody came back from, every watcher of that match was frozen for good. And the cheap half of a fix — forward the frames, leave the seats where they were — tags a returning host as the joiner, which is a deterministic replay of a different game.',
+    async run(harness, assert) {
+      const { host, guest, id, hostToken, guestToken } = await pair(harness)
+      const watcher = await open(harness)
+      watcher.send({ t: 'spectate', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+
+      // Both seats, one after the other: the joiner drops and comes back, and
+      // then the host does. Only the second catches a seat left unmoved.
+      guest.close()
+      await harness.settle()
+      const guestBack = await comeBack(harness, guestToken)
+      assert.deepEqual(types(guestBack), ['resumed'], 'the joiner should have its seat back')
+
+      host.close()
+      await harness.settle()
+      const hostBack = await comeBack(harness, hostToken)
+      assert.deepEqual(types(hostBack), ['resumed'], 'and then the host should')
+
+      watcher.inbox.length = 0
+      hostBack.send({ t: 'in', tick: 5, aims: [11] })
+      guestBack.send({ t: 'in', tick: 5, aims: [22] })
+      await harness.settle()
+
+      const seen = watcher.inbox.filter((m) => m.t === 'in')
+      assert.equal(seen.length, 2, 'a watcher should still be sent both streams')
+      assert.deepEqual(seen.find((m) => m.seat === 0)?.aims, [11], 'the returning host is still seat 0')
+      assert.deepEqual(seen.find((m) => m.seat === 1)?.aims, [22], 'and the returning joiner still seat 1')
+      hostBack.close()
+      guestBack.close()
+      watcher.close()
+    },
+  },
+  {
+    name: 'a returning player is still told how many are watching',
+    because:
+      'The count goes to the two sockets a match is playing on, and after a resume the relay still had the closed one written down. The player who came back was told nothing: an audience arrived and left without them hearing of it, and every such note was a send to a dead socket.',
+    async run(harness, assert) {
+      const { host, guest, id, guestToken } = await pair(harness)
+      guest.close()
+      await harness.settle()
+      const back = await comeBack(harness, guestToken)
+      assert.deepEqual(types(back), ['resumed'])
+      host.inbox.length = 0
+      back.inbox.length = 0
+
+      const watcher = await open(harness)
+      watcher.send({ t: 'spectate', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.equal(host.inbox.find((m) => m.t === 'watchers')?.n, 1, 'the player who stayed should be told')
+      assert.equal(back.inbox.find((m) => m.t === 'watchers')?.n, 1, 'and so should the one who came back')
+      host.close()
+      back.close()
+      watcher.close()
+    },
+  },
+  {
+    name: 'a match a player came back to still ends for its watchers',
+    because:
+      'A match ends for its watchers when a player leaves for good, and “leaves” was read off a table the returning socket was never written into. Once anybody had come back, that player leaving last ended nothing: the watchers were never sent `peer-gone`, and the match stayed on the relay’s books, watchable and empty, for the life of the process.',
+    async run(harness, assert) {
+      const { host, guest, id, guestToken } = await pair(harness)
+      const watcher = await open(harness)
+      watcher.send({ t: 'spectate', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+
+      guest.close()
+      await harness.settle()
+      const back = await comeBack(harness, guestToken)
+      assert.deepEqual(types(back), ['resumed'])
+      watcher.inbox.length = 0
+
+      // The player who never dropped goes first, so the one who came back is
+      // the last one out.
+      host.close()
+      await harness.settle()
+      assert.equal(
+        types(watcher).includes('peer-gone'),
+        false,
+        'the first to go leaves a held seat, which is still a match',
+      )
+      back.close()
+      await harness.settle()
+      assert.ok(types(watcher).includes('peer-gone'), 'the watcher should be told once both have gone')
+
+      const late = await open(harness)
+      late.send({ t: 'spectate', id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(late), ['gone'], 'and the match should be off the books')
+      watcher.close()
+      late.close()
     },
   },
   {

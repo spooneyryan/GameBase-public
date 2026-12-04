@@ -439,6 +439,18 @@ typecheck red while HEAD was green. So:
   publishes the packages. `github` (`spooneyryan/GameBase`, private) is a
   backup from 2026-11-15 that nothing refreshes by itself; the journal entry
   of that day has the command. Do not point `origin` at it.
+- **The public copy is a different repository, and never receives history.**
+  <https://github.com/spooneyryan/GameBase-public> holds one commit per
+  release: the release's files under a GitHub no-reply address, with
+  `JOURNAL.md` replaced by a note. The real history carries two people's
+  email addresses and the journal, and neither is published. It has no git
+  remote here on purpose, so that no `git push` of a branch can reach it; the
+  2026-12-03 journal entry has the commands that add a release. Do not make
+  the backup public, and do not rename it to free the name. The site links to
+  it — the footer's Repository link, and every guide's link to a file the
+  site does not publish, go to its `main` — so a release is not finished for
+  a reader until its commit is there: a link to a file added since the last
+  one answers 404.
 
 ### Committing
 

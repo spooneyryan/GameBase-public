@@ -18,6 +18,23 @@ verified by hand and both fixed here. What survived that is what follows.
 > package; the last four are the proof.** Four questions genuinely belong to
 > Ryan and are in §7 — one of them, the npx-versus-private-feed question,
 > decides whether the headline promise is deliverable at all.
+>
+> **2026-12-03.** The package is still unbuilt, but three pieces of this plan
+> landed early, as fixes to the two relays that exist. **The harness can move
+> time**: `resumeWindowMs` and `advanceMs` are on `ConformanceHarness`, the
+> fake has `advance`, and the sample host reads `Relay:ResumeWindowMs` — one
+> of R6's four tunables, and the real-socket run declares three seconds.
+> **Both shared bugs in §2 are fixed in both relays**, each with its
+> scenarios: a seat is given up when the player waiting on it leaves, so a
+> resume no longer pairs with a corpse; and a resume puts the returning
+> socket back in its match, in the seat it left, so a watcher goes on
+> receiving both streams. That is R8, done ahead of the core. **Divergence 1
+> is half settled**: both cut a name at 24; the fake still coerces a
+> wrong-typed name where the C# reads it as absent. A window expiring is now
+> asserted once, for who is told when it shuts, which is not yet R7's two
+> enforcements; and divergence 6 holds only for a caller who never calls
+> `advance`. The suite is at 40, so the counts below — 34, 40, 43, 45,
+> forty-seven — predate this, and its 40 is not this 40.
 
 ---
 

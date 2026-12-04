@@ -31,6 +31,15 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = process.env.RELAY_TEST_PORT ?? '5188'
 const URL = `ws://localhost:${PORT}/ws/mp`
 
+/**
+ * How long the host under test holds a dropped seat. Three seconds, where the
+ * relay's default is thirty: a scenario that watches a window shut has to wait
+ * it out in real time on this side, and nobody runs a suite that sleeps for
+ * half a minute. Still several times longer than any scenario takes to come
+ * back for a seat, which is one settle and one socket.
+ */
+const RESUME_WINDOW_MS = 3000
+
 const testkit = resolve(root, 'packages/coop-testkit/dist/index.js')
 if (!existsSync(testkit)) {
   execFileSync('npm', ['run', 'build', '--workspace', 'packages/coop-testkit'], {
@@ -76,7 +85,12 @@ before(async () => {
   })
   server = spawn(
     'dotnet',
-    [resolve(root, 'examples/host/bin/Debug/net10.0/CoopSample.dll'), '--urls', `http://localhost:${PORT}`],
+    [
+      resolve(root, 'examples/host/bin/Debug/net10.0/CoopSample.dll'),
+      '--urls',
+      `http://localhost:${PORT}`,
+      `--Relay:ResumeWindowMs=${RESUME_WINDOW_MS}`,
+    ],
     // No `shell`: dotnet is a real executable, and a shell wrapper means
     // kill() below reaps the shell while the server keeps the port.
     { cwd: root, stdio: 'ignore' },
@@ -119,12 +133,14 @@ const send = (ws, o) => ws.send(JSON.stringify(o))
  *
  * `settle` is a sleep, because there is no simulated clock on this side: the
  * frames are on a real socket to a real process. 400ms is what the previous
- * hand-written version of this suite used and never flaked on.
+ * hand-written version of this suite used and never flaked on. `advanceMs` is
+ * a sleep too, of the length asked for: the relay's own timers are what act.
  */
 function harness() {
   const opened = []
   return {
     version: TESTKIT_PROTOCOL_VERSION,
+    resumeWindowMs: RESUME_WINDOW_MS,
     async connect() {
       const ws = await open()
       opened.push(ws)
@@ -137,6 +153,7 @@ function harness() {
       }
     },
     settle: () => new Promise((r) => setTimeout(r, 400)),
+    advanceMs: (ms) => new Promise((r) => setTimeout(r, ms)),
     closeAll() {
       for (const ws of opened) {
         try {

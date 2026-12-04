@@ -13,6 +13,16 @@ app.UseWebSockets();
 // framework reference -- this line is the bridge, and it is the whole cost.
 Relay.Log = (evt, data) => Console.WriteLine(data is null ? $"relay: {evt}" : $"relay: {evt} {data}");
 
+// How long a dropped player's seat is held, for a host that wants something
+// other than the relay's thirty seconds: `--Relay:ResumeWindowMs=3000` on the
+// command line, or `Relay__ResumeWindowMs` in the environment. Zero makes any
+// drop final. The relay's own test run asks for a short one, so that it can
+// watch a window shut without sleeping through half a minute.
+if (app.Configuration.GetValue<int?>("Relay:ResumeWindowMs") is { } resumeMs)
+{
+    Relay.ResumeWindow = TimeSpan.FromMilliseconds(resumeMs);
+}
+
 // Counters, for a dashboard or a smoke test. Open sockets, listed lobbies,
 // active pairs, and totals since the process started.
 app.MapGet("/health/relay", () => Relay.Stats());

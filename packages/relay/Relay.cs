@@ -188,6 +188,11 @@ public static class Relay
         public System.Net.WebSockets.WebSocket Waiting = null!;
         public DateTimeOffset DroppedAt;
         public bool Closed;
+        /// <summary>
+        /// The match this seat belongs to, so that it can end when the seat
+        /// does. Declared below; still nothing here is game state.
+        /// </summary>
+        public Match? Match;
     }
 
     private static readonly Dictionary<string, Vacancy> Vacancies = new();
@@ -208,6 +213,11 @@ public static class Relay
         public string Mp = "";
         public JsonNode? Level;
         public long Seed;
+        /// <summary>
+        /// The sockets in seats 0 and 1 NOW, which after a resume are not the
+        /// two the match started on. A watcher's copy of a frame is tagged by
+        /// which of these sent it.
+        /// </summary>
         public System.Net.WebSockets.WebSocket A = null!;
         public System.Net.WebSockets.WebSocket B = null!;
         public readonly List<System.Net.WebSockets.WebSocket> Watchers = new();
@@ -555,6 +565,26 @@ public static class Relay
                             fresh = MintResumeToken();
                             ResumeTokens[ws] = fresh;
                             PlayingAs[ws] = vacancy.Mp;
+                            // BACK IN THE MATCH, and not only back in the pair.
+                            // The match is what the watchers hang off: it is
+                            // where a frame finds them, where the seat on their
+                            // copy is read from, who is told how many are
+                            // watching, and what ends when a player leaves for
+                            // good. This wrote none of it, so a returning
+                            // player's frames reached their partner and nobody
+                            // else -- and a watcher, who steps a tick only with
+                            // both seats' input in hand, was frozen from the
+                            // drop onwards.
+                            //
+                            // THE SEAT MOVES TOO. It is read off which socket
+                            // the match has as A, so writing the entry alone
+                            // tags a returning host as seat 1.
+                            if (vacancy.Match is { } rejoined)
+                            {
+                                InMatch[ws] = rejoined;
+                                if (ReferenceEquals(rejoined.A, partner)) rejoined.B = ws;
+                                else rejoined.A = ws;
+                            }
                         }
                     }
                     if (partner is null)
@@ -740,6 +770,31 @@ public static class Relay
                 }
                 ResumeTokens.Remove(ws);
                 PlayingAs.Remove(ws);
+                // A SEAT IS HELD FOR SOMEBODY: the player still connected. If
+                // that was this socket, there is nobody left for the one coming
+                // back to play with, and the seat goes with it. This socket left
+                // Peers when its partner dropped, so nothing above looks at the
+                // vacancy waiting on it -- and left standing, a `resume` inside
+                // the window was answered `resumed` and paired with a socket
+                // that had already closed. The returning player was never sent
+                // `peer-gone` either: by every sign it could read it was back in
+                // a match, and nobody was in it.
+                //
+                // A scan, and a short one: Vacancies only ever holds seats
+                // dropped inside the last ResumeWindow.
+                List<Vacancy>? abandoned = null;
+                foreach (var held in Vacancies.Values)
+                {
+                    if (ReferenceEquals(held.Waiting, ws)) (abandoned ??= new()).Add(held);
+                }
+                if (abandoned is not null)
+                {
+                    foreach (var held in abandoned)
+                    {
+                        Vacancies.Remove(held.Token);
+                        held.Closed = true;
+                    }
+                }
                 if (Watching.TryGetValue(ws, out var watched))
                 {
                     watched.Watchers.Remove(ws);
@@ -751,13 +806,10 @@ public static class Relay
                     InMatch.Remove(ws);
                     // The match ends when a PLAYER goes for good, not when one
                     // drops -- a held seat is still a match somebody is watching.
-                    if (vacancy is null)
-                    {
-                        Matches.Remove(mine.Id);
-                        endedWatchers = new List<System.Net.WebSockets.WebSocket>(mine.Watchers);
-                        foreach (var watcher in mine.Watchers) Watching.Remove(watcher);
-                        mine.Watchers.Clear();
-                    }
+                    // The seat remembers which, so that the match can end with
+                    // it if nobody comes back.
+                    if (vacancy is null) endedWatchers = End(mine);
+                    else vacancy.Match = mine;
                 }
             }
             if (vacancy is not null)
@@ -792,18 +844,47 @@ public static class Relay
         await Send(match.B, note.DeepClone());
     }
 
+    /// <summary>
+    /// End a match for everybody watching it: off the books, and each watcher
+    /// forgotten, so the same socket can go and watch something else. Callers
+    /// hold Gate, and send `peer-gone` to the sockets handed back once they
+    /// have let go of it.
+    ///
+    /// One function because a match ends two ways -- a player leaves with no
+    /// seat held, or a held seat runs out -- and the second was written
+    /// without the watchers in it.
+    /// </summary>
+    private static List<System.Net.WebSockets.WebSocket> End(Match match)
+    {
+        Matches.Remove(match.Id);
+        var watchers = new List<System.Net.WebSockets.WebSocket>(match.Watchers);
+        foreach (var watcher in match.Watchers) Watching.Remove(watcher);
+        match.Watchers.Clear();
+        return watchers;
+    }
+
     private static async Task ExpireVacancy(Vacancy vacancy)
     {
         await Task.Delay(ResumeWindow);
+        List<System.Net.WebSockets.WebSocket>? watchers = null;
         lock (Gate)
         {
             if (vacancy.Closed) return;
             if (!Vacancies.TryGetValue(vacancy.Token, out var current) || !ReferenceEquals(current, vacancy)) return;
             Vacancies.Remove(vacancy.Token);
             vacancy.Closed = true;
+            // AND FOR WHOEVER WAS WATCHING. This told the survivor and nobody
+            // else, so the match stayed in Matches with one player in it and
+            // its watchers sat in front of a frozen game until that player's
+            // own socket closed.
+            if (vacancy.Match is not null) watchers = End(vacancy.Match);
         }
         Say("seat-expired");
         await Send(vacancy.Waiting, new JsonObject { ["t"] = "peer-gone" });
+        if (watchers is not null)
+        {
+            foreach (var watcher in watchers) await Send(watcher, new JsonObject { ["t"] = "peer-gone" });
+        }
     }
 
     /// <summary>

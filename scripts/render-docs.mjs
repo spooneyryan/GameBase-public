@@ -16,13 +16,15 @@
 // extend it or simplify the doc, whichever is less code.
 //
 // Links between published documents become links between the pages. Links to
-// anything unpublished -- the journals, package READMEs, source files -- go to
-// the repository's web view, so no link on a rendered page is ever dead.
+// anything unpublished -- the journal, the design records, source files -- go to
+// the public copy of the repository, so no link on a rendered page is ever dead
+// and none asks the reader to sign in.
 
+import { existsSync, statSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 // The top bar and footer menus are the ones every hand-written page carries.
-import { footerNav, topNav } from "./site-nav.mjs";
+import { footerNav, repositoryUrl, topNav } from "./site-nav.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -35,7 +37,7 @@ const root = resolve(import.meta.dirname, "..");
 //
 // The package READMEs ARE published, since 2026-12: they are the reference
 // for every import, the hand-written pages and docs/FEATURES.md both send a
-// reader to them, and the repository's web view asks for a sign-in a visitor
+// reader to them, and when they were added the repository asked for a sign-in a visitor
 // to the site may not have.
 const PAGES = [
   { source: "docs/README.md", out: "index.html", label: "The map" },
@@ -65,7 +67,19 @@ const PAGES = [
   { source: "docs/GAMEBASE-APP.md", out: "GAMEBASE-APP.html", label: "The GameBase app" },
 ];
 
-const REPO_WEB = "https://ccllc.visualstudio.com/Games/_git/GameBase?path=/";
+// Where a link to an unpublished file goes: the public copy of the repository,
+// whose address scripts/site-nav.mjs owns. Until 2026-12 it was the Azure
+// DevOps web view, which answers a visitor with a sign-in page.
+const repoLink = (repoPath) => {
+  const onDisk = resolve(root, repoPath);
+  return repositoryUrl(repoPath, existsSync(onDisk) && statSync(onDisk).isDirectory());
+};
+
+// A package README writes its links to this repository out in full, to the
+// Azure web view, because it is also read on the feed, far from here. Such a
+// link names a file the way a relative one does, so it is resolved the same
+// way: to the published guide when there is one, to the public copy when not.
+const AZURE_WEB = "https://ccllc.visualstudio.com/Games/_git/GameBase?path=/";
 
 const byRepoPath = new Map(PAGES.map((p) => [p.source, p.out]));
 
@@ -98,16 +112,19 @@ const resolveRepoPath = (fromDir, href) => {
 };
 
 const rewriteHref = (href, ctx) => {
-  if (/^(https?:|mailto:|#)/.test(href)) return href;
-  const [path, fragment] = href.split("#");
-  const repoPath = resolveRepoPath(ctx.dir, path);
+  const written = href.startsWith(AZURE_WEB);
+  if (!written && /^(https?:|mailto:|#)/.test(href)) return href;
+  const [path, fragment] = (written ? decodeURI(href.slice(AZURE_WEB.length)) : href).split("#");
+  const repoPath = resolveRepoPath(written ? "" : ctx.dir, path);
   const published = byRepoPath.get(repoPath);
   if (published) return published + (fragment ? "#" + fragment : "");
   // A hand-written page of the site: it is one directory up from the guides,
   // on the site itself, and not a file to look at in the repository.
   const sitePage = /^site\/([\w-]+\.html)$/.exec(repoPath);
   if (sitePage) return "../" + sitePage[1] + (fragment ? "#" + fragment : "");
-  return REPO_WEB + encodeURI(repoPath);
+  // GitHub gives a Markdown heading the anchor this renderer does, so a
+  // fragment into an unpublished document still lands on its heading.
+  return repoLink(repoPath) + (fragment && repoPath.endsWith(".md") ? "#" + fragment : "");
 };
 
 // Code spans first (their contents are literal), then autolinks, on escaped text.

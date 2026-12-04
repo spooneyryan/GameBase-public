@@ -159,6 +159,54 @@ test("two watchers who both arrived in time agree with each other", () => {
   match.dispose();
 });
 
+for (const seat of [1, 0]) {
+  const who = seat === 0 ? "the host" : "the joiner";
+  test(`a watcher keeps up when ${who} drops and comes back`, () => {
+    // The one claim, across a resume. A watcher steps a tick only when it holds
+    // BOTH seats' input for it, so a relay that put the returning socket back
+    // in the pair and not back in the match froze every watcher at the tick of
+    // the drop -- for good, with both players playing on. The host's case is
+    // here as well as the joiner's because a relay that forwards the returning
+    // frames without moving the seat tags a returning host as seat 1, and the
+    // watcher then computes a different game instead of none.
+    const games = [makeGame(0), makeGame(1)];
+    const reasons = [];
+    const match = createMatch({
+      hooks: (s) => games[s].hooks,
+      link: { latencyMs: 60, seed: 37 + seat },
+    });
+    try {
+      const eyes = makeWatcher();
+      const spectator = match.watch(eyes.hooks, { ended: (reason) => reasons.push(reason) });
+
+      match.advance(3_000);
+      const before = eyes.state.ticks;
+      assert.ok(before > 100, `the watcher should be following before the drop; got ${before}`);
+
+      match.drop(seat);
+      match.advance(6_000);
+      assert.ok(match.drain(), "the link should settle after the resume");
+
+      assert.deepEqual(reasons, [], "the watcher should not have been ended");
+      assert.ok(spectator.running, "and should still be watching");
+      assert.ok(
+        eyes.state.ticks > before + 300,
+        `the watcher should have followed the match past the resume; ${before} then ${eyes.state.ticks}`,
+      );
+
+      let compared = 0;
+      for (const [tick, value] of eyes.settled) {
+        if (!games[0].settled.has(tick)) continue;
+        assert.equal(value, games[0].settled.get(tick), `watcher differs at tick ${tick}`);
+        compared += 1;
+      }
+      assert.ok(compared > before + 300, `too little overlap to mean anything: ${compared}`);
+    } finally {
+      match.dispose();
+    }
+  });
+}
+
 test("a watcher arriving too late says so rather than freezing", () => {
   // A REAL LIMIT, not a bug, and worth a test because the symptom without it is
   // indistinguishable from a broken game.

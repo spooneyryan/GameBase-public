@@ -55,7 +55,30 @@ export const GAMES = [
   ["https://rustipede.azurewebsites.net/", "Rustipede", "Centipede, in Rust"],
 ];
 
-export const REPOSITORY = "https://ccllc.visualstudio.com/Games/_git/GameBase";
+/**
+ * Where the site sends a reader for the source: the public copy on GitHub,
+ * which holds one commit per release and asks for no account.
+ *
+ * The repository of record is in Azure DevOps, and until 2026-12 this was its
+ * address -- which answers a visitor with a sign-in page. Every link the site
+ * makes to a file in the repository is built from this, here and in
+ * render-docs.mjs, and tests/site-nav.test.mjs fails a page that links to a
+ * repository a visitor cannot open.
+ */
+export const REPOSITORY = "https://github.com/spooneyryan/GameBase-public";
+
+/** The branch of the public copy that holds the latest release. */
+export const REPOSITORY_BRANCH = "main";
+
+/**
+ * The address of one file or folder of the repository, for a reader.
+ * `isFolder` chooses GitHub's folder view; the root is the repository itself.
+ */
+export function repositoryUrl(repoPath = "", isFolder = false) {
+  const path = String(repoPath).replace(/^\/+|\/+$/g, "");
+  if (!path) return REPOSITORY;
+  return `${REPOSITORY}/${isFolder ? "tree" : "blob"}/${REPOSITORY_BRANCH}/${encodeURI(path)}`;
+}
 
 const TOP = [
   ["index.html", "Overview"],

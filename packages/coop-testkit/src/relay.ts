@@ -24,7 +24,13 @@
  *   - the version gate is on `host`, `join`, `spectate` and `resume` and on
  *     nothing else, and a missing `v` reads as 0 and is refused;
  *   - the forwarding whitelist is closed, so an unknown frame is dropped
- *     rather than relayed.
+ *     rather than relayed;
+ *   - a seat is held for the player still connected, so it is given up when
+ *     that player leaves too, and a seat that expires ends the match for the
+ *     people watching it as well as for the one waiting;
+ *   - a resume puts the returning socket back in the match as well as the
+ *     pair, in the seat it left, so its watchers go on hearing both streams;
+ *   - a lobby name is cut at 24 characters.
  */
 
 import type { Link } from './link.js'
@@ -67,6 +73,16 @@ interface Lobby {
   host: Connection
 }
 
+/** A seat somebody may still come back to. See Vacancy in Relay.cs. */
+interface Vacancy {
+  mp: string
+  /** The player still connected: the one the seat is being held for. */
+  waiting: Connection
+  closed: boolean
+  /** The match this seat belongs to, so that it can end when the seat does. */
+  matchId: string
+}
+
 export interface FakeRelay {
   /** Attach a socket. `deliver` is called with each frame, already parsed. */
   connect(handlers: { deliver(message: unknown): void; closed(): void }): {
@@ -77,6 +93,17 @@ export interface FakeRelay {
   readonly lobbyCount: number
   /** Pairs currently playing: two paired sockets count once. For assertions. */
   readonly pairCount: number
+  /**
+   * Let `ms` pass, and retire every held seat whose window shut in it.
+   *
+   * The real relay wakes itself when a window shuts. This one has no timers
+   * and cannot, so left alone it notices an expired seat only when the next
+   * message arrives — and a survivor who sends nothing is never told. This
+   * is the wake: with a link it advances the link’s clock, delivering what
+   * falls due; without one it moves a clock of the relay’s own, which is the
+   * only way a held seat expires there at all. Not part of the wire.
+   */
+  advance(ms: number): void
 }
 
 /**
@@ -106,7 +133,7 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
   const lobbies = new Map<string, Lobby>()
   const byCode = new Map<string, Lobby>()
   /** Seats somebody may still come back to, by token. See Relay.cs. */
-  const vacancies = new Map<string, { mp: string; waiting: Connection; closed: boolean }>()
+  const vacancies = new Map<string, Vacancy>()
   const resumeTokens = new Map<Connection, string>()
   const playingAs = new Map<Connection, string>()
   /** Matches in progress, so somebody can watch one. Mirrors Relay.cs. */
@@ -123,25 +150,34 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
   const mintResume = () => `R${resumeSeq++}`
   const hosting = new Map<Connection, Lobby>()
   const peers = new Map<Connection, Connection>()
+  /** The clock when there is no link to read one from. Only `advance` moves it. */
+  let ownClock = 0
+  const now = (): number => (link ? link.now : ownClock)
 
   /**
    * Retire seats nobody came back to.
    *
-   * Checked on every message rather than on a timer, because there are no
-   * timers here -- the whole harness runs on a clock the test advances, which
-   * is what makes twenty seconds of play cost a millisecond. A real relay uses
-   * a scoped Task.Delay; this one cannot and does not need to.
+   * Checked on every message and on `advance`, rather than on a timer,
+   * because there are no timers here -- the whole harness runs on a clock the
+   * test advances, which is what makes twenty seconds of play cost a
+   * millisecond. A real relay uses a scoped Task.Delay; this one cannot and
+   * does not need to.
    */
   const expireVacancies = (): void => {
-    if (!link || resumeWindowMs <= 0) return
+    if (resumeWindowMs <= 0) return
     for (const [token, at] of vacantSince) {
-      if (link.now - at < resumeWindowMs) continue
+      if (now() - at < resumeWindowMs) continue
       const vacancy = vacancies.get(token)
       vacantSince.delete(token)
       if (!vacancy || vacancy.closed) continue
       vacancies.delete(token)
       vacancy.closed = true
       say(vacancy.waiting, { t: 'peer-gone' })
+      // And for whoever was watching. This told the survivor and nobody else,
+      // so the match stayed on the books with one player in it and its
+      // watchers sat in front of a frozen game until that player’s own
+      // socket closed.
+      endMatch(vacancy.matchId)
     }
   }
 
@@ -159,9 +195,28 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
     if (lobby.code) byCode.delete(lobby.code)
   }
 
+  /**
+   * End a match for everybody watching it: off the books, and each watcher
+   * told and forgotten, so the same socket can go and watch something else.
+   *
+   * One function because a match ends two ways -- a player leaves with no
+   * seat held, or a held seat runs out -- and the second was written without
+   * the watchers in it.
+   */
+  const endMatch = (id: string): void => {
+    const match = matches.get(id)
+    if (!match) return
+    matches.delete(id)
+    for (const watcher of match.watchers) {
+      watching.delete(watcher)
+      say(watcher, { t: 'peer-gone' })
+    }
+    match.watchers = []
+  }
+
   const teardown = (connection: Connection): void => {
-    /** Did this socket leave a seat somebody could come back to? */
-    let heldSeat = false
+    /** The seat this socket left behind, if somebody could come back to it. */
+    let held: Vacancy | null = null
     const lobby = hosting.get(connection)
     if (lobby) forget(lobby)
     const peer = peers.get(connection)
@@ -171,11 +226,11 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       const token = resumeTokens.get(connection)
       if (token && resumeWindowMs > 0) {
         // Hold the seat rather than end the match. Expiry is driven by the
-        // harness clock (link.advance) rather than a timer, because there
-        // are no timers in here -- see expireVacancies.
-        vacancies.set(token, { mp: playingAs.get(connection) ?? '', waiting: peer, closed: false })
-        heldSeat = true
-        vacantSince.set(token, link ? link.now : 0)
+        // harness clock rather than a timer, because there are no timers in
+        // here -- see expireVacancies.
+        held = { mp: playingAs.get(connection) ?? '', waiting: peer, closed: false, matchId: '' }
+        vacancies.set(token, held)
+        vacantSince.set(token, now())
         say(peer, { t: 'peer-dropped', ms: resumeWindowMs })
       } else {
         say(peer, { t: 'peer-gone' })
@@ -183,6 +238,18 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
     }
     resumeTokens.delete(connection)
     playingAs.delete(connection)
+
+    // A SEAT IS HELD FOR SOMEBODY: the player still connected. If that was
+    // this socket, there is nobody left for the one coming back to play with,
+    // and the seat goes with it. Left standing, a `resume` inside the window
+    // was answered `resumed` and paired with a socket that had already
+    // closed -- so the returning player was never sent `peer-gone` either.
+    for (const [token, vacancy] of vacancies) {
+      if (vacancy.waiting !== connection) continue
+      vacancies.delete(token)
+      vacantSince.delete(token)
+      vacancy.closed = true
+    }
 
     const watchedId = watching.get(connection)
     if (watchedId) {
@@ -197,7 +264,6 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
     const playedId = inMatch.get(connection) ?? ''
     if (playedId) {
       inMatch.delete(connection)
-      const match = matches.get(playedId)
       // The match ends when a player goes FOR GOOD, not when one drops: a
       // held seat is still a match somebody is watching.
       //
@@ -206,14 +272,11 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       // second player leaving found the first player’s dead vacancy still
       // standing and kept the match alive with nobody in it. Relay.cs asks the
       // narrower question and was right; this is it agreeing.
-      if (match && !heldSeat) {
-        matches.delete(playedId)
-        for (const watcher of match.watchers) {
-          watching.delete(watcher)
-          say(watcher, { t: 'peer-gone' })
-        }
-        match.watchers = []
-      }
+      //
+      // A seat that IS held remembers which match it belongs to, so that the
+      // match can end with it if nobody comes back.
+      if (held) held.matchId = playedId
+      else endMatch(playedId)
     }
   }
 
@@ -237,7 +300,9 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       const name = String(message.name ?? 'someone')
       const lobby: Lobby = {
         id: `L${sequence++}`,
-        name: name.length > 12 ? name.slice(0, 12) : name,
+        // 24, as Relay.cs has cut it since “Untitled Game” listed as
+        // “Untitled Gam”. This said 12 for as long as nothing compared them.
+        name: name.length > 24 ? name.slice(0, 24) : name,
         levelName: typeof message.levelName === 'string' ? message.levelName : 'unknown level',
         level: message.level,
         seed: Number(message.seed) | 0,
@@ -379,6 +444,22 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       const fresh = mintResume()
       resumeTokens.set(connection, fresh)
       playingAs.set(connection, vacancy.mp)
+      // BACK IN THE MATCH, and not only back in the pair. The match is what
+      // the watchers hang off: it is where a frame finds them, where the seat
+      // on their copy is read from, who is told how many are watching, and
+      // what ends when a player leaves for good. This wrote none of it, so a
+      // returning player’s frames reached their partner and nobody else --
+      // and a watcher, who steps a tick only with both seats’ input in hand,
+      // was frozen from the drop onwards.
+      //
+      // THE SEAT MOVES TOO. It is read off which socket the match has as `a`,
+      // so writing the entry alone tags a returning host as seat 1.
+      const match = matches.get(vacancy.matchId)
+      if (match) {
+        inMatch.set(connection, match.id)
+        if (match.a === vacancy.waiting) match.b = connection
+        else match.a = connection
+      }
       say(connection, { t: 'resumed', resume: fresh })
       say(vacancy.waiting, { t: 'peer-resumed', since: Number(message.since) | 0 })
       return
@@ -412,6 +493,11 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
     },
     get pairCount() {
       return peers.size / 2
+    },
+    advance(ms) {
+      if (link) link.advance(ms)
+      else ownClock += ms
+      expireVacancies()
     },
     connect(handlers) {
       const connection: Connection = {

@@ -82,6 +82,10 @@ paired again. It is answered `resumed` with a fresh token — each one is good
 once — and its partner is sent `peer-resumed`. If nobody comes back, the
 partner is sent `peer-gone` when the window closes.
 
+A seat is held for the partner. If the partner's socket closes during the wait
+as well, the seat is given up with it: nobody is left to play with, and a
+`resume` for it is answered `gone`.
+
 `TimeSpan.Zero` restores the old behaviour, where any drop is final and the
 partner is sent `peer-gone` at once. The relay holds no game state while it
 waits: a token and two socket handles, one of which is already dead. The wait
@@ -98,12 +102,17 @@ starts and when it ends.
 `spectate`, with a match's id and the game's pairing token, joins a match in
 progress as a watcher. The id is the one its lobby was hosted under. The
 watcher is sent `start` with `you: -1`, and from then on a copy of every frame
-the two players exchange, each tagged with the `seat` it came from. The
-players are sent `watchers` with the count whenever one arrives or leaves,
-which the client shows as `session.watchers`. A watcher on another game's
+the two players exchange, each tagged with the `seat` it came from. A player
+who drops and comes back keeps the seat they left, so a watcher goes on
+receiving both streams across a resume, tagged as before. The players are
+sent `watchers` with the count whenever one arrives or leaves, which the
+client shows as `session.watchers`; a player returning from a drop is not
+sent it on return, and hears at the next change. A watcher on another game's
 token is answered `mismatch`, and one asking for a match that is not there,
-`gone`. A watcher is sent `peer-gone` when a player's socket closes and no
-seat is held for it. The client half is `@ccllc/coop/spectate`.
+`gone`. A watcher is sent `peer-gone` when the match ends: when a player's
+socket closes and no seat is held for it, or when a held seat's window closes
+with nobody back in it. The match is then gone from the relay, and the same
+socket can `spectate` another. The client half is `@ccllc/coop/spectate`.
 
 ## Private lobbies, and a list that is scoped
 
