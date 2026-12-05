@@ -40,6 +40,40 @@ builder writes feed addresses but no credentials, never runs package restore,
 and refuses to merge into a non-empty folder. Follow the generated README, or
 use the manual sections below when adding GameBase to an existing project.
 
+### Without access to the feed
+
+Everything below this section is about the package feed, and you may not need
+any of it. A clone of this repository is enough to make a game and run it.
+
+In the wizard, step 02 asks where GameBase comes from. Choose **This clone**.
+It is already chosen on a machine that has never signed in to the feed. From
+the command line, add `--local`:
+
+```bash
+npm run create:game -- --local --name "My Game" --out ../MyGame --features arcade.input,genre.runnjump
+```
+
+The project then links the clone by path: a `file:` dependency for each npm
+package and a `Compile Include` of `Relay.cs`, with no `.npmrc`, no
+`nuget.config` and no sign-in. It is a link and not a copy, so the clone has
+to stay where it is, and a pull there updates the game.
+[GAMEMAKER.md](GAMEMAKER.md#use-a-clone-instead-of-the-feed) has what that
+means in full, including the one build step co-op and the editors need.
+
+An existing game can take the same form by hand. From the game's folder, with
+the clone beside it:
+
+```bash
+npm install ../GameBase/packages/arcade
+```
+
+npm writes that as a `file:` dependency and installs it as a link. A linked
+package brings none of its own dependencies, so link what it needs too:
+`@ccllc/studio` needs `@ccllc/arcade`, and `@ccllc/coop-testkit` needs
+`@ccllc/coop`. A project that links `@ccllc/studio` also needs
+`resolve: { dedupe: ["react", "react-dom"] }` in its Vite configuration, or
+the page loads two copies of React.
+
 ---
 
 ## First: what do you actually want from GameBase?

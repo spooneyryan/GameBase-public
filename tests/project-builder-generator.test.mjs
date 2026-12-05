@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, mkdir, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 
 import {
   GenerationError,
@@ -14,6 +14,7 @@ import {
   writeProject,
 } from "../scripts/project-builder/generator.mjs";
 import { PROJECT_ROOT, loadCatalog } from "../scripts/project-builder/catalog.mjs";
+import { listNames, packageBuildState, planCloneLinks, portablePath } from "../scripts/project-builder/clone-links.mjs";
 import { arcadeImportMap } from "../scripts/project-builder/demo-recipes.mjs";
 
 const roots = [];
@@ -304,4 +305,208 @@ test("unsafe and duplicate recipe paths are rejected before writing", () => {
     () => validateFilePlan([{ path: "a.txt", content: "x" }, { path: "a.txt", content: "y" }]),
     (error) => error instanceof GenerationError && error.code === "duplicate-generated-path",
   );
+});
+
+// -- linked to the clone instead of the feed ---------------------------------
+//
+// The same generator, taking GameBase from this checkout by path. Whether the
+// clone's TypeScript packages happen to be built is the machine's business and
+// not these tests': a plan may be made and read either way, so most of what
+// follows reads plans, and the two that write say how they stay independent.
+
+const sameDrive = (target) => !isAbsolute(relative(target, PROJECT_ROOT));
+const linkTarget = (from, spec) => resolve(from, spec.replace(/^file:/, ""));
+const fileIn = (plan, path) => plan.files.find((file) => file.path === path)?.content;
+
+test("paths to the clone are relative, and say so when they cannot be", () => {
+  const base = resolve(tmpdir(), "gamebase-portable");
+  assert.equal(portablePath(join(base, "game"), join(base, "GameBase")), "../GameBase");
+  assert.equal(portablePath(base, join(base, "GameBase", "packages")), "./GameBase/packages");
+  assert.equal(portablePath(base, base), ".");
+  assert.equal(listNames(["a"]), "a");
+  assert.equal(listNames(["a", "b"]), "a and b");
+  assert.equal(listNames(["a", "b", "c"]), "a, b and c");
+});
+
+test("a project linked to the clone carries paths and nothing that reaches the feed", async () => {
+  // Arcade is plain JavaScript and is ready in any clone, built or not, so
+  // this one can go all the way to disk.
+  const { target } = await temporaryTarget("linked");
+  const plan = await planProject({
+    targetDir: target,
+    displayName: "Linked Game",
+    featureIds: ["arcade.input", "genre.runnjump"],
+    packagesFrom: "clone",
+  });
+  assert.equal(plan.summary.packagesFrom.id, "clone");
+  assert.deepEqual(plan.summary.clone.unbuilt, []);
+  const result = await writeProject(plan);
+  assert.equal(result.linkedTo, PROJECT_ROOT);
+  assert.deepEqual(result.compiledLinks, []);
+
+  const pkg = JSON.parse(await readFile(join(target, "package.json"), "utf8"));
+  assert.match(pkg.dependencies["@ccllc/arcade"], /^file:/);
+  assert.equal(linkTarget(target, pkg.dependencies["@ccllc/arcade"]), resolve(PROJECT_ROOT, "packages/arcade"));
+  await assert.rejects(readFile(join(target, ".npmrc")), { code: "ENOENT" });
+
+  const selection = JSON.parse(await readFile(join(target, "builder-selection.json"), "utf8"));
+  assert.equal(selection.packagesFrom, "clone");
+  assert.equal(selection.links["@ccllc/arcade"], pkg.dependencies["@ccllc/arcade"]);
+
+  const guide = await readFile(join(target, "README.md"), "utf8");
+  assert.match(guide, /linked from a local clone, by path/);
+  assert.match(guide, /Nothing here needs building/);
+  assert.doesNotMatch(guide, /vsts-npm-auth|private Azure Artifacts feed/);
+  assert.match(await readFile(join(target, "AGENTS.md"), "utf8"), /GameBase stays a link/);
+
+  if (sameDrive(target)) {
+    // These files get committed. A relative path names nobody's machine.
+    assert.match(pkg.dependencies["@ccllc/arcade"], /^file:\.\.?\//);
+    for (const file of plan.files) {
+      assert.ok(!file.content.includes(PROJECT_ROOT), file.path + " should not carry this machine's path to the clone");
+      assert.ok(!file.content.includes(PROJECT_ROOT.replaceAll("\\", "/")), file.path + " should not carry this machine's path to the clone");
+    }
+  }
+});
+
+test("a linked co-op and Studio plan compiles the relay from source and keeps one React", async () => {
+  const { target } = await temporaryTarget("linked-coop");
+  const plan = await planProject({
+    targetDir: target,
+    featureIds: ["coop.session", "studio.sprites"],
+    packagesFrom: "clone",
+  });
+
+  const pkg = JSON.parse(fileIn(plan, "package.json"));
+  for (const name of ["@ccllc/arcade", "@ccllc/coop", "@ccllc/studio"]) assert.match(pkg.dependencies[name], /^file:/, name);
+  // Still a devDependency: being linked does not move it into the bundle.
+  assert.match(pkg.devDependencies["@ccllc/coop-testkit"], /^file:/);
+  assert.equal(pkg.dependencies["@ccllc/coop-testkit"], undefined);
+  assert.equal(pkg.dependencies.react, ">=19");
+
+  // The relay is compiled from the clone's source: no package, so no feed.
+  const host = fileIn(plan, "host/Host.csproj");
+  const include = host.match(/<Compile Include="([^"]+)" Link="Relay\.cs" \/>/)?.[1];
+  assert.ok(include, "the host should compile Relay.cs by path");
+  assert.equal(resolve(target, "host", include), resolve(PROJECT_ROOT, "packages/relay/Relay.cs"));
+  await access(resolve(target, "host", include));
+  assert.doesNotMatch(host.replace(/<!--[\s\S]*?-->/g, ""), /PackageReference/);
+  for (const comment of host.match(/<!--[\s\S]*?-->/g) ?? []) {
+    // XML forbids a double hyphen inside a comment, and it fails restore.
+    assert.ok(!comment.slice(4, -3).includes("--"), "a double hyphen inside an XML comment breaks the host project");
+  }
+  assert.equal(fileIn(plan, "nuget.config"), undefined);
+  assert.equal(fileIn(plan, ".npmrc"), undefined);
+
+  // A linked package resolves its own imports from the clone, which has a
+  // React of its own. Seen: two copies in the bundle until this was written.
+  assert.match(fileIn(plan, "vite.config.ts"), /resolve: \{ dedupe: \["react", "react-dom"\] \}/);
+  assert.equal(JSON.parse(fileIn(plan, "tsconfig.json")).compilerOptions.preserveSymlinks, true);
+
+  assert.match(fileIn(plan, "README.md"), /`@ccllc\/coop`, `@ccllc\/coop-testkit` and `@ccllc\/studio` are compiled/);
+  assert.deepEqual(
+    plan.summary.clone.links.map((link) => link.name),
+    ["@ccllc/arcade", "@ccllc/coop", "@ccllc/coop-testkit", "@ccllc/studio", "Relay.cs"],
+  );
+  assert.ok(plan.summary.caveats.some((item) => item.id === "packages.clone-build"));
+  assert.ok(!plan.summary.caveats.some((item) => item.id === "feed.private"));
+});
+
+test("the feed remains the default and gains none of the link's settings", async () => {
+  const { target } = await temporaryTarget("feed-default");
+  const plan = await planProject({ targetDir: target, featureIds: ["coop.session", "studio.sprites"] });
+
+  assert.equal(plan.summary.packagesFrom.id, "feed");
+  assert.equal(plan.summary.clone, null);
+  assert.match(fileIn(plan, ".npmrc"), /@ccllc:registry=/);
+  assert.match(fileIn(plan, "nuget.config"), /pkgs\.dev\.azure\.com/);
+  assert.match(fileIn(plan, "host/Host.csproj"), /<PackageReference Include="CCLLC\.Coop\.Relay" Version="2\.\*" \/>/);
+  assert.doesNotMatch(fileIn(plan, "vite.config.ts"), /dedupe/);
+  assert.equal(JSON.parse(fileIn(plan, "tsconfig.json")).compilerOptions.preserveSymlinks, undefined);
+  assert.equal(JSON.parse(fileIn(plan, "builder-selection.json")).packagesFrom, "feed");
+});
+
+test("a studio feature links the arcade peer a feed install would have fetched", async () => {
+  // npm installs nothing for a linked folder outside the project, so a peer
+  // nobody listed would simply be missing.
+  const catalog = await loadCatalog();
+  const links = await planCloneLinks({
+    rootDir: PROJECT_ROOT,
+    targetDir: resolve(tmpdir(), "gamebase-peers"),
+    catalog,
+    npmNames: ["@ccllc/studio"],
+  });
+  assert.deepEqual(links.npm.map((link) => link.name).sort(), ["@ccllc/arcade", "@ccllc/studio"]);
+  assert.deepEqual(links.compiled, ["@ccllc/studio"]);
+  assert.deepEqual(links.relay, []);
+});
+
+test("a package is ready to link only when it is built, and built since its source changed", async () => {
+  const { root } = await temporaryTarget();
+  const pkg = { directory: "pkg", entryFiles: ["dist/index.js"], build: { source: "src", output: "dist" } };
+  await mkdir(join(root, "pkg/src"), { recursive: true });
+  await writeFile(join(root, "pkg/src/index.ts"), "export {};\n", "utf8");
+  assert.equal(await packageBuildState(root, pkg), "missing");
+
+  await mkdir(join(root, "pkg/dist"), { recursive: true });
+  await writeFile(join(root, "pkg/dist/index.js"), "export {};\n", "utf8");
+  const earlier = new Date(Date.now() - 60_000);
+  const later = new Date();
+  await utimes(join(root, "pkg/src/index.ts"), later, later);
+  await utimes(join(root, "pkg/dist/index.js"), earlier, earlier);
+  // After a pull: the build is there, and it is the old one.
+  assert.equal(await packageBuildState(root, pkg), "stale");
+
+  await utimes(join(root, "pkg/src/index.ts"), earlier, earlier);
+  await utimes(join(root, "pkg/dist/index.js"), later, later);
+  assert.equal(await packageBuildState(root, pkg), "ready");
+
+  // Plain JavaScript has nothing to compile: present is ready.
+  await mkdir(join(root, "plain"), { recursive: true });
+  await writeFile(join(root, "plain/index.js"), "export {};\n", "utf8");
+  assert.equal(await packageBuildState(root, { directory: "plain", entryFiles: ["index.js"], build: null }), "ready");
+});
+
+test("the writer refuses to link what the clone has not built, and leaves no folder", async () => {
+  const { target } = await temporaryTarget("unbuilt");
+  const plan = await planProject({ targetDir: target, featureIds: ["arcade.input"], packagesFrom: "clone" });
+  // Stand in for a clone that has never run its build.
+  plan.links.unbuilt = [{ name: "@ccllc/coop", state: "missing" }, { name: "@ccllc/studio", state: "stale" }];
+
+  await assert.rejects(writeProject(plan), (error) => {
+    assert.ok(error instanceof GenerationError);
+    assert.equal(error.code, "clone-not-built");
+    assert.match(error.message, /@ccllc\/coop has not been compiled/);
+    assert.match(error.message, /@ccllc\/studio was compiled before its source last changed/);
+    assert.match(error.message, /npm install\n {2}npm run build:npm/);
+    return true;
+  });
+  await assert.rejects(readdir(target), { code: "ENOENT" });
+});
+
+test("the linked co-op preset rewrites the template's four feed-shaped pieces", async () => {
+  // This is also the alarm for the template drifting: the rewrite finds its
+  // places by what the template says, and throws when it cannot.
+  const { target } = await temporaryTarget("linked-preset");
+  const plan = await planLegacyProject({ targetDir: target, displayName: "Linked Preset", packagesFrom: "clone" });
+  assert.deepEqual(plan.links.npm.map((link) => link.name).sort(), ["@ccllc/arcade", "@ccllc/coop", "@ccllc/coop-testkit"]);
+  // Written whatever this clone has built: the rewrite is what is under test.
+  plan.links.unbuilt = [];
+  await writeProject(plan);
+
+  const pkg = JSON.parse(await readFile(join(target, "package.json"), "utf8"));
+  assert.equal(linkTarget(target, pkg.dependencies["@ccllc/coop"]), resolve(PROJECT_ROOT, "packages/coop"));
+  assert.equal(linkTarget(target, pkg.dependencies["@ccllc/arcade"]), resolve(PROJECT_ROOT, "packages/arcade"));
+  assert.equal(linkTarget(target, pkg.devDependencies["@ccllc/coop-testkit"]), resolve(PROJECT_ROOT, "packages/coop-testkit"));
+  assert.equal(pkg.devDependencies.vite, "^5.4.10", "nothing but the GameBase entries should change");
+
+  await assert.rejects(readFile(join(target, ".npmrc")), { code: "ENOENT" });
+  await assert.rejects(readFile(join(target, "nuget.config")), { code: "ENOENT" });
+  const host = await readFile(join(target, "host/Host.csproj"), "utf8");
+  assert.match(host, /<Compile Include="[^"]+packages\/relay\/Relay\.cs" Link="Relay\.cs" \/>/);
+  assert.match(host, /<RootNamespace>LinkedPreset\.Host<\/RootNamespace>/);
+  const guide = await readFile(join(target, "README.md"), "utf8");
+  assert.match(guide, /linked from a local clone, by path/);
+  assert.doesNotMatch(guide, /vsts-npm-auth|private\s+Azure Artifacts feed/);
+  assert.match(await readFile(join(target, "AGENTS.md"), "utf8"), /linked from the local clone/);
 });

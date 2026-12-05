@@ -32,6 +32,34 @@ and consumption guidance already in this repository as of 2026-08-27.
 > folder across browsers, and a terminal-only wizard gives up the part of this
 > product that matters most: understanding the consequences while choosing.
 
+> **Added, 2026-12-04: a project can take GameBase from the clone.** Every
+> generated project used to need the private feed, so somebody with only a
+> clone of this repository could plan a game and not install it. Where
+> GameBase comes from is now a second input beside the selection:
+> `packagesFrom`, `feed` or `clone`. It is step 02 of the wizard and
+> `--local` on the command line, and `npm start` opens the wizard. Three
+> decisions shape it.
+>
+> - **A link, not a copy.** A game holds no second copy of GameBase, so the
+>   clone form is a `file:` dependency per npm package, which npm installs as
+>   a link, and a `<Compile Include>` of `Relay.cs`. A vendored copy was the
+>   first design and was dropped for that rule.
+> - **It is not a feature.** The selection, the demos, the tests and every
+>   import are identical either way. Only `package.json`, `.npmrc`,
+>   `nuget.config`, `host/Host.csproj` and two build settings differ, and the
+>   catalog's caveats are conditioned on the origin the way they already were
+>   on the build.
+> - **It refuses what a path cannot promise.** `@ccllc/coop`,
+>   `@ccllc/coop-testkit` and `@ccllc/studio` are compiled, and a link sees
+>   only what the clone has built. A plan can be read while they are unbuilt;
+>   the writer will not create a project that links a build that is missing
+>   or older than its source.
+>
+> The verification rules in section 10 still describe the feed form. A linked
+> project is the repository-local build those rules warn about: it proves
+> the linked form and nothing about a published package.
+> [GAMEMAKER.md](GAMEMAKER.md#use-a-clone-instead-of-the-feed) is the guide.
+
 ---
 
 ## 1. The product

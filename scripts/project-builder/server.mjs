@@ -8,10 +8,12 @@ import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
-import { dirname, extname, parse, resolve } from "node:path";
+import { homedir } from "node:os";
+import { dirname, extname, join, parse, resolve } from "node:path";
 
-import { loadCatalog } from "./catalog.mjs";
-import { GenerationError, planProject, writeProject } from "./generator.mjs";
+import { PROJECT_ROOT, loadCatalog } from "./catalog.mjs";
+import { CLONE_BUILD_COMMANDS, planCloneLinks } from "./clone-links.mjs";
+import { GenerationError, planProject, requireCloneBuilt, writeProject } from "./generator.mjs";
 import { resolveSelection, SelectionError } from "./resolver.mjs";
 
 const APP_ROOT = resolve(import.meta.dirname, "app");
@@ -135,11 +137,41 @@ $dialog.Dispose()`;
   return runPicker("zenity", ["--file-selection", "--directory", "--title=Select or create the project folder", "--filename=" + initial + "/"]);
 }
 
-function publicCatalog(catalog) {
+/**
+ * Whether this machine has ever been given a credential for the GameBase feed.
+ * It only chooses which of two visible options the wizard starts on, so it
+ * looks for the line a sign-in leaves behind and never at what the line holds.
+ * Somebody who has signed in probably wants the feed; somebody who has not
+ * would be handed a project that cannot install.
+ */
+export async function hasFeedSignIn({
+  rootDir = PROJECT_ROOT,
+  userConfig = process.env.NPM_CONFIG_USERCONFIG || join(homedir(), ".npmrc"),
+} = {}) {
+  try {
+    const route = await readFile(resolve(rootDir, "templates/game/.npmrc"), "utf8");
+    // npm keys a credential by the registry's address without its scheme,
+    // and a sign-in may record it with or without the trailing `registry/`.
+    const registry = route.match(/^@ccllc:registry=https?:(\/\/\S+?)(?:registry\/)?\s*$/m)?.[1];
+    if (!registry) return false;
+    const lines = (await readFile(userConfig, "utf8")).split(/\r?\n/);
+    return lines.some((line) => line.trim().startsWith(registry) && /:(_authToken|_password|_auth)\s*=/.test(line));
+  } catch {
+    return false;
+  }
+}
+
+function publicCatalog(catalog, { packagesFrom, packagesFromReason }) {
   return {
     schemaVersion: catalog.schemaVersion,
     groups: catalog.groups,
     shells: catalog.shells,
+    packageOrigins: catalog.packageOrigins,
+    packagesFrom,
+    packagesFromReason,
+    // Shown beside the clone option so the choice names a real folder. It is
+    // this server's own location, which the person launching it already knows.
+    cloneDirectory: PROJECT_ROOT,
     features: catalog.features.map(({ id, group, label, summary, supportedShells, requires }) => ({
       id, group, label, summary, supportedShells, requires,
     })),
@@ -162,9 +194,24 @@ export async function startBuilderServer({
   quiet = false,
   pickDirectory = chooseProjectDirectory,
   openDirectory = revealDirectory,
+  packagesFrom,
+  feedSignedIn = hasFeedSignIn,
 } = {}) {
   if (host !== "127.0.0.1") throw new GenerationError("The builder server only binds to 127.0.0.1.", "unsafe-host");
   const catalog = await loadCatalog();
+  // Which option the page starts on. Both stay on screen; this is a default.
+  let packagesFromReason = "Chosen when the builder was started.";
+  if (!packagesFrom) {
+    const signedIn = await feedSignedIn();
+    packagesFrom = signedIn ? "feed" : "clone";
+    packagesFromReason = signedIn
+      ? "Chosen for you because this machine has signed in to the feed before."
+      : "Chosen for you because this machine has never signed in to the feed.";
+  }
+  if (!catalog.packageOrigins.some((origin) => origin.id === packagesFrom)) {
+    throw new GenerationError("Unknown package origin " + packagesFrom, "invalid-arguments");
+  }
+  const originOf = (body) => typeof body.packagesFrom === "string" ? body.packagesFrom : packagesFrom;
   const token = randomBytes(24).toString("base64url");
   const reviewedPlans = new Map();
   let generated = false;
@@ -207,7 +254,7 @@ export async function startBuilderServer({
       }
 
       if (request.method === "GET" && url.pathname === "/api/catalog") {
-        json(response, 200, publicCatalog(catalog));
+        json(response, 200, publicCatalog(catalog, { packagesFrom, packagesFromReason }));
         return;
       }
 
@@ -226,7 +273,19 @@ export async function startBuilderServer({
 
       if (request.method === "POST" && url.pathname === "/api/resolve") {
         const body = await readJson(request);
-        const selection = resolveSelection(catalog, { featureIds: body.featureIds });
+        const selection = resolveSelection(catalog, { featureIds: body.featureIds, packagesFrom: originOf(body) });
+        if (selection.packagesFrom.id === "clone") {
+          // Said while the choices are still being made, not at the last
+          // step: a compile takes a moment and can run while they choose.
+          const npmPackages = selection.packages.filter((pkg) => pkg.ecosystem === "npm");
+          const links = await planCloneLinks({
+            rootDir: PROJECT_ROOT,
+            targetDir: cwd,
+            catalog,
+            npmNames: npmPackages.map((pkg) => pkg.name),
+          });
+          selection.cloneBuild = { directory: PROJECT_ROOT, commands: CLONE_BUILD_COMMANDS, compiled: links.compiled, unbuilt: links.unbuilt };
+        }
         json(response, 200, selection);
         return;
       }
@@ -239,9 +298,12 @@ export async function startBuilderServer({
           displayName: body.displayName,
           shellId: "auto",
           featureIds: body.featureIds,
+          packagesFrom: originOf(body),
           cwd,
           catalog,
         });
+        // A plan that cannot be created is not offered for review.
+        requireCloneBuilt(plan);
         reviewedPlans.clear();
         const id = reviewId(plan);
         reviewedPlans.set(id, plan);

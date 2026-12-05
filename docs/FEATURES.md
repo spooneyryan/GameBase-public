@@ -27,8 +27,10 @@ there is.
 | `CCLLC.Coop.Relay` | The .NET relay the co-op session pairs through. One static class dropped into an ASP.NET host. | [packages/relay/README.md](../packages/relay/README.md) |
 
 The npm packages come from the private Games feed —
-[CONSUMING.md](CONSUMING.md) is how a game gets them. `npm run create:game`
-picks among everything below for you; see [GameMaker](#gamemaker-the-35-features-you-can-select).
+[CONSUMING.md](CONSUMING.md) is how a game gets them — or straight from a
+clone of this repository, linked by path, which needs no feed at all.
+`npm start` picks among everything below for you and writes either form; see
+[GameMaker](#gamemaker-the-35-features-you-can-select).
 
 ## The foundation: `@ccllc/arcade`
 
@@ -372,10 +374,12 @@ is for a game that pairs and then desyncs.
 
 ## GameMaker: the 35 features you can select
 
-`npm run create:game` opens the wizard: choose by outcome, and it resolves
-what each choice requires, refuses combinations that cannot work, and writes
-the smallest project that runs — with a documented demo for every feature
-chosen. [gamemaker.html](../site/gamemaker.html) introduces it,
+`npm start`, or `npm run create:game`, opens the wizard: choose by outcome,
+and it resolves what each choice requires, refuses combinations that cannot
+work, and writes the smallest project that runs — with a documented demo for
+every feature chosen. The project takes GameBase from the package feed, or
+from the clone the command was run in, which needs no access to the feed:
+[Use a clone instead of the feed](GAMEMAKER.md#use-a-clone-instead-of-the-feed). [gamemaker.html](../site/gamemaker.html) introduces it,
 [GAMEMAKER.md](GAMEMAKER.md) is the guide, and
 [PROJECT-BUILDER.md](PROJECT-BUILDER.md) is the full generation contract.
 `npm run builder:catalog` prints this list from the catalog itself.
@@ -463,7 +467,9 @@ Run from the repository root. One per line: PowerShell 5.1 has no `&&`.
 
 | Command | What it does |
 |---|---|
-| `npm run create:game` | GameMaker: the wizard that writes a starter project. |
+| `npm start` | GameMaker: the wizard that writes a starter project. A clone of this repository is all it needs. |
+| `GameMaker.bat` | The same, for a double-click on Windows. It is at the top of the repository. |
+| `npm run create:game` | The same command, and the name arguments go after: `-- --local` links the new project to this clone instead of the feed. |
 | `npm run doctor` | Checks whether this machine can reach the feed, and tells a missing scope mapping from a missing token. |
 | `npm run sample` | Builds and serves the air-hockey sample over the relay. |
 | `npm run site` | Builds the demos and guides and serves this site locally. |

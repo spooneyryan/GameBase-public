@@ -166,7 +166,7 @@ function selectedFeatureLines(selection, { legacy }) {
 }
 
 /** Produce the instruction file an implementation agent reads before editing a generated game. */
-export function createAgentGuide({ catalog, selection, project, legacy = false }) {
+export function createAgentGuide({ catalog, selection, project, legacy = false, links = null }) {
   const featureIds = catalog.features.map((feature) => feature.id).sort();
   const noteIds = Object.keys(FEATURE_AGENT_NOTES).sort();
   if (JSON.stringify(featureIds) !== JSON.stringify(noteIds)) {
@@ -193,7 +193,7 @@ do not copy private GameBase repository source into this project.
 
 1. ${legacy ? "This is the historical co-op preset. Read `src/sim.ts`, `src/input.ts`, `src/main.ts`, and `host/` in that order." : "Read [`builder-selection.json`](./builder-selection.json) for the exact choices and consequences that created this folder."}
 2. Read [\`README.md\`](./README.md), [\`package.json\`](./package.json), and ${legacy ? "the simulation and session files named above" : "the directly selected demos below"}.
-3. Authenticate this machine if necessary, then run each command separately:
+3. ${links ? `GameBase is linked from the local clone at \`${links.root}\`, by path: no feed and nothing to authenticate. The README says what a link needs. Run each command separately:` : "Authenticate this machine if necessary, then run each command separately:"}
 
    \`npm install\`
 
@@ -271,6 +271,6 @@ ${groups}
 - Simulation and presentation remain separate.
 - Saved documents are normalized/versioned, and failed persistence is visible.
 - Co-op snapshots are deep and complete, tokens reflect rules, and bad-link tests pass.
-- No credential, generated dependency folder, or machine-specific absolute path is committed.
+- No credential, generated dependency folder, or machine-specific absolute path is committed.${links ? "\n- GameBase stays a link. Never copy a package's source out of the clone into this project; change it in the clone, where every game sees it." : ""}
 `;
 }

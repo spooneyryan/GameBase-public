@@ -10,6 +10,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 
 import { createAgentGuide } from "./agent-guide.mjs";
 import { PROJECT_ROOT, loadCatalog } from "./catalog.mjs";
+import { cloneBuildProblem, linkStagedTemplate, planCloneLinks } from "./clone-links.mjs";
 import { resolveSelection } from "./resolver.mjs";
 import { createProjectFiles } from "./project-files.mjs";
 
@@ -94,6 +95,18 @@ function publicPlan(plan) {
     targetDir: plan.targetDir,
     project: plan.project,
     shell: plan.selection?.shell ?? null,
+    packagesFrom: plan.selection?.packagesFrom ?? null,
+    // The clone's own folder is for the review screen. It is in no generated
+    // file: those carry the relative path, which names nobody's machine.
+    clone: plan.links ? {
+      directory: plan.links.cloneDir,
+      linkedAs: plan.links.root,
+      links: [
+        ...plan.links.npm.map((link) => ({ name: link.name, path: link.spec })),
+        ...plan.links.relay.map((item) => ({ name: item.file, path: item.include })),
+      ],
+      unbuilt: plan.links.unbuilt,
+    } : null,
     requestedFeatures: plan.selection?.requestedFeatures ?? [],
     automaticFeatures: plan.selection?.automaticFeatures ?? [],
     packages: plan.selection?.packages ?? [],
@@ -106,21 +119,47 @@ function publicPlan(plan) {
 }
 
 /** Plan the historical co-op preset without writing it. */
-export async function planLegacyProject({ targetDir, displayName, cwd = process.cwd(), rootDir = PROJECT_ROOT } = {}) {
+export async function planLegacyProject({
+  targetDir,
+  displayName,
+  packagesFrom = "feed",
+  cwd = process.cwd(),
+  rootDir = PROJECT_ROOT,
+} = {}) {
   const absoluteTarget = targetPath(targetDir, cwd);
   const project = identity({ targetDir: absoluteTarget, displayName });
   const major = await currentMajor(rootDir);
   const catalog = await loadCatalog({ rootDir });
-  const selection = resolveSelection(catalog, { featureIds: ["coop.session"] });
+  const selection = resolveSelection(catalog, { featureIds: ["coop.session"], packagesFrom });
+  const sourceTemplate = resolve(rootDir, "templates/game");
+  let links = null;
+  if (packagesFrom === "clone") {
+    // The preset is a template, not a selection: what it depends on is
+    // whatever its own manifest says, arcade included.
+    const manifest = JSON.parse(await readFile(resolve(sourceTemplate, "package.json"), "utf8"));
+    const roles = {};
+    for (const name of Object.keys(manifest.devDependencies ?? {})) roles[name] = "development";
+    for (const name of Object.keys(manifest.dependencies ?? {})) roles[name] = "runtime";
+    links = await planCloneLinks({
+      rootDir,
+      targetDir: absoluteTarget,
+      catalog,
+      npmNames: Object.keys(roles).filter((name) => name.startsWith("@ccllc/")),
+      roles,
+      relay: true,
+    });
+  }
   const plan = {
     schemaVersion: 1,
     mode: "legacy-coop",
     targetDir: absoluteTarget,
     project,
     major,
+    selection: { packagesFrom: selection.packagesFrom },
+    links,
     replacements: replacementMap(project, major),
-    sourceTemplate: resolve(rootDir, "templates/game"),
-    files: [{ path: "AGENTS.md", content: createAgentGuide({ catalog, selection, project, legacy: true }), owner: "agent-guide" }],
+    sourceTemplate,
+    files: [{ path: "AGENTS.md", content: createAgentGuide({ catalog, selection, project, legacy: true, links }), owner: "agent-guide" }],
   };
   return Object.assign(plan, { summary: publicPlan(plan) });
 }
@@ -131,6 +170,7 @@ export async function planProject({
   displayName,
   shellId = "auto",
   featureIds = [],
+  packagesFrom = "feed",
   cwd = process.cwd(),
   rootDir = PROJECT_ROOT,
   catalog,
@@ -138,7 +178,7 @@ export async function planProject({
   const absoluteTarget = targetPath(targetDir, cwd);
   const project = identity({ targetDir: absoluteTarget, displayName });
   const loadedCatalog = catalog ?? await loadCatalog({ rootDir });
-  const selection = resolveSelection(loadedCatalog, { shellId, featureIds });
+  const selection = resolveSelection(loadedCatalog, { shellId, featureIds, packagesFrom });
   if (!selection.canGenerate) {
     throw new GenerationError(
       "This selection cannot be generated:\n- " + selection.conflicts.map((item) => item.message).join("\n- "),
@@ -146,7 +186,18 @@ export async function planProject({
     );
   }
   const major = await currentMajor(rootDir);
-  const files = await createProjectFiles({ rootDir, catalog: loadedCatalog, selection, project, major });
+  const npmPackages = selection.packages.filter((pkg) => pkg.ecosystem === "npm");
+  const links = selection.packagesFrom.id === "clone"
+    ? await planCloneLinks({
+        rootDir,
+        targetDir: absoluteTarget,
+        catalog: loadedCatalog,
+        npmNames: npmPackages.map((pkg) => pkg.name),
+        roles: Object.fromEntries(npmPackages.map((pkg) => [pkg.name, pkg.role])),
+        relay: selection.packages.some((pkg) => pkg.ecosystem === "nuget"),
+      })
+    : null;
+  const files = await createProjectFiles({ rootDir, catalog: loadedCatalog, selection, project, major, links });
   validateFilePlan(files);
   const plan = {
     schemaVersion: 1,
@@ -155,6 +206,7 @@ export async function planProject({
     project,
     major,
     selection,
+    links,
     files,
   };
   return Object.assign(plan, { summary: publicPlan(plan) });
@@ -245,11 +297,22 @@ async function verifyStage(stageDir) {
   }
 }
 
+/**
+ * Refuse a plan that links a package the clone has not built. A plan may be
+ * made and read without this -- `--plan` reports the same thing as data --
+ * but a folder is written only when what it points at is there.
+ */
+export function requireCloneBuilt(plan) {
+  const problem = cloneBuildProblem(plan?.links);
+  if (problem) throw new GenerationError(problem, "clone-not-built");
+}
+
 /** Write through a sibling staging folder; never merge a non-empty target. */
 export async function writeProject(plan) {
   if (!plan?.targetDir || !["legacy-coop", "composable"].includes(plan.mode)) {
     throw new GenerationError("Invalid project plan.", "invalid-plan");
   }
+  requireCloneBuilt(plan);
 
   const targetState = await directoryState(plan.targetDir);
   if (targetState === "nonempty") {
@@ -268,6 +331,7 @@ export async function writeProject(plan) {
     if (plan.mode === "legacy-coop") {
       await cp(plan.sourceTemplate, stageDir, { recursive: true });
       rewritten = await rewriteTemplateFiles(stageDir, plan.replacements);
+      if (plan.links) await linkStagedTemplate(stageDir, plan.links, plan.major);
       validateFilePlan(plan.files ?? []);
       await requireUnusedPaths(stageDir, plan.files ?? []);
       await writeFiles(stageDir, plan.files ?? []);
@@ -286,7 +350,9 @@ export async function writeProject(plan) {
       name: plan.project.name,
       slug: plan.project.slug,
       filesWritten: rewritten,
-      demos: plan.selection?.demos.map((demo) => demo.id) ?? ["coop"],
+      demos: plan.selection?.demos?.map((demo) => demo.id) ?? ["coop"],
+      linkedTo: plan.links?.cloneDir ?? null,
+      compiledLinks: plan.links?.compiled ?? [],
     };
   } catch (error) {
     await rm(stageDir, { recursive: true, force: true });

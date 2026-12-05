@@ -96,8 +96,9 @@ for thirty seconds, and refuses a client whose `PROTOCOL_VERSION` differs
 
 ### GameMaker
 
-The GameBase folder generator. `npm run create:game` opens a loopback-only
-wizard; the automation form is
+The GameBase folder generator. `npm start`, or `npm run create:game`, opens a
+loopback-only wizard, and so does double-clicking `GameMaker.bat` on Windows;
+the automation form is
 
 ```bash
 npm run create:game -- --name "My Game" --out ../MyGame --features arcade.input,arcade.skins,genre.runnjump --plan
@@ -113,6 +114,16 @@ runnable, documented demo per direct choice, and generates the project's own
 prints the catalog. It never installs, authenticates, or writes into a
 non-empty folder. [docs/GAMEMAKER.md](docs/GAMEMAKER.md) is the guide and
 [docs/PROJECT-BUILDER.md](docs/PROJECT-BUILDER.md) the design record.
+
+A project takes GameBase from the package feed or from **this clone**. The
+second is `--local` on any form of the command and step 02 of the wizard, and
+it needs no feed access: the project links the checkout by path, with `file:`
+dependencies and a `<Compile Include>` of `Relay.cs`. It is a link and never
+a copy. A linked project that uses `@ccllc/coop`, `@ccllc/coop-testkit` or
+`@ccllc/studio` needs `npm install` and `npm run build:npm` run in the clone
+first, and again after a pull, and GameMaker refuses to write one until they
+have been.
+[The guide](docs/GAMEMAKER.md#use-a-clone-instead-of-the-feed) has the rest.
 
 ### Also in the repository
 
@@ -229,9 +240,11 @@ non-empty folder. [docs/GAMEMAKER.md](docs/GAMEMAKER.md) is the guide and
 
 ## 3. Consuming the packages
 
-**Starting a new game:** `npm run create:game`, from this repository. It
-chooses the packages, explains the consequences, and leaves a folder with
-demos and its own `AGENTS.md`.
+**Starting a new game:** `npm start` (the same as `npm run create:game`), from
+this repository. It chooses the packages, explains the consequences, and
+leaves a folder with demos and its own `AGENTS.md`. With no access to the
+feed, choose **This clone** there or pass `--local`: the project links this
+checkout by path and nothing below about authentication applies to it.
 
 **Adding GameBase to an existing game.** The full guide is
 [docs/CONSUMING.md](docs/CONSUMING.md), and the two everyday jobs are on one
@@ -254,9 +267,11 @@ page in [docs/QUICKSTART.md](docs/QUICKSTART.md):
    relay stay on the same version.
 
 A game may instead reference this repository **by path**: a Vite alias to
-`packages/coop/src/coop.ts`, a `<Compile Include>` of `Relay.cs`. That is one
-copy of the source, and it is the right form while a change touches both sides
-of the wire at once.
+`packages/coop/src/coop.ts` or a `file:` dependency on a package folder, and
+a `<Compile Include>` of `Relay.cs`. That is one copy of the source, and it
+is the right form while a change touches both sides of the wire at once.
+GameMaker's clone option writes it for a new project. Never turn it into a
+copy: a game holds no second copy of GameBase.
 
 Versions: every push to `dev` publishes a prerelease on the `dev` dist-tag; a
 tag `vX.Y.Z` publishes `latest`. `npm install @ccllc/arcade@dev` tries an

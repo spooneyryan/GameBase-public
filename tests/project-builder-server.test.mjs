@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildProfileNotice } from "../scripts/project-builder/app/build-profile-notice.js";
-import { startBuilderServer } from "../scripts/project-builder/server.mjs";
+import { PROJECT_ROOT } from "../scripts/project-builder/catalog.mjs";
+import { hasFeedSignIn, startBuilderServer } from "../scripts/project-builder/server.mjs";
 
 let builder;
 let root;
@@ -17,6 +18,9 @@ test.before(async () => {
     quiet: true,
     shutdownAfterGeneration: false,
     cwd: root,
+    // Said outright, so these tests do not depend on whether the machine
+    // running them has ever signed in to the feed.
+    packagesFrom: "feed",
     pickDirectory: async () => join(root, "picked-with-native-dialog"),
     openDirectory: async (dir) => { revealed.push(dir); },
   });
@@ -185,4 +189,118 @@ test("done accepts the beacon form and leaves a non-shutdown server running", as
   // shutdownAfterGeneration is off here, so the server must still answer.
   const alive = await fetch(builder.origin + "/api/catalog", { headers: { "x-gamebase-token": builder.token } });
   assert.equal(alive.status, 200);
+});
+
+// -- where GameBase comes from ----------------------------------------------
+
+test("the catalog offers both package origins and says which one it started on", async () => {
+  const response = await fetch(builder.origin + "/api/catalog", { headers: { "x-gamebase-token": builder.token } });
+  const catalog = await response.json();
+  assert.deepEqual(catalog.packageOrigins.map((origin) => origin.id), ["feed", "clone"]);
+  assert.equal(catalog.packagesFrom, "feed");
+  assert.equal(catalog.cloneDirectory, PROJECT_ROOT);
+  const page = await (await fetch(builder.origin + "/")).text();
+  assert.match(page, /Where GameBase comes from/);
+});
+
+test("resolving for the clone reports what would have to be built first", async () => {
+  const response = await fetch(builder.origin + "/api/resolve", {
+    method: "POST",
+    headers: apiHeaders(),
+    body: JSON.stringify({ featureIds: ["coop.session"], packagesFrom: "clone" }),
+  });
+  assert.equal(response.status, 200);
+  const selection = await response.json();
+  assert.equal(selection.packagesFrom.id, "clone");
+  assert.ok(selection.caveats.some((caveat) => caveat.id === "packages.clone"));
+  assert.deepEqual(selection.cloneBuild.commands, ["npm install", "npm run build:npm"]);
+  assert.deepEqual(selection.cloneBuild.compiled, ["@ccllc/coop", "@ccllc/coop-testkit"]);
+  // Either answer is right for some machine; what matters is that it is said.
+  assert.ok(Array.isArray(selection.cloneBuild.unbuilt));
+
+  const fromFeed = await (await fetch(builder.origin + "/api/resolve", {
+    method: "POST",
+    headers: apiHeaders(),
+    body: JSON.stringify({ featureIds: ["coop.session"] }),
+  })).json();
+  assert.equal(fromFeed.packagesFrom.id, "feed", "an unsaid origin is the one the builder started on");
+  assert.equal(fromFeed.cloneBuild, undefined);
+
+  const unknown = await fetch(builder.origin + "/api/resolve", {
+    method: "POST",
+    headers: apiHeaders(),
+    body: JSON.stringify({ featureIds: [], packagesFrom: "somewhere" }),
+  });
+  assert.equal(unknown.status, 400);
+});
+
+test("a wizard started on the clone reviews and writes a linked project", async () => {
+  // Its own builder: the one above has already spent its single generation.
+  // Arcade only, which is plain JavaScript and ready to link in any clone.
+  const linked = await startBuilderServer({
+    open: false,
+    quiet: true,
+    shutdownAfterGeneration: false,
+    cwd: root,
+    packagesFrom: "clone",
+  });
+  try {
+    const headers = { "content-type": "application/json", "x-gamebase-token": linked.token, origin: linked.origin };
+    // No origin in the request: it is the one the builder was started on.
+    const response = await fetch(linked.origin + "/api/plan", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ targetDir: "linked-wizard-game", featureIds: ["arcade.input"] }),
+    });
+    assert.equal(response.status, 200);
+    const review = await response.json();
+    assert.equal(review.plan.packagesFrom.id, "clone");
+    assert.equal(review.plan.clone.directory, PROJECT_ROOT);
+    assert.deepEqual(review.plan.clone.links.map((link) => link.name), ["@ccllc/arcade"]);
+    assert.ok(!review.plan.files.includes(".npmrc"));
+
+    const generated = await fetch(linked.origin + "/api/generate", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ reviewId: review.reviewId }),
+    });
+    assert.equal(generated.status, 201);
+    const { result } = await generated.json();
+    assert.equal(result.linkedTo, PROJECT_ROOT);
+    const pkg = JSON.parse(await readFile(join(root, "linked-wizard-game/package.json"), "utf8"));
+    assert.match(pkg.dependencies["@ccllc/arcade"], /^file:/);
+  } finally {
+    await linked.close();
+  }
+});
+
+test("the starting origin follows whether this machine has signed in to the feed", async () => {
+  for (const [signedIn, expected] of [[true, "feed"], [false, "clone"]]) {
+    const other = await startBuilderServer({ open: false, quiet: true, cwd: root, feedSignedIn: async () => signedIn });
+    try {
+      const catalog = await (await fetch(other.origin + "/api/catalog", { headers: { "x-gamebase-token": other.token } })).json();
+      assert.equal(catalog.packagesFrom, expected);
+      assert.match(catalog.packagesFromReason, signedIn ? /has signed in to the feed before/ : /has never signed in to the feed/);
+    } finally {
+      await other.close();
+    }
+  }
+  await assert.rejects(
+    startBuilderServer({ open: false, quiet: true, cwd: root, packagesFrom: "somewhere" }),
+    (error) => error.code === "invalid-arguments",
+  );
+});
+
+test("a feed sign-in is recognised by the line it leaves, in either spelling", async () => {
+  const feed = "//pkgs.dev.azure.com/ccllc/Games/_packaging/GameBase/npm/";
+  const config = join(root, "user-npmrc");
+  const signedIn = (body) => writeFile(config, body, "utf8").then(() => hasFeedSignIn({ userConfig: config }));
+
+  assert.equal(await signedIn(feed + "registry/:_authToken=not-a-real-token\n"), true);
+  assert.equal(await signedIn("; a PAT\r\n" + feed + ":username=anything\r\n" + feed + ":_password=bm90LXJlYWw=\r\n"), true);
+  // The route alone is what every committed .npmrc carries: not a sign-in.
+  assert.equal(await signedIn("@ccllc:registry=https:" + feed + "registry/\nalways-auth=true\n"), false);
+  // Somebody else's feed.
+  assert.equal(await signedIn("//pkgs.dev.azure.com/other/_packaging/Other/npm/registry/:_authToken=x\n"), false);
+  assert.equal(await hasFeedSignIn({ userConfig: join(root, "no-such-npmrc") }), false);
 });

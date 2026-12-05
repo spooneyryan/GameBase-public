@@ -92,6 +92,12 @@ direct choice. Its generated `AGENTS.md` gives an implementation agent the
 selected-project workflow plus the complete feature/API map. The builder never
 installs packages or writes into a non-empty folder.
 
+**No access to the package feed?** None is needed. In step 02 of the wizard
+choose **This clone**, or add `--local` to the command, and the project links
+this checkout by path, with nothing to sign in to. `npm start` opens the same
+wizard. [GAMEMAKER.md](GAMEMAKER.md#use-a-clone-instead-of-the-feed) says what
+a linked project needs from the clone.
+
 For automation, or to inspect a plan in CI:
 
 ```bash
@@ -103,8 +109,9 @@ co-op preset. [GAMEMAKER.md](GAMEMAKER.md#the-feature-catalog) lists every
 feature ID, and [PROJECT-BUILDER.md](PROJECT-BUILDER.md) has the
 generated-project contract.
 
-**Once per machine** (not per project — the token is machine-wide). From this
-repository, not the game's:
+**Once per machine**, for a project that takes the packages from the feed (not
+per project — the token is machine-wide). From this repository, not the
+game's:
 
 ```bash
 vsts-npm-auth -config .npmrc

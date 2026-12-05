@@ -21,9 +21,11 @@ function stableIds(ids, order) {
   return [...new Set(ids)].sort((left, right) => order.get(left) - order.get(right));
 }
 
-function resolveForShell(catalog, { shellId, featureIds }) {
+function resolveForShell(catalog, { shellId, featureIds, packagesFrom }) {
   const shell = catalog.shells.find((item) => item.id === shellId);
   if (!shell) throw new SelectionError("Unknown project shell " + shellId);
+  const origin = catalog.packageOrigins.find((item) => item.id === packagesFrom);
+  if (!origin) throw new SelectionError("Unknown package origin " + packagesFrom);
 
   const featuresById = new Map(catalog.features.map((feature) => [feature.id, feature]));
   const featureOrder = catalogOrder(catalog.features);
@@ -169,6 +171,7 @@ function resolveForShell(catalog, { shellId, featureIds }) {
   const addCaveat = (id, source) => {
     const caveat = catalog.caveats.find((item) => item.id === id);
     if (caveat.when?.shell && caveat.when.shell !== shellId) return;
+    if (caveat.when?.packagesFrom && caveat.when.packagesFrom !== origin.id) return;
     if (!caveatSources.has(id)) caveatSources.set(id, new Set());
     caveatSources.get(id).add(source);
   };
@@ -205,6 +208,7 @@ function resolveForShell(catalog, { shellId, featureIds }) {
       automatic: false,
       reason: "Chosen explicitly.",
     },
+    packagesFrom: { id: origin.id, label: origin.label },
     requestedFeatures: directIds.map((id) => ({
       id,
       label: featuresById.get(id).label,
@@ -241,13 +245,13 @@ function automaticReason(catalog, selection) {
 }
 
 /** Pick the least-complex shell that satisfies the complete feature graph. */
-export function resolveSelection(catalog, { shellId = "auto", featureIds = [] } = {}) {
-  if (shellId !== "auto") return resolveForShell(catalog, { shellId, featureIds });
+export function resolveSelection(catalog, { shellId = "auto", featureIds = [], packagesFrom = "feed" } = {}) {
+  if (shellId !== "auto") return resolveForShell(catalog, { shellId, featureIds, packagesFrom });
 
   const candidates = [...catalog.shells].sort((left, right) =>
     (left.automaticPriority ?? 100) - (right.automaticPriority ?? 100),
   );
-  const attempts = candidates.map((shell) => resolveForShell(catalog, { shellId: shell.id, featureIds }));
+  const attempts = candidates.map((shell) => resolveForShell(catalog, { shellId: shell.id, featureIds, packagesFrom }));
   const selection = attempts.find((attempt) => attempt.canGenerate) ?? attempts[0];
   selection.shell.automatic = true;
   selection.shell.reason = automaticReason(catalog, selection);
@@ -259,6 +263,7 @@ export function renderSelectionReport(selection) {
     "GameBase Project Builder selection",
     "Build: " + selection.shell.label + " (" + selection.shell.id + ")" + (selection.shell.automatic ? " — automatic" : ""),
     "Why: " + selection.shell.reason,
+    "Packages from: " + selection.packagesFrom.label + " (" + selection.packagesFrom.id + ")",
     "Can generate: " + (selection.canGenerate ? "yes" : "no"),
     "",
     "Requested",

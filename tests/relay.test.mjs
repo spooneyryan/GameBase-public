@@ -23,7 +23,6 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
@@ -40,14 +39,34 @@ const URL = `ws://localhost:${PORT}/ws/mp`
  */
 const RESUME_WINDOW_MS = 3000
 
-const testkit = resolve(root, 'packages/coop-testkit/dist/index.js')
-if (!existsSync(testkit)) {
-  execFileSync('npm', ['run', 'build', '--workspace', 'packages/coop-testkit'], {
-    cwd: root,
-    stdio: 'ignore',
-    shell: process.platform === 'win32',
-  })
+/**
+ * Build one workspace, and say what the compiler said if it will not build.
+ *
+ * A build that fails has to stop the run. Carrying on would run whatever was
+ * built last, which is the fault this replaced.
+ */
+const buildWorkspace = (workspace) => {
+  try {
+    execFileSync('npm', ['run', 'build', '--workspace', workspace], {
+      cwd: root,
+      stdio: 'pipe',
+      shell: process.platform === 'win32',
+    })
+  } catch (error) {
+    const said = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim()
+    throw new Error(`${workspace} did not build, so there is nothing current to test:\n${said}`)
+  }
 }
+
+// BUILT EVERY RUN, not only when `dist` is missing, which is how it was until
+// 2026-12-04. The scenarios are the testkit's, compiled: with a `dist` older
+// than `src`, a scenario added, changed or renamed in the source was not the
+// one that ran, and the count at the bottom looked the same. The client goes
+// first because the testkit compiles against its types. A couple of seconds
+// each, and the sample host below has always been built this way.
+buildWorkspace('packages/coop')
+buildWorkspace('packages/coop-testkit')
+const testkit = resolve(root, 'packages/coop-testkit/dist/index.js')
 const { SCENARIOS, TESTKIT_PROTOCOL_VERSION } = await import(`file://${testkit}`)
 
 let server

@@ -3,6 +3,33 @@
 Shared components for Chris and Ryan's games. One repository, one version, one
 feed answering two protocols.
 
+## Make a game
+
+Clone this repository and run one command in it:
+
+```bash
+npm start
+```
+
+On Windows, double-clicking **`GameMaker.bat`** in this folder does the same
+thing.
+
+Either opens **GameMaker** in your browser. Pick a folder, pick what the game
+needs, and it writes a project that runs, with a demo and a guide for
+everything you picked. It needs Node 22.13 or newer and nothing installed
+first.
+
+**The clone is enough.** Step 02 of the form asks where GameBase comes from.
+**This clone** links the packages from this folder by path, with no package
+feed and no sign-in, and it is already selected on a machine that has never
+signed in to the feed. Co-op and the React editors are compiled, so a project
+using those needs `npm install` and `npm run build:npm` run here once first;
+GameMaker says so before it writes anything. `npm run create:game` is the
+same command under its longer name, and
+[docs/GAMEMAKER.md](docs/GAMEMAKER.md) is the guide.
+
+## Finding your way
+
 **New here, or pointing an agent at this?** Start at [AGENTS.md](AGENTS.md) —
 the map: what GameBase includes, which piece to use when, how to consume it,
 the ordered procedure for adding co-op, and the working agreement.
@@ -34,7 +61,8 @@ where it is hosted.
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | symptoms → causes, all of them things that actually happened |
 | [docs/WORKING-TOGETHER.md](docs/WORKING-TOGETHER.md) | how we share this without breaking each other's games |
 | [examples/](examples/) | **a complete game in one file** — `npm run sample` plays it |
-| **starting a new game?** | `npm run create:game` opens the guided builder: browse for a folder, choose capabilities, let those choices determine the build, then get a runnable demo for each choice and a generated `AGENTS.md` that teaches every capability in the catalog and its public API. The original co-op preset still works as `npm run create:game -- ../my-game "My Game"` |
+| **starting a new game?** | `npm start`, or `npm run create:game`, opens the guided builder: browse for a folder, choose capabilities, let those choices determine the build, then get a runnable demo for each choice and a generated `AGENTS.md` that teaches every capability in the catalog and its public API. The original co-op preset still works as `npm run create:game -- ../my-game "My Game"` |
+| **no access to the package feed?** | none is needed. Choose **This clone** in the builder, or add `--local` to any `create:game` command, and the project links this checkout by path. [GAMEMAKER.md](docs/GAMEMAKER.md#use-a-clone-instead-of-the-feed) says what that changes |
 | **automating a scaffold?** | `npm run create:game -- --name "My Game" --out ../my-game --features arcade.input,arcade.skins,genre.runnjump`; add `--plan` to review without writing. [GAMEMAKER.md](docs/GAMEMAKER.md#the-feature-catalog) lists every feature ID and the safety rules, `npm run builder:catalog` prints the catalog with each feature's consequences, and [PROJECT-BUILDER.md](docs/PROJECT-BUILDER.md) is the design record |
 
 ### Packaging and the feed
@@ -112,7 +140,9 @@ And the things that run rather than build:
 ```bash
 npm run sample         # the air-hockey sample and its relay, on http://localhost:5123
 npm run site           # the project site, on http://localhost:8177/site/
-npm run create:game    # GameMaker, the project generator
+npm start              # GameMaker, the project generator: a form in your browser
+GameMaker.bat          # the same, for a double-click on Windows
+npm run create:game    # the same thing, and the name the arguments go after
 npm run telemetry      # a development receiver for createTelemetry, on http://localhost:8178
 ```
 
@@ -220,6 +250,12 @@ resolve: { alias: { '@coop': resolve(__dirname, '../GameBase/packages/coop/src/c
 <!-- the host's csproj -->
 <Compile Include="..\..\GameBase\packages\relay\Relay.cs" Link="Relay.cs" />
 ```
+
+GameMaker writes this form for a new project when you choose **This clone**,
+or pass `--local`: a `file:` dependency for each npm package, which npm
+installs as a link, and that `Compile Include` for the relay.
+[docs/GAMEMAKER.md](docs/GAMEMAKER.md#use-a-clone-instead-of-the-feed) has the
+details.
 
 Switching to packages changes those lines to a dependency and nothing else,
 and the path form stays valid afterwards — it is still the right choice while

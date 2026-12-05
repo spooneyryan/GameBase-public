@@ -75,6 +75,7 @@ try {
           <li><a href="#how">How it works</a></li>
           <li><a href="#result">What you get</a></li>
           <li><a href="#start">Start a project</a></li>
+          <li><a href="#clone">A clone is all you need</a></li>
           <li><a href="#safe">Safe by design</a></li>
           <li><a href="#automation">For automation</a></li>
         </ol>
@@ -181,6 +182,11 @@ try {
               Type a path or use the normal folder browser.
             </li>
             <li>
+              <strong>Say where GameBase comes from.</strong>
+              The copy of the repository you cloned, or the package feed if
+              you have access to it.
+            </li>
+            <li>
               <strong>Select the features your game needs.</strong>
               GameMaker automatically includes anything those choices depend on.
             </li>
@@ -225,20 +231,58 @@ try {
         <section id="start">
           <h2>Start a project</h2>
           <p>
-            From a checkout of the GameBase repository, run:
+            You need Node 22.13 or newer and a copy of the GameBase repository.
+            Clone it, then run one command inside it:
           </p>
-          <pre><code class="lang-bash">npm run create:game</code></pre>
+          <pre><code class="lang-bash">git clone https://github.com/spooneyryan/GameBase-public GameBase
+cd GameBase
+npm start</code></pre>
           <p>
-            GameMaker opens in your browser. After it creates the project, move
-            into the new folder and run:
+            On Windows you can double-click <code>GameMaker.bat</code> in the
+            cloned folder in place of that last command.
+          </p>
+          <p>
+            GameMaker opens in your browser. There is nothing to install
+            first and nothing to sign in to. After it creates the project,
+            move into the new folder and run:
           </p>
           <pre><code class="lang-bash">npm install
 npm run dev</code></pre>
+        </section>
+
+        <section id="clone">
+          <h2>A clone is all you need</h2>
           <p>
-            For your first GameBase project, you need Node 22.13 or newer and
-            access to the private Games package feed. Follow the
-            <a href="docs/CONSUMING.html">getting-started guide</a> for the
-            one-time sign-in.
+            Step 02 of GameMaker asks where GameBase comes from. Choose
+            <strong>This clone</strong> and the new project uses the packages
+            straight from the folder you cloned. There is no package feed to
+            reach and no account to set up.
+          </p>
+          <ul>
+            <li>
+              <strong>It is a link, not a copy.</strong> Keep the clone where
+              it is, beside your game.
+            </li>
+            <li>
+              <strong>Updating is a pull.</strong> Run <code>git pull</code>
+              in the clone and your game is on the new code.
+            </li>
+            <li>
+              <strong>Co-op and the editors need one build.</strong> Those
+              packages are compiled. If you choose one, GameMaker tells you
+              before it writes anything, and these two commands in the clone
+              are the fix.
+            </li>
+          </ul>
+          <pre><code class="lang-bash">npm install
+npm run build:npm</code></pre>
+          <p>
+            With access to the private Games package feed you can choose
+            <strong>The package feed</strong> instead, and the
+            <a href="docs/CONSUMING.html">getting-started guide</a> covers the
+            one-time sign-in. The
+            <a href="docs/GAMEMAKER.html#use-a-clone-instead-of-the-feed">GameMaker guide</a>
+            sets the two side by side.
           </p>
         </section>
 
@@ -267,7 +311,8 @@ npm run dev</code></pre>
           <pre><code class="lang-bash">npm run create:game -- --name "My Game" --out ../MyGame --features arcade.input,arcade.skins,genre.runnjump --plan</code></pre>
           <p>
             <code>--plan</code> previews without writing. Remove it to create
-            the folder. Run <code>npm run builder:catalog</code> to see the
+            the folder. Add <code>--local</code> to link the project to the
+            clone instead of the feed. Run <code>npm run builder:catalog</code> to see the
             current feature IDs, or read the
             <a href="docs/GAMEMAKER.html">complete GameMaker guide</a>.
           </p>

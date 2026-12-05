@@ -12,18 +12,31 @@ is the shorter product name for that same tool; there is only one generator.
 From the GameBase repository, run:
 
 ```bash
-npm run create:game
+npm start
 ```
+
+On Windows, `GameMaker.bat` at the top of the repository is the same thing
+for a double-click. It checks that Node is installed and new enough, says so
+in plain words when it is not, and keeps its window open if GameMaker stops
+with an error. From a terminal it takes the same arguments
+(`.GameMaker.bat --local` in PowerShell).
+
+`npm run create:game` is the same command, and the name this guide uses
+wherever arguments follow it. A clone of the repository and Node 22.13 or
+newer are all it needs: GameMaker itself installs nothing and needs nothing
+installed.
 
 The command opens a browser wizard that is available only on the local machine
 and only for that run. In the wizard:
 
 1. Name the project and type or browse to its destination folder.
-2. Select the capabilities the game needs.
-3. Read the live list of automatic prerequisites, packages, caveats, and the
+2. Say where GameBase comes from: the package feed, or
+   [this clone](#use-a-clone-instead-of-the-feed), which needs no feed access.
+3. Select the capabilities the game needs.
+4. Read the live list of automatic prerequisites, packages, caveats, and the
    inferred build type.
-4. Review the exact destination and generated file list.
-5. Create the project, then run the commands shown on the success screen. That
+5. Review the exact destination and generated file list.
+6. Create the project, then run the commands shown on the success screen. That
    screen can also open the destination folder in the file manager and copy
    its path.
 
@@ -45,12 +58,14 @@ files implied by its selection. The usual result includes:
 - `README.md` with setup, run, test, and caveat guidance;
 - `AGENTS.md` with the selected workflow and the complete GameBase feature/API
   map, so an implementation agent can begin productively without this checkout;
-- `package.json`, `.npmrc`, and the files needed by the inferred build;
+- `package.json` and the files needed by the inferred build, with an `.npmrc`
+  when the packages come from the feed;
 - a small project home page and source entry point;
 - `demos/` with one runnable, heavily commented example and an on-page usage
   guide for every directly selected capability;
 - tests required by the chosen features; and
-- a .NET relay host and NuGet configuration only when co-op requires them.
+- a .NET relay host only when co-op requires it, with NuGet configuration when
+  the relay comes from the feed.
 
 Automatic prerequisites can add support code and their packages without adding
 another top-level demo. The review screen distinguishes those prerequisites
@@ -73,10 +88,90 @@ Open the project home shown by the development server and follow its links into
 `demos/`. Each demo includes what it proves, how it works, integration steps,
 and caveats next to the executable example.
 
-GameBase packages are served by a private Azure Artifacts feed. Generated
-configuration routes package names to that feed but deliberately contains no
-credential. If installation cannot authenticate, follow
-[CONSUMING.md](CONSUMING.md) from the GameBase checkout.
+A project made from the feed installs GameBase from a private Azure Artifacts
+feed. Its generated configuration routes package names to that feed but
+deliberately contains no credential. If installation cannot authenticate,
+follow [CONSUMING.md](CONSUMING.md) from the GameBase checkout — or make the
+project from the clone instead, which is the next section and asks for no
+credential at all.
+
+## Use a clone instead of the feed
+
+GameMaker can link a new project to the copy of GameBase it was run from. A
+clone of this repository is then all anybody needs: no feed, no account and no
+sign-in.
+
+In the wizard, step 02 asks where GameBase comes from. Choose **This clone**;
+it is already chosen on a machine that has never signed in to the feed. From
+the command line, add `--local`:
+
+```bash
+npm run create:game -- --local --name "My Game" --out ../MyGame --features arcade.input,genre.runnjump
+```
+
+`--local` works with every form of the command. Alone, it opens the wizard
+with the clone chosen; before the positional form, it makes the co-op preset
+from the clone:
+
+```bash
+npm run create:game -- --local ../MyGame "My Game"
+```
+
+What the choice changes in the generated project, and nothing else does:
+
+| | From the feed | From this clone |
+|---|---|---|
+| `package.json` | `"@ccllc/arcade": "^2.0.0"` | `"@ccllc/arcade": "file:../GameBase/packages/arcade"` |
+| `.npmrc` | routes `@ccllc` to the feed | not written |
+| the relay, in `host/Host.csproj` | a `PackageReference`, with a `nuget.config` beside it | `<Compile Include="../../GameBase/packages/relay/Relay.cs" />`, and no `nuget.config` |
+| `vite.config.ts`, with a Studio editor | nothing extra | `resolve.dedupe` for React |
+| `tsconfig.json` | nothing extra | `preserveSymlinks` |
+
+The demos, the tests and every import are the same either way: a demo still
+imports `@ccllc/arcade/core`, and npm resolves that name to the clone.
+
+**It is a link, never a copy.** A game holds no second copy of GameBase — the
+[README](../README.md#consuming-it) says why — so the project points at the
+clone and reads it in place. That decides everything a linked project needs:
+
+- **Keep the clone where it is.** The paths are written relative to the new
+  project, so the two folders can move together. Moved apart, `npm install`
+  and every import fail until the `file:` paths in `package.json` (and the
+  `Compile Include` in `host/Host.csproj`) are corrected. When the project and
+  the clone are on different drives no relative path exists, and the paths
+  are absolute.
+- **Update by pulling.** `git pull` in the clone, and the project is on the
+  new code. There is nothing to reinstall.
+- **Three packages are compiled.** `@ccllc/arcade` is plain JavaScript and
+  works as cloned. `@ccllc/coop`, `@ccllc/coop-testkit` and `@ccllc/studio`
+  are TypeScript, and a link sees only what the clone has built — so in the
+  clone, once, and again after every pull:
+
+  ```bash
+  npm install
+  ```
+
+  ```bash
+  npm run build:npm
+  ```
+
+  GameMaker refuses to create a project that links one of them unbuilt, or
+  built before its source last changed, and prints those two commands.
+- **Another machine needs the same layout**, the clone at the same relative
+  path, or the feed. A build server that checks out only the game cannot
+  build a linked project.
+
+The two extra settings exist because a linked package resolves its own
+imports from the clone, which has a `node_modules` of its own. Without
+`resolve.dedupe`, Studio takes React from there and the page gets two copies
+of it — an "Invalid hook call" the moment an editor opens. `preserveSymlinks`
+keeps the type checker reading React's types from the project for the same
+reason.
+
+To move a linked project to the feed later, replace each `file:` path with
+the range the feed column shows, then run `npm run setup:game -- ../MyGame`
+from this repository for the `.npmrc` and `nuget.config`;
+[CONSUMING.md](CONSUMING.md) has the rest.
 
 ## Use GameMaker without the browser
 
@@ -122,12 +217,14 @@ Every argument the command takes:
 | `--features <id,id,...>` | the features to include, by ID from [the catalog below](#the-feature-catalog), comma-separated |
 | `--shell <id>` | overrides the inferred build: `vite-ts` (TypeScript + Vite) or `plain-esm` (plain browser modules) |
 | `--plan` | prints the resolved plan as JSON and writes nothing |
+| `--local` | links GameBase from this clone instead of the feed. Goes with any form here; alone, it opens the wizard with the clone chosen. [Use a clone instead of the feed](#use-a-clone-instead-of-the-feed) |
 | `<directory> ["Display Name"]` | the co-op preset: a first argument that is not a flag selects it |
 | `--help`, `-h` | prints the synopsis |
 
 `npm run builder:catalog` takes arguments too. `-- --select <id,id,...>`
 resolves a selection and reports what it would add, `--shell <id>` chooses
-the build it resolves against, and `--json` prints either report as data.
+the build it resolves against, `--local` resolves it as a project linked to
+the clone, and `--json` prints either report as data.
 
 ## The feature catalog
 
@@ -205,7 +302,14 @@ folder on the local machine:
 - it refuses to merge into a non-empty destination or overwrite existing work.
 
 Dependency installation remains a separate user action because it needs
-network access and may need private-feed credentials.
+network access and, for a project made from the feed, private-feed
+credentials.
+
+Choosing the clone adds one read and no write: GameMaker looks at the clone's
+package folders to see whether what it would link is built. To decide which
+choice the wizard starts on, it also looks in the user's npm configuration for
+a line naming the GameBase feed. It checks only that such a line exists, and
+the credential on it is never used, sent or shown.
 
 ## How GameMaker is built
 
@@ -214,11 +318,13 @@ All entry points share one catalog, resolver, planner, and writer:
 | File | Responsibility |
 |---|---|
 | [`scripts/create-game.mjs`](../scripts/create-game.mjs) | browser and command-line entry point |
+| [`GameMaker.bat`](../GameMaker.bat) | starts that entry point from a double-click on Windows, after checking for Node |
 | [`scripts/project-builder/catalog.mjs`](../scripts/project-builder/catalog.mjs) | packages, selectable features, requirements, caveats, supported builds, recipes, and public API facts |
 | [`scripts/project-builder/resolver.mjs`](../scripts/project-builder/resolver.mjs) | expands prerequisites and derives a stable compatible build plan without filesystem access |
 | [`scripts/project-builder/project-files.mjs`](../scripts/project-builder/project-files.mjs) | assembles shared project files and selected recipes |
 | [`scripts/project-builder/demo-recipes.mjs`](../scripts/project-builder/demo-recipes.mjs) | owns the runnable, documented feature demos |
 | [`scripts/project-builder/agent-guide.mjs`](../scripts/project-builder/agent-guide.mjs) | creates the generated project's selection-aware `AGENTS.md` |
+| [`scripts/project-builder/clone-links.mjs`](../scripts/project-builder/clone-links.mjs) | plans the by-path links for a project made from the clone, and checks the clone has built what they point at |
 | [`scripts/project-builder/generator.mjs`](../scripts/project-builder/generator.mjs) | validates plans and performs the atomic, non-overwriting write |
 | [`scripts/project-builder/server.mjs`](../scripts/project-builder/server.mjs) | exposes the small loopback-only browser API and native folder picker |
 | [`scripts/project-builder/app/`](../scripts/project-builder/app/) | presents the wizard, live consequences, review, and success states |
@@ -251,6 +357,8 @@ remain true together:
 7. Generate outside this repository, install the package versions the manifest
    really resolves from the feed, and exercise the demo in a browser. A build
    against repository-local source does not prove the generated project works.
+   A project made with `--local` is that repository-local build: it proves the
+   linked form, which also has to work, and nothing about the feed.
 
 Run the focused contract suite while developing:
 
@@ -275,8 +383,13 @@ and teach the next developer how to use it.
 | Symptom | Meaning and response |
 |---|---|
 | The destination is refused | It already contains files or is not a directory. Choose a new or empty folder; GameMaker never merges. |
-| `npm install` reports a feed authentication error | Authenticate this machine using [CONSUMING.md](CONSUMING.md). Do not put a token in the generated `.npmrc`. |
+| `npm install` reports a feed authentication error | Authenticate this machine using [CONSUMING.md](CONSUMING.md). Do not put a token in the generated `.npmrc`. Without access to the feed, make the project [from the clone](#use-a-clone-instead-of-the-feed) instead. |
+| "This project would link packages the clone has not built" | The selection uses `@ccllc/coop`, `@ccllc/coop-testkit` or `@ccllc/studio`, and the clone's build of one is missing or older than its source. Run `npm install` and `npm run build:npm` in the clone, then create the project again. |
+| A linked project cannot find `@ccllc/...`, or `Relay.cs` | The project and the clone have moved apart. Correct the `file:` paths in `package.json` and the `Compile Include` in `host/Host.csproj`, then run `npm install`. |
+| A linked project fails after `git pull` in the clone, in co-op or a Studio editor | The compiled packages are older than the source just pulled. Run `npm install` and `npm run build:npm` in the clone. |
+| "Invalid hook call" in a linked project with a Studio editor | Two copies of React: `resolve.dedupe` is missing from `vite.config.ts`. GameMaker writes it; put it back if it was removed. |
 | A selection switches to Vite | At least one chosen feature requires a bundler. Read the live caveat to see which feature caused it. |
+| Double-clicking `GameMaker.bat` says Node.js is missing or too old | Install Node 22.13 or newer from nodejs.org and run the file again. |
 | The folder browser cannot open | Type the path directly. Linux environments need an available native directory picker such as Zenity. |
 | The page remains open after creation but cannot generate again | This is deliberate one-shot write authority. Restart GameMaker for another project. |
 | A generated demo builds here but fails after a fresh install | Compare the recipe's API with the actual package version resolved from the feed and raise the declared minimum if the recipe requires a newer contract. |

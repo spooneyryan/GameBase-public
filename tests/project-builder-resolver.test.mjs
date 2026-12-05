@@ -152,3 +152,32 @@ test("unknown choices fail before a plan is produced", () => {
     (error) => error instanceof SelectionError && /Unknown project shell not-real/.test(error.message),
   );
 });
+
+test("taking packages from the clone swaps the feed's caveat for the link's", () => {
+  const feed = resolveSelection(catalog, { featureIds: ["coop.session"] });
+  assert.equal(feed.packagesFrom.id, "feed", "the feed stays the default for anything that does not ask");
+  assert.ok(feed.caveats.some((item) => item.id === "feed.private"));
+  assert.ok(!feed.caveats.some((item) => item.id.startsWith("packages.clone")));
+
+  const clone = resolveSelection(catalog, { featureIds: ["coop.session"], packagesFrom: "clone" });
+  assert.deepEqual(clone.packagesFrom, { id: "clone", label: "This clone" });
+  assert.ok(!clone.caveats.some((item) => item.id === "feed.private"));
+  assert.ok(clone.caveats.some((item) => item.id === "packages.clone"));
+  assert.ok(clone.caveats.some((item) => item.id === "packages.clone-build"));
+
+  // Where the packages come from changes how they arrive and nothing else.
+  for (const key of ["shell", "requestedFeatures", "automaticFeatures", "packages", "demos", "requirements"]) {
+    assert.deepEqual(clone[key], feed[key], key + " should not depend on the package origin");
+  }
+
+  // Arcade is plain JavaScript: linked, there is nothing to compile.
+  const arcade = resolveSelection(catalog, { featureIds: ["arcade.input"], packagesFrom: "clone" });
+  assert.ok(arcade.caveats.some((item) => item.id === "packages.clone"));
+  assert.ok(!arcade.caveats.some((item) => item.id === "packages.clone-build"));
+
+  assert.match(renderSelectionReport(clone), /Packages from: This clone \(clone\)/);
+  assert.throws(
+    () => resolveSelection(catalog, { featureIds: [], packagesFrom: "somewhere" }),
+    (error) => error instanceof SelectionError && /Unknown package origin/.test(error.message),
+  );
+});

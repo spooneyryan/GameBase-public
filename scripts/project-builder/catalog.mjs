@@ -6,7 +6,7 @@
 // and demos. The wizard, CLI, report, and tests must all load this same object.
 
 import { access, readFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -119,13 +119,49 @@ export const SHELLS = [
   },
 ];
 
+// Where a generated project gets GameBase from. The feed is the published
+// route and stays the default for automation. The clone is for anyone holding
+// this repository and nothing else: the project LINKS the checkout by path --
+// `file:` dependencies and a `<Compile Include>` of the relay -- so there is
+// still exactly one copy of the source. A generated project never receives a
+// copy of a package; the README's "neither game vendors it" is why.
+export const PACKAGE_ORIGINS = [
+  {
+    id: "feed",
+    label: "The package feed",
+    summary: "Install the published versions from the private Azure Artifacts feed. This machine needs access to it.",
+  },
+  {
+    id: "clone",
+    label: "This clone",
+    summary: "Link the packages straight from this checkout. No feed and no sign-in; the project needs this folder to stay where it is.",
+  },
+];
+
 export const CAVEATS = [
   {
     id: "feed.private",
     level: "required",
     kind: "setup",
     text: "GameBase packages come from the private Azure Artifacts feed. Generated config contains routes, never credentials.",
+    when: { packagesFrom: "feed" },
     evidence: ["docs/CONSUMING.md"],
+  },
+  {
+    id: "packages.clone",
+    level: "required",
+    kind: "setup",
+    text: "GameBase is linked from the local clone by path: not copied, and not installed from a feed. The project works only while that folder stays where it is, and pulling there updates it.",
+    when: { packagesFrom: "clone" },
+    evidence: ["docs/GAMEMAKER.md#use-a-clone-instead-of-the-feed"],
+  },
+  {
+    id: "packages.clone-build",
+    level: "required",
+    kind: "setup",
+    text: "@ccllc/coop, @ccllc/coop-testkit and @ccllc/studio are compiled, and a link sees only what the clone has built. Run npm install and npm run build:npm in the clone once, and again after every pull.",
+    when: { packagesFrom: "clone" },
+    evidence: ["docs/GAMEMAKER.md#use-a-clone-instead-of-the-feed"],
   },
   {
     id: "arcade.no-bundler",
@@ -375,7 +411,7 @@ export const PACKAGE_SOURCES = [
     manifest: "packages/arcade/package.json",
     defaultInstallRole: "runtime",
     allowedInstallRoles: ["runtime"],
-    caveats: ["feed.private", "arcade.no-bundler"],
+    caveats: ["feed.private", "packages.clone", "arcade.no-bundler"],
   },
   {
     id: "npm:@ccllc/coop",
@@ -383,7 +419,7 @@ export const PACKAGE_SOURCES = [
     manifest: "packages/coop/package.json",
     defaultInstallRole: "runtime",
     allowedInstallRoles: ["runtime"],
-    caveats: ["feed.private"],
+    caveats: ["feed.private", "packages.clone", "packages.clone-build"],
   },
   {
     id: "npm:@ccllc/coop-testkit",
@@ -391,7 +427,7 @@ export const PACKAGE_SOURCES = [
     manifest: "packages/coop-testkit/package.json",
     defaultInstallRole: "development",
     allowedInstallRoles: ["development"],
-    caveats: ["feed.private", "testkit.development-only"],
+    caveats: ["feed.private", "packages.clone", "packages.clone-build", "testkit.development-only"],
   },
   {
     id: "npm:@ccllc/studio",
@@ -401,6 +437,8 @@ export const PACKAGE_SOURCES = [
     allowedInstallRoles: ["runtime"],
     caveats: [
       "feed.private",
+      "packages.clone",
+      "packages.clone-build",
       "studio.react-bundler",
       "studio.styles",
       "studio.persistence",
@@ -413,7 +451,11 @@ export const PACKAGE_SOURCES = [
     versionSource: "Directory.Build.props",
     defaultInstallRole: "server",
     allowedInstallRoles: ["server"],
-    caveats: ["feed.private", "coop.version-family", "coop.dotnet10"],
+    // What a project linked to the clone compiles in place of the package.
+    // Named rather than globbed: a built clone holds generated .cs files
+    // under obj/, and a glob would compile those into the game's host.
+    sourceFiles: ["Relay.cs"],
+    caveats: ["feed.private", "packages.clone", "coop.version-family", "coop.dotnet10"],
   },
 ];
 
@@ -997,6 +1039,7 @@ export const catalogDefinition = {
   groups: GROUPS,
   requirements: REQUIREMENTS,
   shells: SHELLS,
+  packageOrigins: PACKAGE_ORIGINS,
   packageSources: PACKAGE_SOURCES,
   caveats: CAVEATS,
   features: FEATURES,
@@ -1006,6 +1049,20 @@ function requiredMatch(text, expression, description, path) {
   const match = expression.exec(text);
   if (!match) throw new Error("Could not read " + description + " from " + path);
   return match[1].trim();
+}
+
+/** Every concrete file a manifest's `exports` points at; patterns name no one file. */
+function exportTargets(exports) {
+  const targets = new Set();
+  const visit = (value) => {
+    if (typeof value === "string") {
+      if (!value.includes("*")) targets.add(value.replace(/^\.\//, ""));
+    } else if (value && typeof value === "object") {
+      for (const inner of Object.values(value)) visit(inner);
+    }
+  };
+  visit(exports ?? {});
+  return [...targets].sort();
 }
 
 async function loadPackage(source, rootDir) {
@@ -1025,6 +1082,13 @@ async function loadPackage(source, rootDir) {
       description: manifest.description,
       engines: manifest.engines ?? {},
       peerDependencies: manifest.peerDependencies ?? {},
+      // The three below are for a project linked to the clone: where the
+      // package lives, the files its exports promise, and whether those come
+      // out of a compiler. A package that lists dist/ and has a build script
+      // is compiled from src/ -- arcade is neither, and is ready as cloned.
+      directory: posix.dirname(source.manifest),
+      entryFiles: exportTargets(manifest.exports),
+      build: manifest.files?.includes("dist") && manifest.scripts?.build ? { source: "src", output: "dist" } : null,
     };
   }
 
@@ -1048,6 +1112,7 @@ async function loadPackage(source, rootDir) {
       name,
       version,
       targetFramework,
+      directory: posix.dirname(source.manifest),
       description: requiredMatch(body, /<Description>([^<]+)<\/Description>/, "Description", source.manifest),
     };
   }
@@ -1177,6 +1242,17 @@ export async function validateCatalog(catalog, { rootDir = PROJECT_ROOT, checkEv
     }
   }
 
+  const originIds = new Set(catalog.packageOrigins.map((origin) => origin.id));
+  for (const id of duplicates(catalog.packageOrigins, (origin) => origin.id)) errors.push("Duplicate package origin " + id);
+  for (const caveat of catalog.caveats) {
+    if (caveat.when?.shell && !shellIds.has(caveat.when.shell)) {
+      errors.push("Caveat " + caveat.id + " is conditional on unknown shell " + caveat.when.shell);
+    }
+    if (caveat.when?.packagesFrom && !originIds.has(caveat.when.packagesFrom)) {
+      errors.push("Caveat " + caveat.id + " is conditional on unknown package origin " + caveat.when.packagesFrom);
+    }
+  }
+
   const versions = new Set(catalog.packages.map((pkg) => pkg.version));
   if (versions.size !== 1) {
     errors.push("GameBase package versions disagree: " + [...versions].join(", "));
@@ -1251,6 +1327,15 @@ export async function validateCatalog(catalog, { rootDir = PROJECT_ROOT, checkEv
   for (const cycle of dependencyCycles(catalog.features)) errors.push("Feature dependency cycle: " + cycle);
 
   if (checkEvidence) {
+    for (const pkg of catalog.packages) {
+      for (const file of pkg.sourceFiles ?? []) {
+        try {
+          await access(resolve(rootDir, pkg.directory, file));
+        } catch {
+          errors.push("Package " + pkg.id + " names a source file that does not exist: " + file);
+        }
+      }
+    }
     const references = new Set();
     for (const caveat of catalog.caveats) for (const item of caveat.evidence ?? []) references.add(item);
     for (const feature of catalog.features) {
@@ -1278,6 +1363,7 @@ export async function loadCatalog({ rootDir = PROJECT_ROOT } = {}) {
     groups: structuredClone(GROUPS),
     requirements: structuredClone(REQUIREMENTS),
     shells: structuredClone(SHELLS),
+    packageOrigins: structuredClone(PACKAGE_ORIGINS),
     packages,
     caveats: structuredClone(CAVEATS),
     features: structuredClone(FEATURES),
@@ -1325,7 +1411,11 @@ export function renderCatalogReport(catalog) {
         lines.push("  caveats:");
         for (const id of caveatIds) {
           const caveat = catalog.caveats.find((item) => item.id === id);
-          const condition = caveat.when?.shell ? " when using " + caveat.when.shell : "";
+          const condition = caveat.when?.shell
+            ? " when using " + caveat.when.shell
+            : caveat.when?.packagesFrom
+              ? " when packages come from the " + caveat.when.packagesFrom
+              : "";
           lines.push("    [" + caveat.level + "/" + caveat.kind + "]" + condition + " — " + caveat.text);
         }
       }

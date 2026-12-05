@@ -27,7 +27,13 @@
         </section>
 
         <section class="panel">
-          <div class="section-heading"><span>02</span><div><h2>Choose capabilities</h2><p>Select outcomes, not package names. The builder derives the simplest compatible build, prerequisites, and installation roles.</p></div></div>
+          <div class="section-heading"><span>02</span><div><h2>Where GameBase comes from</h2><p>The demos and the code are the same either way. This decides how the new project finds the packages.</p></div></div>
+          <fieldset id="origins" class="origin-list"><legend class="visually-hidden">Where GameBase comes from</legend><p class="loading">Loading…</p></fieldset>
+          <p id="origin-reason" class="origin-reason"></p>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading"><span>03</span><div><h2>Choose capabilities</h2><p>Select outcomes, not package names. The builder derives the simplest compatible build, prerequisites, and installation roles.</p></div></div>
           <div id="features" class="feature-groups" aria-live="polite"><p class="loading">Loading the package catalog…</p></div>
         </section>
       </form>
@@ -69,6 +75,7 @@
           <button id="copy-path" class="secondary" type="button">Copy path</button>
         </div>
         <div class="next-commands"><code>npm install</code><code>npm run dev</code></div>
+        <p id="success-link" class="muted" hidden></p>
         <p>The one-shot builder has released its write permission. You can close this page or return to your settings.</p>
         <p id="success-error" class="error" role="alert"></p>
         <button id="return-to-settings" class="secondary" type="button">Back to settings</button>

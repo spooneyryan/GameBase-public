@@ -30,7 +30,7 @@ are reference.
 |---|---|
 | [FEATURES.md](FEATURES.md) | the complete feature map — every piece GameBase ships, on one page: what it is, the name you import, where it runs on the site, and the document that explains it |
 | [CONSUMING.md](CONSUMING.md) | auth, config, secrets, and what each package needs from a game. **`npm run doctor`** answers most of it for you |
-| [GAMEMAKER.md](GAMEMAKER.md) | practical guide to the GameBase folder generator, with every feature it can generate; **`npm run create:game`** opens it |
+| [GAMEMAKER.md](GAMEMAKER.md) | practical guide to the GameBase folder generator, with every feature it can generate, from the feed or from a clone alone; **`npm start`** opens it |
 | [PROJECT-BUILDER.md](PROJECT-BUILDER.md) | the product decisions and full generation contract behind GameMaker |
 
 ## I work on this repository

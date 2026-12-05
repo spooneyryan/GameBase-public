@@ -5,6 +5,9 @@ const headers = { "content-type": "application/json", "x-gamebase-token": token 
 
 const form = document.querySelector("#builder");
 const featuresElement = document.querySelector("#features");
+const originsElement = document.querySelector("#origins");
+const originReason = document.querySelector("#origin-reason");
+const successLink = document.querySelector("#success-link");
 const summaryElement = document.querySelector("#selection-summary");
 const reviewButton = document.querySelector("#review-button");
 const formError = document.querySelector("#form-error");
@@ -45,6 +48,31 @@ function escapeHtml(value) {
   const element = document.createElement("span");
   element.textContent = String(value);
   return element.innerHTML;
+}
+
+function packagesFrom() {
+  return form.elements.packagesFrom?.value ?? catalog.packagesFrom;
+}
+
+function renderOrigins() {
+  originsElement.innerHTML = `<legend class="visually-hidden">Where GameBase comes from</legend>` + catalog.packageOrigins.map((origin) => `<label class="origin">
+      <input type="radio" name="packagesFrom" value="${origin.id}" ${origin.id === catalog.packagesFrom ? "checked" : ""} />
+      <span><strong>${escapeHtml(origin.label)}</strong><small>${escapeHtml(origin.summary)}</small>${origin.id === "clone" ? `<code class="origin-path">${escapeHtml(catalog.cloneDirectory)}</code>` : ""}</span>
+    </label>`).join("");
+  originReason.textContent = catalog.packagesFromReason;
+}
+
+function originSummary() {
+  if (selection.packagesFrom.id !== "clone") {
+    return { detail: "Installed from the private feed. This machine needs access to it.", note: "" };
+  }
+  const build = selection.cloneBuild;
+  // Said here, while the choices are still open, so the compile can run in
+  // another terminal before Review is pressed.
+  const note = build?.unbuilt.length
+    ? `<div class="caveat required"><strong>Build the clone first</strong>${escapeHtml(build.unbuilt.map((item) => item.name).join(", "))} ${build.unbuilt.length === 1 ? "is" : "are"} compiled, and this clone's build of ${build.unbuilt.length === 1 ? "it" : "them"} is missing or older than the source. In the folder above, run <span class="command-list">${build.commands.map((command) => `<code>${escapeHtml(command)}</code>`).join("")}</span> then review.</div>`
+    : "";
+  return { detail: "Linked by path from " + (build?.directory ?? catalog.cloneDirectory) + ". Nothing is copied.", note };
 }
 
 function renderCatalog() {
@@ -89,7 +117,9 @@ function renderSelection() {
     : "<li>No caveats for this selection.</li>";
   const conflicts = selection.conflicts.map((item) => `<li class="conflict">${escapeHtml(item.message)}</li>`).join("");
 
+  const origin = originSummary();
   summaryElement.innerHTML = `
+    <div class="summary-block"><p class="summary-label">GameBase from</p><p class="build-choice"><strong>${escapeHtml(selection.packagesFrom.label)}</strong><span>${escapeHtml(origin.detail)}</span></p>${origin.note}</div>
     <div class="summary-block"><p class="summary-label">Build setup · automatic</p><p class="build-choice"><strong>${escapeHtml(selection.shell.label)}</strong><span>${escapeHtml(selection.shell.reason)}</span></p></div>
     <div class="summary-block"><p class="summary-label">Your demos · ${selection.demos.length}</p><ul class="summary-list">${requested}</ul></div>
     <div class="summary-block"><p class="summary-label">Added automatically</p><ul class="summary-list">${added}</ul></div>
@@ -121,9 +151,11 @@ async function resolveCurrent() {
   try {
     const result = await api("/api/resolve", {
       method: "POST",
-      body: JSON.stringify({ featureIds: selectedFeatures() }),
+      body: JSON.stringify({ featureIds: selectedFeatures(), packagesFrom: packagesFrom() }),
     });
     if (sequence !== requestSequence) return;
+    // The reason explains the starting choice, and stops being true of any other.
+    originReason.hidden = packagesFrom() !== catalog.packagesFrom;
     const previousShell = selection?.shell;
     selection = result;
     renderSelection();
@@ -142,6 +174,9 @@ function list(items, render) {
 function renderReview(plan) {
   reviewContent.innerHTML = `<p class="path">${escapeHtml(plan.targetDir)}</p>
     <div class="review-grid">
+      <section class="review-box wide"><h3>GameBase from · ${escapeHtml(plan.packagesFrom.label)}</h3>${plan.clone
+        ? `<p class="muted">Linked by path from <code>${escapeHtml(plan.clone.directory)}</code>. Nothing is copied, so that folder has to stay where it is; pulling there updates this project.</p>${list(plan.clone.links, (item) => `<li><code>${escapeHtml(item.name)}</code> → <code>${escapeHtml(item.path)}</code></li>`)}`
+        : `<p class="muted">Installed from the private feed. The project carries the feed's address and never a credential; this machine needs access to it.</p>`}</section>
       <section class="review-box wide"><h3>Build setup · automatic</h3><p><strong>${escapeHtml(plan.shell.label)}</strong><br /><span class="muted">${escapeHtml(plan.shell.reason)}</span></p></section>
       <section class="review-box"><h3>Requested demos</h3>${list(plan.requestedFeatures, (item) => `<li>${escapeHtml(item.label)}</li>`)}</section>
       <section class="review-box"><h3>Added automatically</h3>${list(plan.automaticFeatures, (item) => `<li>${escapeHtml(item.label)}</li>`)}</section>
@@ -164,6 +199,7 @@ form.addEventListener("submit", async (event) => {
         targetDir: form.elements.targetDir.value,
         displayName: form.elements.displayName.value,
         featureIds: selectedFeatures(),
+        packagesFrom: packagesFrom(),
       }),
     });
     renderReview(reviewed.plan);
@@ -252,6 +288,10 @@ generateButton.addEventListener("click", async () => {
     reviewDialog.close();
     document.querySelector("#success-title").textContent = `${result.name} is ready.`;
     successPath.textContent = result.targetDir;
+    successLink.hidden = !result.linkedTo;
+    successLink.textContent = result.linkedTo
+      ? "GameBase is linked from " + result.linkedTo + ". Keep that folder where it is." + (result.compiledLinks.length ? " After every pull there, run npm run build:npm again." : "")
+      : "";
     successError.textContent = "";
     successDialog.showModal();
   } catch (error) {
@@ -263,6 +303,7 @@ generateButton.addEventListener("click", async () => {
 
 try {
   catalog = await api("/api/catalog");
+  renderOrigins();
   renderCatalog();
   await resolveCurrent();
 } catch (error) {

@@ -22,7 +22,6 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
@@ -41,15 +40,38 @@ const reachable = async () => {
   }
 }
 
+/**
+ * Build one workspace, and say what the compiler said if it will not build.
+ *
+ * A build that fails has to stop the run. Carrying on would test whatever was
+ * built last, which is the fault this replaced.
+ */
+const buildWorkspace = (workspace) => {
+  try {
+    execFileSync('npm', ['run', 'build', '--workspace', workspace], {
+      cwd: root,
+      stdio: 'pipe',
+      shell: process.platform === 'win32',
+    })
+  } catch (error) {
+    const said = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim()
+    throw new Error(`${workspace} did not build, so there is nothing current to test:\n${said}`)
+  }
+}
+
 before(async () => {
   if (await reachable()) {
     throw new Error(`something is already serving ${PORT}; stop it or set COOP_TEST_PORT`)
   }
 
+  // BUILT EVERY RUN, not only when `dist` is missing, which is how it was
+  // until 2026-12-04. This suite drives the compiled client, so with a `dist`
+  // older than `src` it passed or failed for a client that was not the one in
+  // front of it: a fix taken out of the source, or a type error put in, left
+  // all six green until somebody remembered to build. It costs a couple of
+  // seconds, and the sample host below has always been built this way.
+  buildWorkspace('packages/coop')
   const dist = resolve(root, 'packages/coop/dist/coop.js')
-  if (!existsSync(dist)) {
-    execFileSync('npm', ['run', 'build:npm'], { cwd: root, stdio: 'ignore', shell: process.platform === 'win32' })
-  }
   ;({ createCoop } = await import(`file://${dist}`))
 
   execFileSync('dotnet', ['build', 'examples/host', '-c', 'Debug'], { cwd: root, stdio: 'ignore' })

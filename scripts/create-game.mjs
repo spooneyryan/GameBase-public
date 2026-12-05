@@ -8,10 +8,17 @@
 //   npm run create:game -- --out ../my-game --features arcade.input --plan
 //
 // With no arguments this launches the local browser wizard.
+//
+// `--local` goes with any of the three. It takes GameBase from this clone
+// instead of the feed: the project links the checkout by path, so a clone of
+// the repository is everything somebody needs to start a game.
 
 import { GenerationError, planLegacyProject, planProject, writeProject } from "./project-builder/generator.mjs";
+import { CLONE_BUILD_COMMANDS, listNames } from "./project-builder/clone-links.mjs";
 
-const args = process.argv.slice(2).filter((argument) => argument !== "--");
+const given = process.argv.slice(2).filter((argument) => argument !== "--");
+const local = given.includes("--local");
+const args = given.filter((argument) => argument !== "--local");
 
 function option(name) {
   const index = args.indexOf(name);
@@ -25,7 +32,7 @@ function printHelp() {
   console.log(`GameBase Project Builder
 
 Browser wizard:
-  npm run create:game
+  npm run create:game            (npm start does the same)
 
 Composable CLI:
   npm run create:game -- --out <directory> [--name "Display Name"]
@@ -35,18 +42,31 @@ Composable CLI:
     --no-open                Do not open the wizard browser automatically
 
 Historical co-op preset (unchanged):
-  npm run create:game -- <directory> ["Display Name"]`);
+  npm run create:game -- <directory> ["Display Name"]
+
+Without the package feed:
+  --local                  Link GameBase from this clone instead of the feed.
+                           Works with every form above; alone, it opens the
+                           wizard with the clone already chosen.`);
 }
 
 function printResult(result, targetArgument) {
   console.log(`${result.name} -> ${result.targetDir}`);
   console.log(`  ${result.filesWritten} files written safely`);
   console.log(`  ${result.demos.length} documented demo${result.demos.length === 1 ? "" : "s"}`);
+  if (result.linkedTo) {
+    console.log(`  GameBase linked from ${result.linkedTo} — keep that folder where it is`);
+  }
   console.log("");
   console.log("Next:");
   console.log(`  cd ${targetArgument}`);
   console.log("  npm install");
   console.log("  npm run dev");
+  if (result.compiledLinks.length > 0) {
+    console.log("");
+    console.log(`After every pull in the clone, rebuild ${listNames(result.compiledLinks)} there:`);
+    for (const command of CLONE_BUILD_COMMANDS) console.log("  " + command);
+  }
 }
 
 async function main() {
@@ -57,13 +77,19 @@ async function main() {
 
   if (args.length === 0 || (args.length === 1 && args[0] === "--no-open")) {
     const { startBuilderServer } = await import("./project-builder/server.mjs");
-    await startBuilderServer({ open: !args.includes("--no-open") });
+    await startBuilderServer({
+      open: !args.includes("--no-open"),
+      // Unsaid, the wizard decides from whether this machine has ever signed
+      // in to the feed.
+      ...(local ? { packagesFrom: "clone" } : {}),
+    });
     return;
   }
 
+  const packagesFrom = local ? "clone" : "feed";
   const isLegacy = !args[0].startsWith("--");
   if (isLegacy) {
-    const plan = await planLegacyProject({ targetDir: args[0], displayName: args[1] });
+    const plan = await planLegacyProject({ targetDir: args[0], displayName: args[1], packagesFrom });
     const result = await writeProject(plan);
     printResult(result, args[0]);
     console.log("  npm run test:sim      # prove the simulation before testing the network");
@@ -84,6 +110,7 @@ async function main() {
     displayName: option("--name"),
     shellId: option("--shell") ?? "auto",
     featureIds,
+    packagesFrom,
   });
   if (args.includes("--plan")) {
     console.log(JSON.stringify(plan.summary, null, 2));

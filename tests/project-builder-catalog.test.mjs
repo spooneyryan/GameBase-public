@@ -9,7 +9,10 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
+import { resolve } from "node:path";
 import {
+  PROJECT_ROOT,
   loadCatalog,
   renderCatalogReport,
   validateCatalog,
@@ -156,3 +159,42 @@ function featureFrom(source, id) {
   assert.ok(found, "missing test fixture feature " + id);
   return found;
 }
+
+test("every package can come from the feed or be linked from the clone", () => {
+  assert.deepEqual(catalog.packageOrigins.map((origin) => origin.id), ["feed", "clone"]);
+  for (const pkg of catalog.packages) {
+    assert.ok(pkg.caveats.includes("feed.private"), pkg.id + " should say what the feed asks of a machine");
+    assert.ok(pkg.caveats.includes("packages.clone"), pkg.id + " should say what a link asks of a clone");
+    assert.match(pkg.directory, /^packages\/[a-z-]+$/);
+  }
+
+  // Which packages a link has to find built is read from the manifests, so a
+  // package that gains a compile step is refused unbuilt without being told.
+  const compiled = catalog.packages.filter((pkg) => pkg.build).map((pkg) => pkg.name);
+  assert.deepEqual(compiled, ["@ccllc/coop", "@ccllc/coop-testkit", "@ccllc/studio"]);
+  for (const pkg of catalog.packages.filter((item) => item.build)) {
+    assert.ok(pkg.caveats.includes("packages.clone-build"), pkg.id + " is compiled and should say so");
+    assert.ok(pkg.entryFiles.every((file) => file.startsWith("dist/") || !/\.(js|d\.ts)$/.test(file)), pkg.id + " should promise only compiled code");
+  }
+  const arcade = catalog.packages.find((pkg) => pkg.name === "@ccllc/arcade");
+  assert.equal(arcade.build, null);
+  assert.ok(arcade.entryFiles.includes("index.js"));
+});
+
+test("the relay's linked source list names every source file it has", async () => {
+  // A linked host compiles these by name. A second .cs file added to the
+  // relay and left off the list would be missing from every linked game, and
+  // only there: the package and this repository's own build would have it.
+  const relay = catalog.packages.find((pkg) => pkg.ecosystem === "nuget");
+  const onDisk = (await readdir(resolve(PROJECT_ROOT, relay.directory)))
+    .filter((name) => name.endsWith(".cs"))
+    .sort();
+  assert.deepEqual([...relay.sourceFiles].sort(), onDisk);
+});
+
+test("validation rejects a caveat conditional on an origin that does not exist", async () => {
+  const broken = structuredClone(catalog);
+  broken.caveats[0].when = { packagesFrom: "carrier-pigeon" };
+  const errors = await validateCatalog(broken, { checkEvidence: false });
+  assert.ok(errors.some((error) => /unknown package origin carrier-pigeon/.test(error)));
+});

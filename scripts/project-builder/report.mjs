@@ -18,6 +18,7 @@ try {
   const selection = selected
     ? resolveSelection(catalog, {
         shellId,
+        packagesFrom: process.argv.includes("--local") ? "clone" : "feed",
         featureIds: selected.split(",").map((id) => id.trim()).filter(Boolean),
       })
     : null;

@@ -185,6 +185,11 @@ npm run test:coop
 through a real relay, so it is the one that would notice a TypeScript or SDK
 upgrade changing behaviour rather than just types.
 
+Both of those suites build what they test before they run, every time:
+`test:coop` the client, `test:relay` the client and then the testkit whose
+scenarios it runs. Neither can pass for a `dist` older than the source, and a
+build that fails stops the run with the compiler's message.
+
 Raising the .NET target framework is a **breaking change for consumers** — a
 package built for `net11.0` will not install into a `net10.0` host, and the
 error (`NU1202`) names the framework rather than the decision. Treat it as a
