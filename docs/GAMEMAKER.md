@@ -17,9 +17,11 @@ npm start
 
 On Windows, `GameMaker.bat` at the top of the repository is the same thing
 for a double-click. It checks that Node is installed and new enough, says so
-in plain words when it is not, and keeps its window open if GameMaker stops
+in plain words when it is not, gets the clone ready for a game to link it
+(`npm run setup:clone`, below), and keeps its window open if GameMaker stops
 with an error. From a terminal it takes the same arguments
-(`.GameMaker.bat --local` in PowerShell).
+(`.\GameMaker.bat --local` in PowerShell), and with arguments it runs only
+what was typed.
 
 `npm run create:game` is the same command, and the name this guide uses
 wherever arguments follow it. A clone of the repository and Node 22.13 or
@@ -157,6 +159,10 @@ clone and reads it in place. That decides everything a linked project needs:
 
   GameMaker refuses to create a project that links one of them unbuilt, or
   built before its source last changed, and prints those two commands.
+  `npm run setup:clone` runs the two together, each only when the clone
+  needs it, and says so in one line when there is nothing to do.
+  `GameMaker.bat` runs it before it opens the form, so a double-click needs
+  neither command typed.
 - **Another machine needs the same layout**, the clone at the same relative
   path, or the feed. A build server that checks out only the game cannot
   build a linked project.
@@ -318,7 +324,8 @@ All entry points share one catalog, resolver, planner, and writer:
 | File | Responsibility |
 |---|---|
 | [`scripts/create-game.mjs`](../scripts/create-game.mjs) | browser and command-line entry point |
-| [`GameMaker.bat`](../GameMaker.bat) | starts that entry point from a double-click on Windows, after checking for Node |
+| [`GameMaker.bat`](../GameMaker.bat) | starts that entry point from a double-click on Windows, after checking for Node and running `npm run setup:clone` |
+| [`scripts/setup-clone.mjs`](../scripts/setup-clone.mjs) | `npm run setup:clone`: installs and builds the clone when a compiled package is missing its build or has one older than its source |
 | [`scripts/project-builder/catalog.mjs`](../scripts/project-builder/catalog.mjs) | packages, selectable features, requirements, caveats, supported builds, recipes, and public API facts |
 | [`scripts/project-builder/resolver.mjs`](../scripts/project-builder/resolver.mjs) | expands prerequisites and derives a stable compatible build plan without filesystem access |
 | [`scripts/project-builder/project-files.mjs`](../scripts/project-builder/project-files.mjs) | assembles shared project files and selected recipes |
@@ -389,6 +396,7 @@ and teach the next developer how to use it.
 | A linked project fails after `git pull` in the clone, in co-op or a Studio editor | The compiled packages are older than the source just pulled. Run `npm install` and `npm run build:npm` in the clone. |
 | "Invalid hook call" in a linked project with a Studio editor | Two copies of React: `resolve.dedupe` is missing from `vite.config.ts`. GameMaker writes it; put it back if it was removed. |
 | A selection switches to Vite | At least one chosen feature requires a bundler. Read the live caveat to see which feature caused it. |
+| Double-clicking `GameMaker.bat` prints npm output for a minute before the browser opens | It is getting the clone ready: `npm install` and `npm run build:npm`, the first time and after a pull that changed a compiled package. If one of them fails the form still opens, and the lines above the failure say why. |
 | Double-clicking `GameMaker.bat` says Node.js is missing or too old | Install Node 22.13 or newer from nodejs.org and run the file again. |
 | The folder browser cannot open | Type the path directly. Linux environments need an available native directory picker such as Zenity. |
 | The page remains open after creation but cannot generate again | This is deliberate one-shot write authority. Restart GameMaker for another project. |

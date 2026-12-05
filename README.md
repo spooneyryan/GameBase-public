@@ -12,27 +12,41 @@ naming something that is not here.
 
 ## Make a game
 
-Clone this repository and run one command in it:
+Clone this repository and run three commands in it. It needs Node 22.13 or
+newer.
+
+```bash
+npm install
+```
+
+```bash
+npm run build:npm
+```
 
 ```bash
 npm start
 ```
 
-On Windows, double-clicking **`GameMaker.bat`** in this folder does the same
-thing.
+**On Windows, double-click `GameMaker.bat`** in this folder instead. It runs
+the first two for you when they are needed, and then the third.
 
-Either opens **GameMaker** in your browser. Pick a folder, pick what the game
-needs, and it writes a project that runs, with a demo and a guide for
-everything you picked. It needs Node 22.13 or newer and nothing installed
-first.
+`npm start` opens **GameMaker** in your browser. Pick a folder, pick what the
+game needs, and it writes a project that runs, with a demo and a guide for
+everything you picked.
+
+**What the first two are for.** A game made from this clone uses the packages
+in this folder, and co-op and the React editors have to be installed and
+compiled here before a game can use them. Run both once after cloning and
+again after every `git pull`. GameMaker checks, and tells you to run them
+before it writes a project that needs them. `npm run setup:clone` runs the
+two together and skips whichever is not needed. A game that uses only
+`@ccllc/arcade` needs neither.
 
 **The clone is enough.** Step 02 of the form asks where GameBase comes from.
 **This clone** links the packages from this folder by path, with no package
 feed and no sign-in, and it is already selected on a machine that has never
-signed in to the feed. Co-op and the React editors are compiled, so a project
-using those needs `npm install` and `npm run build:npm` run here once first;
-GameMaker says so before it writes anything. `npm run create:game` is the
-same command under its longer name, and
+signed in to the feed. `npm run create:game` is the same command as
+`npm start` under its longer name, and
 [docs/GAMEMAKER.md](docs/GAMEMAKER.md) is the guide.
 
 ## Finding your way
@@ -136,7 +150,8 @@ And the things that run rather than build:
 npm run sample         # the air-hockey sample and its relay, on http://localhost:5123
 npm run site           # the project site, on http://localhost:8177/site/
 npm start              # GameMaker, the project generator: a form in your browser
-GameMaker.bat          # the same, for a double-click on Windows
+GameMaker.bat          # the same, for a double-click on Windows, after getting the clone ready
+npm run setup:clone    # npm install and npm run build:npm, each only when this clone needs it
 npm run create:game    # the same thing, and the name the arguments go after
 npm run telemetry      # a development receiver for createTelemetry, on http://localhost:8178
 ```

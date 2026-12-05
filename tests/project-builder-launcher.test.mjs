@@ -54,9 +54,12 @@ test("GameMaker.bat starts the same script npm start does", async () => {
   const content = await readFile(bat, "utf8");
   const manifest = JSON.parse(await readFile(resolve(PROJECT_ROOT, "package.json"), "utf8"));
   const started = [...content.matchAll(/^(?:call )?node (scripts\\[\w.-]+)/gm)].map((match) => match[1].replaceAll("\\", "/"));
-  assert.deepEqual([...new Set(started)], ["scripts/create-game.mjs"]);
+  // Two scripts and no third: the one that gets the clone ready, on the
+  // double-click path only, and GameMaker itself on both paths.
+  assert.deepEqual(started, ["scripts/setup-clone.mjs", "scripts/create-game.mjs", "scripts/create-game.mjs"]);
   assert.equal(manifest.scripts.start, "node scripts/create-game.mjs");
-  await stat(resolve(PROJECT_ROOT, started[0]));
+  assert.equal(manifest.scripts["setup:clone"], "node scripts/setup-clone.mjs");
+  for (const script of new Set(started)) await stat(resolve(PROJECT_ROOT, script));
 });
 
 test("GameMaker.bat asks for the Node version package.json asks for", async () => {
@@ -143,7 +146,11 @@ test("double-clicked, it says what is happening, and a failure keeps the window"
     const result = runBat("", { env: withPath(shims + ";" + system32) });
     assert.equal(result.status, 3);
     assert.match(result.stdout, /GameMaker is starting\. It opens in your browser\./);
-    assert.match(result.stdout, /\[asked to run scripts\\create-game\.mjs\]/);
+    // The clone is made ready first, and whatever that step returned, the form
+    // is still started: the stub fails both, and both were asked for.
+    const asked = [...result.stdout.matchAll(/\[asked to run (scripts\\[\w.-]+)\]/g)].map((match) => match[1]);
+    assert.deepEqual(asked, ["scripts\\setup-clone.mjs", "scripts\\create-game.mjs"]);
+    assert.ok(result.stdout.indexOf("setup-clone") < result.stdout.indexOf("GameMaker is starting"));
     assert.match(result.stdout, /stopped before it finished/);
   } finally {
     await rm(shims, { recursive: true, force: true });

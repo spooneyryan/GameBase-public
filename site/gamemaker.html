@@ -236,14 +236,16 @@ try {
           </p>
           <pre><code class="lang-bash">git clone https://github.com/spooneyryan/GameBase-public GameBase
 cd GameBase
+npm install
+npm run build:npm
 npm start</code></pre>
           <p>
             On Windows you can double-click <code>GameMaker.bat</code> in the
-            cloned folder in place of that last command.
+            cloned folder in place of the last three commands: it installs
+            and builds when that is needed, and then starts GameMaker.
           </p>
           <p>
-            GameMaker opens in your browser. There is nothing to install
-            first and nothing to sign in to. After it creates the project,
+            GameMaker opens in your browser. There is nothing to sign in to. After it creates the project,
             move into the new folder and run:
           </p>
           <pre><code class="lang-bash">npm install
@@ -271,7 +273,8 @@ npm run dev</code></pre>
               <strong>Co-op and the editors need one build.</strong> Those
               packages are compiled. If you choose one, GameMaker tells you
               before it writes anything, and these two commands in the clone
-              are the fix.
+              are the fix. <code>GameMaker.bat</code> runs them for you when
+              they are needed, and so does <code>npm run setup:clone</code>.
             </li>
           </ul>
           <pre><code class="lang-bash">npm install

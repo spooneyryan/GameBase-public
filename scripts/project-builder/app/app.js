@@ -21,6 +21,9 @@ const successError = document.querySelector("#success-error");
 const openCreatedButton = document.querySelector("#open-created");
 const copyPathButton = document.querySelector("#copy-path");
 const browseButton = document.querySelector("#browse-target");
+// Beside the button, not in the form's error line: that one is three cards
+// down the page, so a Browse that failed looked like a Browse that did nothing.
+const browseError = document.querySelector("#browse-error");
 const buildToast = document.querySelector("#build-toast");
 const buildToastTitle = document.querySelector("#build-toast-title");
 const buildToastMessage = document.querySelector("#build-toast-message");
@@ -262,7 +265,7 @@ copyPathButton.addEventListener("click", async () => {
   window.setTimeout(() => { copyPathButton.textContent = "Copy path"; }, 1800);
 });
 browseButton.addEventListener("click", async () => {
-  formError.textContent = "";
+  browseError.textContent = "";
   browseButton.disabled = true;
   browseButton.textContent = "Opening…";
   try {
@@ -272,7 +275,7 @@ browseButton.addEventListener("click", async () => {
     });
     if (!result.cancelled && result.path) form.elements.targetDir.value = result.path;
   } catch (error) {
-    formError.textContent = error.message;
+    browseError.textContent = error.message;
   } finally {
     browseButton.disabled = false;
     browseButton.textContent = "Browse…";

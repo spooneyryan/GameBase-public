@@ -468,7 +468,8 @@ Run from the repository root. One per line: PowerShell 5.1 has no `&&`.
 | Command | What it does |
 |---|---|
 | `npm start` | GameMaker: the wizard that writes a starter project. A clone of this repository is all it needs. |
-| `GameMaker.bat` | The same, for a double-click on Windows. It is at the top of the repository. |
+| `GameMaker.bat` | The same, for a double-click on Windows. It is at the top of the repository, and gets the clone ready first. |
+| `npm run setup:clone` | Gets a clone ready for a game to link it: `npm install` and `npm run build:npm`, each only when it is needed. |
 | `npm run create:game` | The same command, and the name arguments go after: `-- --local` links the new project to this clone instead of the feed. |
 | `npm run doctor` | Checks whether this machine can reach the feed, and tells a missing scope mapping from a missing token. |
 | `npm run sample` | Builds and serves the air-hockey sample over the relay. |

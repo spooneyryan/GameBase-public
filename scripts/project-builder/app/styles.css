@@ -58,6 +58,7 @@ label small { display: block; margin-top: .4rem; color: var(--muted); font-weigh
 .browse-button:hover { border-color: var(--green); }
 .browse-button:focus-visible { outline: 3px solid #ff6b3d55; outline-offset: 2px; }
 .browse-button:disabled { opacity: .55; cursor: wait; }
+#browse-error:empty { display: none; }
 
 /* Where GameBase comes from: two options that are always both on screen. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

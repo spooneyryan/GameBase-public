@@ -115,19 +115,38 @@ function runPicker(command, args, { env } = {}) {
   });
 }
 
-/** Open the operating system's folder chooser without exposing file contents. */
-export async function chooseProjectDirectory({ initialDir, cwd = process.cwd() } = {}) {
-  const initial = await nearestExistingDirectory(initialDir, cwd);
-  if (process.platform === "win32") {
-    const script = `Add-Type -AssemblyName System.Windows.Forms
+// The dialog is given an owner that sits above every other window. The
+// click that asks for it happens in the browser, and Windows does not let
+// a process started in the background take the foreground from the window
+// somebody is using: with no owner the chooser opened behind the browser,
+// with no taskbar button either, and Browse looked like it did nothing.
+// An owned window always stays above its owner, so a topmost owner puts
+// the chooser in front. The owner is one transparent pixel off the screen.
+export const WINDOWS_FOLDER_PICKER = `Add-Type -AssemblyName System.Windows.Forms
+$owner = New-Object System.Windows.Forms.Form
+$owner.TopMost = $true
+$owner.ShowInTaskbar = $false
+$owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
+$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
+$owner.Location = New-Object System.Drawing.Point(-32000, -32000)
+$owner.Size = New-Object System.Drawing.Size(1, 1)
+$owner.Opacity = 0
+$owner.Show()
+$owner.Activate()
 $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
 $dialog.Description = 'Select or create the project folder'
 $dialog.ShowNewFolderButton = $true
 $initial = [Environment]::GetEnvironmentVariable('GAMEBASE_BUILDER_INITIAL_DIR')
 if ($initial) { $dialog.SelectedPath = $initial }
-if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.SelectedPath) }
-$dialog.Dispose()`;
-    return runPicker("powershell.exe", ["-NoProfile", "-STA", "-Command", script], {
+if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.SelectedPath) }
+$dialog.Dispose()
+$owner.Dispose()`;
+
+/** Open the operating system's folder chooser without exposing file contents. */
+export async function chooseProjectDirectory({ initialDir, cwd = process.cwd() } = {}) {
+  const initial = await nearestExistingDirectory(initialDir, cwd);
+  if (process.platform === "win32") {
+    return runPicker("powershell.exe", ["-NoProfile", "-STA", "-Command", WINDOWS_FOLDER_PICKER], {
       env: { GAMEBASE_BUILDER_INITIAL_DIR: initial },
     });
   }

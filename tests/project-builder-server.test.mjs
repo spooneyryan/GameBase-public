@@ -79,6 +79,21 @@ test("the protected browse endpoint returns only the chosen folder path", async 
   assert.deepEqual(await response.json(), { path: join(root, "picked-with-native-dialog"), cancelled: false });
 });
 
+test("the Windows folder chooser opens in front of the browser that asked for it", async () => {
+  // Opened with no owner it went behind the browser, with no taskbar button,
+  // and Browse looked dead. It is owned by a topmost window, so it is in front.
+  const { WINDOWS_FOLDER_PICKER } = await import("../scripts/project-builder/server.mjs");
+  assert.ok(WINDOWS_FOLDER_PICKER.includes("$owner.TopMost = $true"));
+  assert.ok(WINDOWS_FOLDER_PICKER.includes("$dialog.ShowDialog($owner)"));
+  assert.equal(WINDOWS_FOLDER_PICKER.includes("ShowDialog()"), false);
+
+  // And a refusal is shown beside the button that was pressed.
+  const page = await (await fetch(builder.origin + "/?token=" + builder.token)).text();
+  const button = page.indexOf('id="browse-target"');
+  const error = page.indexOf('id="browse-error"');
+  assert.ok(button > 0 && error > button && error < page.indexOf("</label>", button), "the browse error belongs in the folder field");
+});
+
 test("catalog APIs require the per-run token", async () => {
   const refused = await fetch(builder.origin + "/api/catalog");
   assert.equal(refused.status, 403);

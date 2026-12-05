@@ -120,7 +120,8 @@ dependencies and a `<Compile Include>` of `Relay.cs`. It is a link and never
 a copy. A linked project that uses `@ccllc/coop`, `@ccllc/coop-testkit` or
 `@ccllc/studio` needs `npm install` and `npm run build:npm` run in the clone
 first, and again after a pull, and GameMaker refuses to write one until they
-have been.
+have been. `npm run setup:clone` runs the two when they are needed, and
+`GameMaker.bat` runs that before it opens the wizard.
 [The guide](docs/GAMEMAKER.md#use-a-clone-instead-of-the-feed) has the rest.
 
 ### Also in the repository
