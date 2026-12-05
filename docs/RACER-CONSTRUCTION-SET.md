@@ -219,7 +219,7 @@ line and the speed each bend allows.
   edits.
 - **Bridges** — the route is one level ([RACING.md](RACING.md), decision 2).
 - **A field that steers round hazards** — the first item on the racing
-  pack's follow-up list in [future.md](future.md).
+  pack's follow-up list in future.md.
 - **Other vehicles** — boats, tanks, helicopters — each a car preset plus at
   most one rule.
 
@@ -228,7 +228,7 @@ line and the speed each bend allows.
 The construction set consumes the feed only, so anything it needs from the
 engine has to ship in a release first. These are the pieces, each with the
 reason it belongs in GameBase rather than in the game — the two-consumer rule
-of [WORKING-TOGETHER.md](WORKING-TOGETHER.md), and the Platformer's lesson
+of WORKING-TOGETHER.md, and the Platformer's lesson
 that **the engine owns what describes its own document**.
 
 ### G1. Node-anchored placement — measured, not guessed
@@ -300,7 +300,7 @@ deletes code.
 The track renderer and the editor UI stay in the game. The site demo's
 renderer is the starting point, not a library: one consumer, one home. If a
 fourth editor hand-writes the same gesture-coalescing lines the other three
-did, `coalesceGesture(history)` is the extraction [future.md](future.md)
+did, `coalesceGesture(history)` is the extraction future.md
 already named — this may be that editor, and the extraction happens only if
 the lines actually repeat.
 

@@ -190,7 +190,9 @@ export const CAVEATS = [
     level: "important",
     kind: "deployment",
     text: "The SFX render worker must be emitted beside the consumer bundle and verified instead of silently relying on the main-thread fallback.",
-    evidence: ["JOURNAL.md"],
+    // Not the journal, where this was learned: evidence is read from disk when
+    // the catalog loads, and the public copy does not hold the journal.
+    evidence: ["packages/arcade/README.md"],
   },
   {
     id: "music.assets",

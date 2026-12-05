@@ -477,4 +477,3 @@ Run from the repository root. One per line: PowerShell 5.1 has no `&&`.
 | `npm run telemetry` | A development receiver for `createTelemetry`. |
 | `npm run builder:catalog` | Prints the GameMaker catalog. |
 | `npm test` | The gate: the protocol and version check, every package's tests, and the suites under `tests/` — all but the two that boot the relay, `npm run test:relay` and `npm run test:coop`, which are run by hand. |
-| `npm run release` | The release ceremony as one command. [SETUP.md](SETUP.md#releasing) says what it does. |

@@ -35,12 +35,12 @@ means, which is the part that is normally missing.
 > growing a second player later. Where the text below says `platformer` as a
 > module path, read `runnjump`.
 
-> **Where this sits.** [docs/future.md](future.md) holds ideas nobody has
+> **Where this sits.** docs/future.md holds ideas nobody has
 > checked. This has been checked against the code — every reuse claim below
 > names the module it reuses, and most of them were read while writing it. It
-> is not the [JOURNAL.md](../JOURNAL.md) record of what was decided either,
+> is not the JOURNAL.md record of what was decided either,
 > because none of it has happened yet. It is a plan, and it belongs beside
-> [PACKAGING.md](PACKAGING.md) as a document about *this* repository.
+> PACKAGING.md as a document about *this* repository.
 
 ---
 

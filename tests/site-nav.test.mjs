@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isPrivate } from "../scripts/public-copy.mjs";
 import { renderDocs } from "../scripts/render-docs.mjs";
 import { EXAMPLES, REPOSITORY, footerNav, repositoryUrl, sitePages, topNav } from "../scripts/site-nav.mjs";
 import { TEST_COUNT, unwrappedVersion } from "../scripts/site-stamp.mjs";
@@ -109,7 +110,7 @@ test("the repository link is one a visitor can open without an account", () => {
   assert.match(REPOSITORY, /^https:\/\/github\.com\/[\w-]+\/[\w.-]+$/);
   assert.ok(footerNav({ current: "index.html" }).includes(`<a href="${REPOSITORY}">Repository</a>`));
   assert.equal(repositoryUrl(), REPOSITORY);
-  assert.equal(repositoryUrl("docs/future.md"), `${REPOSITORY}/blob/main/docs/future.md`);
+  assert.equal(repositoryUrl("docs/RACING.md"), `${REPOSITORY}/blob/main/docs/RACING.md`);
   assert.equal(repositoryUrl("/templates/game/", true), `${REPOSITORY}/tree/main/templates/game`);
 });
 
@@ -130,7 +131,8 @@ test("every guide's link into the repository names something that is there, in p
   try {
     await renderDocs(out);
     const guides = (await readdir(out)).filter((name) => name.endsWith(".html"));
-    assert.ok(guides.length >= 20, "the guides should have rendered");
+    // Seventeen in the public copy, which renders no private guide, and more here.
+    assert.ok(guides.length >= 15, "the guides should have rendered");
     const wrong = [];
     let intoRepository = 0;
     for (const name of guides) {
@@ -146,6 +148,7 @@ test("every guide's link into the repository names something that is there, in p
         }
         const onDisk = resolve(repoRoot, decodeURI(match[2]));
         if (!existsSync(onDisk)) wrong.push(`${name}: ${href} names nothing in the repository`);
+        else if (isPrivate(decodeURI(match[2]))) wrong.push(`${name}: ${href} names a file the public copy does not hold`);
         else if (statSync(onDisk).isDirectory() !== (match[1] === "tree")) {
           wrong.push(`${name}: ${href} uses ${match[1]} for a ${match[1] === "tree" ? "file" : "folder"}`);
         }

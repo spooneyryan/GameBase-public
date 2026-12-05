@@ -3,6 +3,13 @@
 Shared components for Chris and Ryan's games. One repository, one version, one
 feed answering two protocols.
 
+This is the public copy: the packages, GameMaker, the guides and the site's
+source, one commit per release. The pipelines, the release tooling and the
+maintainers' own records (a journal, a list of ideas the guides call
+`future.md`, and the guides to releasing and hosting) are kept in the private
+repository this is made from. A guide that names one of those in passing is
+naming something that is not here.
+
 ## Make a game
 
 Clone this repository and run one command in it:
@@ -32,7 +39,7 @@ same command under its longer name, and
 
 **New here, or pointing an agent at this?** Start at [AGENTS.md](AGENTS.md) —
 the map: what GameBase includes, which piece to use when, how to consume it,
-the ordered procedure for adding co-op, and the working agreement.
+and the ordered procedure for adding co-op.
 
 **Not sure which document you want?** [docs/README.md](docs/README.md) is a
 one-page map of all of them — and [docs/QUICKSTART.md](docs/QUICKSTART.md) is
@@ -48,8 +55,7 @@ action, the rover and stunt bike, racing, the sprite studio, the
 construction-set shell, the pattern, sound, explosion and HUD designers, the
 skin system, and **the rollback lab**, two complete co-op clients over a link
 you can ruin. The guides in `docs/` are rendered into it too. `npm run site`
-serves it locally; [site/README.md](site/README.md#where-it-deploys) says
-where it is hosted.
+serves it locally.
 
 ### Building a game on it
 
@@ -59,7 +65,6 @@ where it is hosted.
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | every hook, the server, the lobby, and a test harness to copy |
 | [docs/DETERMINISM.md](docs/DETERMINISM.md) | the hard part: making an existing game reproducible |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | symptoms → causes, all of them things that actually happened |
-| [docs/WORKING-TOGETHER.md](docs/WORKING-TOGETHER.md) | how we share this without breaking each other's games |
 | [examples/](examples/) | **a complete game in one file** — `npm run sample` plays it |
 | **starting a new game?** | `npm start`, or `npm run create:game`, opens the guided builder: browse for a folder, choose capabilities, let those choices determine the build, then get a runnable demo for each choice and a generated `AGENTS.md` that teaches every capability in the catalog and its public API. The original co-op preset still works as `npm run create:game -- ../my-game "My Game"` |
 | **no access to the package feed?** | none is needed. Choose **This clone** in the builder, or add `--local` to any `create:game` command, and the project links this checkout by path. [GAMEMAKER.md](docs/GAMEMAKER.md#use-a-clone-instead-of-the-feed) says what that changes |
@@ -70,11 +75,6 @@ where it is hosted.
 | I want to… | |
 |---|---|
 | **use these packages in a game** | [docs/CONSUMING.md](docs/CONSUMING.md) — auth, config, secrets. `npm run doctor` |
-| **create the feed and wire it up** | [docs/SETUP.md](docs/SETUP.md) — feed, permissions, PAT, registering the pipeline |
-| **publish a release** | [docs/SETUP.md](docs/SETUP.md#releasing) — channels, tagging, what every code change needs |
-| **add a package, or supply packages from another repo** | [docs/PACKAGING.md](docs/PACKAGING.md) — standards and the one version rule |
-| **keep it working** | [docs/MAINTENANCE.md](docs/MAINTENANCE.md) — what expires, what breaks, what cannot be undone |
-| **know why it is like this, or resume a session** | [JOURNAL.md](JOURNAL.md) — decisions, lessons, verified open items, and the session log |
 
 ### What is in the repository
 
@@ -98,8 +98,6 @@ And everything that is not a package:
 | `site/` | the project site. [site/README.md](site/README.md) |
 | `docs/` | the guides. [docs/README.md](docs/README.md) is the map |
 | `tests/` | the suites that span packages: the relay and two real clients over sockets, the determinism kit, the scaffold and GameMaker contracts, the maze, top-down and racing packs over co-op, the site's menus, the telemetry receiver. Arcade, studio and the testkit keep their own in `packages/<name>/tests` |
-| `deploy/appservice/` | the small Node host that serves the site on its older App Service home. [docs/APP-SERVICE.md](docs/APP-SERVICE.md) |
-| `pacing-demo.html`, `twin-stick-demo.html` | two development demos at the root, importing `packages/arcade` by relative path. `npm run site` serves them, at `http://localhost:8177/pacing-demo.html` and `/twin-stick-demo.html` |
 
 ## Why the co-op halves live in one repo
 
@@ -116,9 +114,6 @@ the protocol number, or if any package disagrees about the version, and the
 pipeline fails if the tag disagrees with the files. It is a few greps and it
 removes an entire class of bad afternoon.
 
-Working *on* this repo rather than consuming it? Read
-**[docs/PACKAGING.md](docs/PACKAGING.md)** — the packaging standards, the
-release mechanics, and the traps, in one file.
 
 ## Building
 
@@ -127,8 +122,8 @@ npm ci                 # install; the npm packages are workspaces, one lockfile
 npm run check          # the two halves agree, and every package is on one version
 npm run build          # check, then every package compiles
 npm test               # check, then every suite except the two that boot the relay
-npm run pack           # produce a .tgz per npm package and the .nupkg in artifacts/, publishing nothing
 ```
+
 
 `npm test` does **not** exercise the relay. There are no .NET test projects yet,
 so its `dotnet test` step discovers nothing and passes in silence. The relay is
@@ -151,54 +146,6 @@ quota and no retention policy, and must never face the internet.
 [docs/CONSUMING.md](docs/CONSUMING.md#seeing-what-telemetry-reports) has how
 to point a game at it.
 
-## Releasing
-
-One version covers every package here. It lives in each workspace's
-`package.json`, in `Directory.Build.props` and in the lockfile, and is written
-to all of them at once — never by hand. `npm run check` refuses a set that
-disagrees. The files usually already say the version you are about to ship, so
-releasing is tagging:
-
-```bash
-git tag v1.2.1
-```
-
-```bash
-git push origin v1.2.1
-```
-
-Then start the next one, immediately:
-
-```bash
-npm run version:set 1.2.2
-```
-
-```bash
-git commit -am "Begin 1.2.2"
-```
-
-```bash
-git push origin main dev
-```
-
-That last step is not tidiness. The version in the files is **the version being
-worked toward**, which is what makes prereleases sort correctly: with the files
-at 1.2.2, a dev build is `1.2.2-dev.<build>`, below 1.2.2 and above everything
-released. Leave them at the shipped 1.2.1 and every dev build claims to be an
-unfinished copy of something already out.
-
-One command per block throughout these docs: PowerShell 5.1 has no `&&`, and
-chaining is a parse error that runs nothing.
-
-| Trigger | Version | Published | npm dist-tag |
-|---|---|---|---|
-| push to `dev` | `1.2.1-dev.<build>` | yes | `dev` |
-| tag `v1.2.1` | `1.2.1` | yes | `latest` |
-| PR, push to `main` | `1.2.1-ci.<build>` | no | — |
-
-Every build packs, pull requests included, and attaches the packages to the
-run — so a packaging problem surfaces on the PR that caused it rather than on
-release day. The pipeline refuses a tag that disagrees with the files.
 
 ### Feeds
 

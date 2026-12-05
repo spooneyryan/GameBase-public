@@ -13,7 +13,7 @@ critics then tried to break the winner and found two fatal defects, both
 verified by hand and both fixed here. What survived that is what follows.
 
 > **Status, 2026-09-10.** Nothing is built. The idea has sat in
-> [future.md](future.md) since 2026-08-27 with its implementation questions
+> future.md since 2026-08-27 with its implementation questions
 > deliberately unanswered; this answers them. **Six of the ten slices are the
 > package; the last four are the proof.** Four questions genuinely belong to
 > Ryan and are in §7 — one of them, the npx-versus-private-feed question,
@@ -94,7 +94,7 @@ cap checked before the chunk is appended, control-frame rules, RSV rejection
 and close codes. It answers a plain GET with 400 and round-trips 700,000 bytes.
 A judge checked the file independently and the line count is exact. Zero runtime
 dependencies is also the only shape that ships the way
-[deploy/appservice](../deploy/appservice/server.mjs) already ships: a zip of
+deploy/appservice already ships: a zip of
 files where nothing installs at boot, so nothing can fail to.
 
 **The core may close a connection.** `close` is an effect it emits. This is
@@ -173,7 +173,7 @@ negative lifetime.
   names the failure.
 - **[`link.ts`](../packages/coop-testkit/src/link.ts)** — the simulated wire,
   with `advance(ms)` already on it. The harness simply never exposed it.
-- **[`deploy/appservice/server.mjs`](../deploy/appservice/server.mjs)** — a
+- **`deploy/appservice/server.mjs`** — a
   zero-dependency static host already running in production, and the source for
   the traversal check, the ETag, the 302 and the MIME table. Its 404 policy is
   the one decision to invert, and the comment there says why it chose as it did.

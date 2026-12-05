@@ -195,90 +195,6 @@ find out on the day. Point `SITE_ROOT` at a directory containing the drop as
 SITE_ROOT=/path/to/dir/containing/GameBase npm run site
 ```
 
-## Where it deploys
-
-Two places are deployed to, and each deploy builds its own `site-dist/` from
-this repository. A third, older copy still answers on the custom domain. This
-is how it stood on 2026-12-03.
-
-**At the root of its own Azure Static Web App**, named `gamebase`:
-<https://happy-coast-0d7687a0f.2.azurestaticapps.net>. The deploy is this
-repository's [`azure-pipelines-site.yml`](../azure-pipelines-site.yml), a
-template that a stub pipeline called GameBase-Site extends from the Morrison
-Hotel organisation (project Main). **Nothing triggers it on a push.** A push
-to this repository is invisible to a pipeline in another organisation, so the
-site changes when somebody runs GameBase-Site and not before. Its first
-successful run was on 2026-12-03 and deployed 2.0.46. The header comment of
-the pipeline file is the reference, and
-[docs/STATIC-WEB-APP.md](../docs/STATIC-WEB-APP.md) has the rest.
-
-**The custom domain does not point there yet.** `gamebase.max12charact.com`
-still resolves to the older App Service, the host this site had before the
-Static Web App, and that copy serves 2.0.40 until the domain's DNS record is
-moved. [docs/APP-SERVICE.md](../docs/APP-SERVICE.md) is that host.
-
-**Under `/GameBase/` on the arcade**, and **not from this repository's
-pipeline.** The games are an Azure Static Web App deployed from `main-RELEASE` of
-*Chris and Ryan Shared Games* with `app_location: 'site'` — and a Static Web App
-deploy replaces the whole site. A second pipeline pointed at the same app would
-take the games down every time it ran. The site's own Static Web App is a
-second *host*, not a second pipeline aimed at the arcade's, so that objection
-does not apply to it: neither deploy can see the other's files. The copy under
-`/GameBase/` is refreshed only when the games repository deploys.
-
-So the games pipeline builds this site itself. It clones this repository at
-`main` into its temp directory, runs `scripts/build-site.mjs` — which needs no
-install, because that script imports its own package by relative path and uses
-nothing but `node:` builtins — and its `stage-site.mjs` stages the result into
-`site/GameBase/` beside the games.
-
-**A clone and not a second `checkout:`.** Two checkout steps move every source
-path to `$(Agent.BuildDirectory)/s/<repo>/`, and that pipeline's two game
-directory variables would both quietly stop resolving — a working deploy broken
-to add a documentation page.
-
-**But this repository still has to be *declared* over there.** With "Protect
-access to repositories in YAML pipelines" on — the default — `System.AccessToken`
-can only read repositories the YAML references, so a hand-rolled clone gets a 401.
-The first deploy shipped without the page for exactly that reason. The fix is a
-`resources.repositories` entry naming `Games/GameBase` and **no** matching
-`checkout:` step: declaring it is what counts as referencing it, and a declared
-resource that is never checked out leaves the source layout alone. If the page
-ever vanishes from a deploy, that setting and the Games build service's Read
-permission are the first two things to look at, and the step's own warning says
-so in the log.
-
-**Every failure over there is a warning, not an error.** A clone that fails, a
-`main` with no `site/`, a `build-site.mjs` that throws: each logs a warning and
-leaves `/GameBase/` out of that deploy. The three games are the point of that
-pipeline, and a red build would strand the whole arcade on its previous version
-over a page about netcode.
-
-What that repository carries for this, all four of them applied:
-
-- The clone-and-build step, and `GAMEBASE_SITE` on its staging step.
-- The optional GameBase stage in `scripts/stage-site.mjs`, using the same
-  `optional` flag Pinball and Starline already use, so a local `npm run stage`
-  with the variable unset simply says it skipped.
-- **`/GameBase/*` in `navigationFallback.exclude`** in
-  `site/staticwebapp.config.json`. Not optional: that config rewrites anything
-  which is not a file to `/index.html` and excluded only `/games/*`, so without
-  it `/GameBase/` served the arcade landing page.
-- `site/GameBase/` in its `.gitignore`, like `site/games/` and `site/shared/`.
-
-`gamebaseRef` is a variable there, set to `main`. The pages document the code, so
-they should not lag a release behind it — but a tag goes in that variable if that
-ever stops being true.
-
-### The `site` artifact
-
-This repository's package pipeline, `azure-pipelines.yml`, also publishes
-`site-dist/` as a pipeline artifact named `site`, on every run including pull
-requests. That is **not** a deploy path — `azure-pipelines-site.yml` builds the
-copy it deploys, and the games pipeline builds its own from a clone, with no
-cross-pipeline dependency and nothing to wait for. The artifact is there to be
-downloaded and looked at: a site that only breaks on the deploy branch breaks on
-the day you wanted to ship.
 
 ## The documentation pages
 
@@ -295,6 +211,8 @@ Which documents publish, and in what order, is the `PAGES` list at the top of
 `examples/README.md`. `JOURNAL.md`, `future.md` and the genre and product
 plans are deliberately not on it; links to anything unpublished resolve to
 the public copy of the repository on GitHub (`REPOSITORY` in `scripts/site-nav.mjs`),
+and a link to a file the public copy does not hold (`scripts/public-copy.mjs`
+has the list) is written as its words alone,
 so no rendered link is ever dead and none asks a visitor to sign in;
 `npm run test:site` renders the guides and fails a link that names nothing in
 the repository. Docs pages are exempt from the version-stamp

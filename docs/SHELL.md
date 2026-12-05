@@ -257,7 +257,7 @@ dialog, `defineShellSettings` in place of `preferences.js`'s own schema —
 and draws the frame itself, under the same class names so the one
 stylesheet could serve it if it ever staged one. A plain-DOM twin of `Shell`
 is the follow-up EDITOR-UX §5.3 already named for the document bar, and
-this is its second consumer; it is in [future.md](future.md).
+this is its second consumer; it is in future.md.
 
 ## 4. Measured against the product standard
 

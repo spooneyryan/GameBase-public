@@ -1,8 +1,8 @@
 # Quickstart
 
-Both jobs on one page: shipping a change to GameBase, and using the packages
-in a game. Everything here is explained properly somewhere else — this is the
-page to keep open while working, and each section says where the rest is.
+Using the packages in a game, on one page. Everything here is explained
+properly somewhere else — this is the page to keep open while working, and
+each section says where the rest is.
 
 > One command per block, as everywhere in these docs: PowerShell 5.1 has no
 > `&&`, and chaining is a parse error that runs nothing.
@@ -19,58 +19,6 @@ page to keep open while working, and each section says where the rest is.
   but publish nothing.
 - Games install normally — their committed `.npmrc` reroutes only `@ccllc/*`
   to the feed, and their `nuget.config` routes only `CCLLC.*`.
-
----
-
-## Shipping a change to GameBase
-
-The everyday case, from this repository:
-
-```bash
-npm test
-```
-
-Commit, then:
-
-```bash
-git push origin dev
-```
-
-Done. The pipeline publishes a prerelease that nothing installs unless it asks
-for `@dev`. If you changed `Relay.cs`, also run `npm run test:relay` — plain
-`npm test` does not cover the relay ([SETUP.md](SETUP.md#every-code-change)).
-
-When a prerelease has proven itself in a real game, release:
-
-```bash
-npm run release
-```
-
-That runs the tests, tags the version the files already declare, pushes the
-tag (which *is* the publish), lands `dev` on `main`, and bumps the files to
-the next version — prompting before anything irreversible. `--dry-run` prints
-the plan. Afterwards:
-
-```bash
-npm run doctor
-```
-
-You want `latest` on the version you tagged and `dev` on a higher prerelease.
-
-**The three rules that prevent the classic messes:**
-
-- **Never hand-edit a version.** `npm run version:set 1.3.2` writes every
-  place it lives, including the lockfile.
-- **The files hold the *next* version, not the last released one.**
-  `npm run release` handles the bump; do not "prepare" one before releasing.
-- **If you touch the wire format**, bump `PROTOCOL_VERSION` (TypeScript) *and*
-  `ProtocolVersion` (C#), and treat it as at least a minor bump — old clients
-  will refuse to pair, on purpose. `npm run check` catches a mismatch.
-
-When publishing breaks: `npm run setup:pipeline` verifies the feed,
-permissions and pipeline and prints the fix ([SETUP.md](SETUP.md)). Feed
-upkeep — expiring tokens, dist-tags, bad releases — is
-[MAINTENANCE.md](MAINTENANCE.md).
 
 ---
 
@@ -139,7 +87,7 @@ npm run setup:game -- ../MyGame
 That writes the game's `.npmrc` (and `nuget.config` if needed). **Commit
 both** — they hold URLs, never secrets. Then, from *inside* the game's
 directory (never `npm --prefix` from a parent — see
-[PACKAGING.md](PACKAGING.md#things-that-will-bite)):
+PACKAGING.md):
 
 ```bash
 npm install @ccllc/arcade
@@ -184,12 +132,3 @@ When install breaks: `npm run doctor` first. A 404 naming
 problem); a 401 means re-run `vsts-npm-auth` from here. Full table in
 [CONSUMING.md](CONSUMING.md#when-something-goes-wrong).
 
----
-
-## The full loop, end to end
-
-1. Change GameBase → `npm test` → push to `dev`.
-2. In a game: `npm install @ccllc/arcade@dev` → verify in the real game.
-3. Back here: `npm run release`.
-4. In the game: `npm install @ccllc/arcade@latest` → commit the game's
-   lockfile.

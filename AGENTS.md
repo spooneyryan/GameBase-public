@@ -1,7 +1,7 @@
 # GameBase, for agents
 
-You are an agent and someone has pointed you at this repository. It is one of
-three jobs. Find yours, and read [section 2](#2-which-piece-when) whatever it
+You are an agent and someone has pointed you at this repository. Find your
+job below, and read [section 2](#2-which-piece-when) whatever it
 is: its rules decide most questions here, and every one of them was learned the
 expensive way.
 
@@ -9,7 +9,6 @@ expensive way.
 |---|---|
 | **build or extend a game** on these packages | [1. What is here](#1-what-gamebase-is-and-what-is-in-it), [2. Which piece, when](#2-which-piece-when), [3. Consuming the packages](#3-consuming-the-packages) |
 | **add two-player co-op** to a game | [4. Adding co-op to a game](#4-adding-co-op-to-a-game) — the one procedure you must read start to finish |
-| **work on GameBase itself** | [5. Working on this repository](#5-working-on-this-repository) — the working agreement, and what every change has to keep true |
 
 Human instructions win over this file. Where this file and an installed
 package's `.d.ts` disagree, the declaration is right and this file is stale;
@@ -23,8 +22,7 @@ them — and the generator that starts the next one. Five packages ship from one
 repository on **one version number** to **one Azure Artifacts feed**
 (`GameBase`, answering npm and NuGet). The `@ccllc` scope is private, and a
 game's `.npmrc` routes only that scope to the feed. What belongs here is
-decided by [docs/WORKING-TOGETHER.md](docs/WORKING-TOGETHER.md): mechanism that
-two games actually need, never one game's content.
+mechanism that two games actually need, never one game's content.
 
 This section is the map. [docs/FEATURES.md](docs/FEATURES.md) is the list:
 every entry point, factory, editor, catalog feature and site page, with where
@@ -133,10 +131,8 @@ have been.
 | [examples/host](examples/host/Program.cs) | the smallest ASP.NET host: static files and the relay, eight lines |
 | [examples/raylib-pacing](examples/raylib-pacing/README.md) | the pacing probe in native C# over Raylib, for comparing a browser and a native window on the same scene |
 | [templates/game](templates/game) | what the co-op preset scaffolds |
-| [site/](site/) | the documentation site with live demos; `npm run site`. Served from its own Static Web App (`gamebase`, deployed when somebody runs the GameBase-Site pipeline) and under `/GameBase/` on the arcade's. gamebase.max12charact.com still points at the older App Service until its DNS record is moved; [site/README.md](site/README.md#where-it-deploys) has the state of each |
-| [docs/](docs/README.md) | the map of every document: the feature map (`FEATURES`), the genre plans (`PLATFORMER`, `CANNON`, `MAZE`, `TOPDOWN`, `WHEELS`, `RACING`, and the racer construction set's `RACER-CONSTRUCTION-SET`), the editor standard (`EDITOR-UX`) the construction-set shell standard (`SHELL`) and the plan for one GameBase app over the sets (`GAMEBASE-APP`), the Node relay plan (`COOP-RELAY`), the co-op guides (`INTEGRATION`, `DETERMINISM`, `TROUBLESHOOTING`), and the operating guides (`CONSUMING`, `SETUP`, `PACKAGING`, `MAINTENANCE`, the two hosting docs) |
-| [JOURNAL.md](JOURNAL.md) | decisions and lessons, verified open items, and the session log. Read it before changing a script |
-| [docs/future.md](docs/future.md) | ideas voiced and not yet built. Nothing in it is verified |
+| [site/](site/) | the documentation site with live demos; `npm run site`. [site/README.md](site/README.md) has its pages, how it is built and where it is hosted |
+| [docs/](docs/README.md) | the map of every document: the feature map (`FEATURES`), the genre plans (`PLATFORMER`, `CANNON`, `MAZE`, `TOPDOWN`, `WHEELS`, `RACING`, and the racer construction set's `RACER-CONSTRUCTION-SET`), the editor standard (`EDITOR-UX`) the construction-set shell standard (`SHELL`) and the plan for one GameBase app over the sets (`GAMEBASE-APP`), the Node relay plan (`COOP-RELAY`), the co-op guides (`INTEGRATION`, `DETERMINISM`, `TROUBLESHOOTING`), and the operating guides (`CONSUMING`, and for whoever maintains GameBase the release, packaging, upkeep and hosting guides) |
 
 ## 2. Which piece, when
 
@@ -382,222 +378,3 @@ everything you need is in the docs above; they are self-contained.
 
 ---
 
-## 5. Working on this repository
-
-Everything above is for an agent building on GameBase. This part is for an
-agent working on GameBase itself.
-
-If the work touches **GameMaker**, the GameBase folder generator launched by
-`npm run create:game`, read [docs/GAMEMAKER.md](docs/GAMEMAKER.md) before
-changing its catalog, resolver, recipes, generated files, or browser host.
-
-It is Ryan's standing preference rather than anything the code enforces — the
-standards that *are* enforced are [docs/PACKAGING.md](docs/PACKAGING.md). This
-is how a session runs.
-
-### Before starting work: is `dev` ahead?
-
-```bash
-git fetch --prune
-```
-
-```bash
-git log --oneline dev-claude..origin/dev
-```
-
-**If that prints anything, merge `origin/dev` into `dev-claude` before
-building on it, and say so.** What it prints is work on `dev` that
-`dev-claude` has never seen, and building on the older base is how a merge
-that would have been trivial in the morning becomes a conflict in the
-afternoon. (Until 2026-08-17 the rule here was to stop and ask; Ryan changed
-it — merges and pushes are the agent's to do now. What has not changed: if
-the merge itself conflicts in a way that needs a judgement call about whose
-behaviour wins, that is still a question, not a coin flip.)
-
-If `dev-claude` does not exist at all, cut it from `dev` and say so.
-
-### Others are working in this checkout
-
-Sessions run in parallel, and sometimes in this same working tree rather than
-a worktree of their own. Another session has committed files this one had
-edited, under its own message, and released them, thirteen seconds before this
-one's commit; another's edits in flight have made the arcade suite and
-typecheck red while HEAD was green. So:
-
-- **Stage by path and look at the index before every commit**
-  (`git diff --cached --name-only`). A file you edited may already be in
-  someone else's commit, and `git add -A` would take theirs.
-- **Commit small and early.** An uncommitted change is one that can be swept
-  up, and a committed one has your message on it.
-- **Judge a red test or typecheck against a clean worktree of HEAD**
-  (`git worktree add <tmp> HEAD`, run there, `git worktree remove <tmp>`)
-  before fixing or blaming it. The failure may be an edit in flight in a file
-  you have not touched.
-- **Push refs rather than switching branches**: `git push origin dev-claude:dev`
-  and then `git fetch origin dev:dev`. A `git checkout` moves their files too.
-- **Never stash, reset or revert a file you did not change.**
-
-### Branches
-
-- **Work from `dev-claude`.** Not `main`, and not `dev`.
-- A working branch off `dev-claude` is welcome any time, for anything. No need
-  to ask first and no need to justify it after.
-- **Every slice, epic or session ends with the work back on `dev-claude` and
-  pushed.** A branch that exists only on this machine is one disk away from not
-  existing, and the whole point of the journal is that a session can end without
-  warning.
-- **Merging `dev-claude` into `dev` and pushing it is also the agent's to do**
-  (Ryan, 2026-08-17), when the work is verified and journalled — that is what
-  hands it to CI and the `dev` channel on the feed. Tagging a release is not:
-  a version number said out loud in public is still Ryan's call.
-- **`origin` is Azure DevOps, and stays the source**: its pipeline is what
-  publishes the packages. `github` (`spooneyryan/GameBase`) is a backup from
-  2026-11-15 that nothing refreshes by itself; the journal entry of that day
-  has the command. It is public (Ryan, 2026-12-04: "Leave it public"), so a
-  refresh publishes what it pushes, the journal included: it is done when
-  Ryan asks for one. Do not point `origin` at it.
-- **The public copy is a different repository, and never receives history.**
-  <https://github.com/spooneyryan/GameBase-public> holds one commit per
-  release: the release's files under a GitHub no-reply address, with
-  `JOURNAL.md` replaced by a note. It was made that way to keep the real
-  history out of view: two people's email addresses, and the journal. The
-  backup is public now and that history can be read there, but this is still
-  the copy the site links to, and it still takes one commit per release
-  until Ryan says otherwise. It has no git remote here on purpose, so that
-  no `git push` of a branch can reach it; the 2026-12-03 journal entry has
-  the commands that add a release. Do not rename the backup to free the
-  name. The site links to it — the footer's Repository link, and every
-  guide's link to a file the site does not publish, go to its `main` — so a
-  release is not finished for a reader until its commit is there: a link to
-  a file added since the last one answers 404.
-
-### Committing
-
-Commit at the end of every slice, epic or work session, unless there is a reason
-not to — and when there is, say what it is, rather than leaving a dirty tree
-behind in silence.
-
-Match the commit style already here: a subject line saying what changed, and a
-body saying **why**, in prose. Several messages in this repository are the only
-surviving record of a decision, which is the standard to write to.
-
-### When you add or change a piece
-
-A piece is done when these stay true together. Most of them have a check, and
-[docs/SETUP.md](docs/SETUP.md#every-code-change) has the table of what each
-kind of change needs.
-
-- **The declaration agrees with the code.** Arcade's `.d.ts` files are
-  hand-written and its JavaScript is checked under `checkJs`:
-  `npm run typecheck`. A drifted declaration autocompletes a signature nobody
-  implemented.
-- **The tests live beside it**, in the package's `tests/`, and `npm test` runs
-  them. The relay's are `npm run test:relay`, kept out of `npm test` because
-  it binds a port. A change to the wire format bumps `PROTOCOL_VERSION` in
-  both halves; `npm run check` refuses a pair that disagrees.
-- **The README says it exists**: the layout table, a section for the module,
-  and its events in the report table. A module that reports does so through a
-  `report` sink.
-- **Two modules never share a top-level name**, because Pinball concatenates
-  this package into one scope; `tests/flat-scope.test.mjs` says so. A new
-  subpath goes in `package.json`'s `exports` and `files`, in `tsconfig.json`'s
-  `include`, and in `tests/exports.test.mjs`.
-- **If a new game could choose it, GameMaker offers it**: the catalog entry,
-  the recipe and demo, the agent-guide note, the contract tests, and a
-  `minVersion` floor when the recipe needs a newer contract than the current
-  release. [docs/GAMEMAKER.md](docs/GAMEMAKER.md) first.
-- **The site shows it** where it has a page (`npm run site`); the docs pages
-  render from Markdown with `node scripts/render-docs.mjs`, so nothing under
-  `site/docs` is edited by hand.
-- **This file's tables name it**, when a layer, a package or a feature is
-  added.
-- **Never the version.** `npm run release` moves it; the files hold the next
-  version, not the last one shipped.
-
-### The future list and the journal
-
-- **[docs/future.md](docs/future.md)** — the moment Ryan says he has an idea, it
-  goes here, before anything else happens to it. Nothing in it is a commitment
-  and nothing in it has been verified.
-- **[JOURNAL.md](JOURNAL.md)** — the one repository journal. Its **Session
-  log** gains an entry every slice, epic or session, written **before the turn
-  goes back to Ryan** rather than when he asks for it. Its **Decisions and
-  lessons** track gains the durable explanation when a slice teaches something
-  worth keeping, and **Open** holds verified loose ends. One file keeps the
-  evidence and the explanation together without two journals drifting.
-
-### Product standard
-
-Build exemplary code:
-
-- clean, readable, and lightweight
-- highly reusable
-- fairly highly configurable without becoming feature-heavy
-- comparable in quality and polish to Telerik, but intentionally leaner
-- browser-compatible by default
-- CSS that is very well organized and thoughtfully implemented
-
-If user says he has some ideas for later, flesh them out and add them to a file
-called future.md. Create it if need be.
-
-Favor simple, durable abstractions over large option surfaces. Every component
-should be easy to understand, easy to consume, and safe to ship.
-
-### Ending a work session
-
-A **work session** ends whenever you finish what was asked and go idle waiting
-for the next prompt — not only at the end of a large multi-slice request.
-After every turn, whenever a notable chunk of work was done, add an entry to
-the **Session log** in [JOURNAL.md](JOURNAL.md). If the work produced a durable
-decision or lesson, update that track in the same file too.
-
-Make this a habit rather than something to be asked for each time:
-
-1. **Commit.** Never go idle on an uncommitted working tree. Unattended changes
-   are easy for another session to trip over, and sessions here run in
-   parallel worktrees.
-2. **Merge the work to `dev-claude`**, the branch that collects finished session
-   work. Create it if it does not exist yet (`git branch dev-claude` from the
-   current tip, then push it).
-3. `dev-claude` lives in the **primary checkout**, not in a session's own
-   worktree under `.claude/worktrees/`. Merge outward into it; do not leave the
-   work stranded on the session branch, and do not treat the copy inside a
-   worktree as the real one.
-
-Prefer a rebase onto `dev-claude`'s tip before pushing, so the branch keeps a
-linear history when several sessions land on it. A plain fast-forward needs no
-rebase. Never force-push it — another session's work is likely sitting there.
-
-- **Commits here can reach `origin` without an explicit push.** Tooling outside
-  the session has been observed pushing branches and rebasing `Main-RELEASE`
-  onto a session's commit. Check the server with `git ls-remote --heads origin`
-  rather than trusting local refs, and never tell the user something is
-  unpushed without looking.
-- **Pushing `Main-RELEASE` publishes.** It is the pipeline's trigger, so it
-  packs every NuGet project and pushes with skip-duplicate, publishes
-  `@electricblazor/react` to the npm registry (skipped when the feed already
-  has that version), and redeploys both demo sites. Land session work on
-  `dev-claude`, and treat a `Main-RELEASE` push as a deliberate release.
-
-Close every work session with the block below, after any other comments. Bold
-each heading, keep one blank line between sections, and leave the `[[SUMMARY]]`
-marker unbolded on its own line. Length guidance is in the template; stay
-within it.
-
-`Things You Have To Do` is for work that only the user can carry out —
-credentials, approvals, machine configuration, anything outside the repository.
-`Git Status` reports the actual state of the working tree: branch, whether
-anything was committed, and what is left uncommitted.
-
-[[SUMMARY]]
-
-**What Got Done:** 1-4 sentences.
---
-**What Didn't Get Done:** 1-3 sentences.
---
-**What I Suggest Doing Next:** 1-4 sentences.
---
-**Things You Have To Do:** 1-4 sentences.
---
-**Git Status:** 1-3 sentences.
---

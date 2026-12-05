@@ -25,6 +25,9 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 // The top bar and footer menus are the ones every hand-written page carries.
 import { footerNav, repositoryUrl, topNav } from "./site-nav.mjs";
+// What the public copy leaves out. A link to one of those files would be dead
+// there, and the markers that cut text for that copy are not text here.
+import { isPrivate, withoutMarkers } from "./public-copy.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -48,7 +51,6 @@ const PAGES = [
   { source: "docs/INTEGRATION.md", out: "INTEGRATION.html", label: "Integration" },
   { source: "docs/DETERMINISM.md", out: "DETERMINISM.html", label: "Determinism" },
   { source: "docs/TROUBLESHOOTING.md", out: "TROUBLESHOOTING.html", label: "Troubleshooting" },
-  { source: "docs/WORKING-TOGETHER.md", out: "WORKING-TOGETHER.html", label: "Working together" },
   { source: "docs/CONSUMING.md", out: "CONSUMING.html", label: "Consuming the packages" },
   { source: "docs/GAMEMAKER.md", out: "GAMEMAKER.html", label: "GameMaker" },
   { source: "packages/arcade/README.md", out: "PACKAGE-ARCADE.html", label: "Reference: @ccllc/arcade" },
@@ -57,11 +59,6 @@ const PAGES = [
   { source: "packages/coop-testkit/README.md", out: "PACKAGE-COOP-TESTKIT.html", label: "Reference: @ccllc/coop-testkit" },
   { source: "packages/relay/README.md", out: "PACKAGE-RELAY.html", label: "Reference: CCLLC.Coop.Relay" },
   { source: "examples/README.md", out: "SAMPLES.html", label: "Samples" },
-  { source: "docs/SETUP.md", out: "SETUP.html", label: "Publishing setup" },
-  { source: "docs/PACKAGING.md", out: "PACKAGING.html", label: "Packaging standards" },
-  { source: "docs/MAINTENANCE.md", out: "MAINTENANCE.html", label: "Maintenance" },
-  { source: "docs/STATIC-WEB-APP.md", out: "STATIC-WEB-APP.html", label: "Static Web Apps" },
-  { source: "docs/APP-SERVICE.md", out: "APP-SERVICE.html", label: "App Service" },
   // The one standard the site links to from a live page (site/shell.html).
   { source: "docs/SHELL.md", out: "SHELL.html", label: "The construction-set shell" },
   { source: "docs/GAMEBASE-APP.md", out: "GAMEBASE-APP.html", label: "The GameBase app" },
@@ -122,6 +119,9 @@ const rewriteHref = (href, ctx) => {
   // on the site itself, and not a file to look at in the repository.
   const sitePage = /^site\/([\w-]+\.html)$/.exec(repoPath);
   if (sitePage) return "../" + sitePage[1] + (fragment ? "#" + fragment : "");
+  // Unpublished and not in the public copy either: there is nowhere a visitor
+  // can read it, so the caller writes the words and no link.
+  if (isPrivate(repoPath)) return null;
   // GitHub gives a Markdown heading the anchor this renderer does, so a
   // fragment into an unpublished document still lands on its heading.
   return repoLink(repoPath) + (fragment && repoPath.endsWith(".md") ? "#" + fragment : "");
@@ -152,7 +152,8 @@ const inline = (text, ctx) => {
   let m;
   while ((m = re.exec(text))) {
     out += basicInline(text.slice(last, m.index));
-    out += '<a href="' + escapeHtml(rewriteHref(m[2], ctx)) + '">' + basicInline(m[1]) + "</a>";
+    const href = rewriteHref(m[2], ctx);
+    out += href === null ? basicInline(m[1]) : '<a href="' + escapeHtml(href) + '">' + basicInline(m[1]) + "</a>";
     last = m.index + m[0].length;
   }
   out += basicInline(text.slice(last));
@@ -397,7 +398,7 @@ export async function renderDocs(outDir) {
   await mkdir(outDir, { recursive: true });
 
   for (const page of PAGES) {
-    const markdown = await readFile(resolve(root, page.source), "utf8");
+    const markdown = withoutMarkers(await readFile(resolve(root, page.source), "utf8"));
     const dir = page.source.includes("/") ? page.source.slice(0, page.source.lastIndexOf("/")) : "";
     const { html, headings } = render(markdown, { dir });
 

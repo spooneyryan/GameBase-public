@@ -790,6 +790,3 @@ npm run doctor
 | Two players never pair | Their pairing tokens differ, or the client and relay are different versions. |
 | `The token '&&' is not a valid statement separator` | PowerShell 5.1. One command per line, or `cmd1; if ($?) { cmd2 }`. |
 
-Still stuck? [MAINTENANCE.md](MAINTENANCE.md) covers the feed itself — what
-expires, what breaks — and [SETUP.md](SETUP.md) is the publishing side, if the
-problem turns out to be that something never got released.
