@@ -162,6 +162,13 @@ A door is a tile position plus the room it leads to; a lock is what the
 player must be carrying or have done. Free fields simply have one room
 and no doors.
 
+**2026-12-12:** as built there is one format, not two:
+`defineTopdownFormat` saves the World with its maps inside it, because a
+map travelling alone is a bag of dangling ids (`topdown/document.js`). A
+door also has an `id` and an `open` flag, and a switch lock is
+`lock: "switch"` with the switch in `switchId` rather than `"switch:<id>"`
+(`topdown/contract.js`).
+
 ### 4.2 The simulation
 
 **Movement** is the Celeste model with the gravity taken out: an actor is
@@ -207,6 +214,12 @@ A registry of named behaviours resolved from data, as `runnjump` does:
 is code. Reactions reuse the platformer's narrow table shape — `when`
 hurt/died/spotted, `do` damage/drop/spawn/becomeKind — rather than
 inventing a second one.
+
+**2026-12-12:** as built, the registry has the first nine of those and no
+`spawner` — the horde's waves do the spawning, from the world's rules — and
+there is no reaction table: what a death drops is `drop` and `dropChance` on
+the actor's definition, rolled with the run's dice (`topdown/behaviors.js`,
+`topdown/contract.js`).
 
 ### 4.4 Progression
 

@@ -44,6 +44,17 @@ verified by hand and both fixed here. What survived that is what follows.
 > `spectate`; watching now counts as being in a match on all of them. The
 > suite is at 51, so the counts below — 34, 40, 43, 45, forty-seven —
 > predate this.
+>
+> **2026-12-12.** The package is still unbuilt. One more change went into
+> both relays the same way: a client leaving on purpose says `bye`, and both
+> end the match at once instead of holding the seat (`e5a6443`), with three
+> scenarios. The suite is at 54. `Relay.Log` has fifteen event names now,
+> `player-left` the new one, where §2 counts fourteen. One thing §2 says was
+> never so: the 400-per-second window is not tested anywhere; only the
+> 1 MiB cap is, against the C# alone. The line numbers cited below
+> no longer match the files. [COOP-DIRECT.md](COOP-DIRECT.md), designed
+> today, puts a list of partner-bound types beside `PROTOCOL_VERSION` in
+> R0's `protocol.ts`, and does R0's first half itself if R0 has not landed.
 
 ---
 

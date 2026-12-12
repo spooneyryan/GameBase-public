@@ -906,6 +906,61 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: 'a player who says goodbye is not waited for',
+    because:
+      'A closed socket is all a relay sees of a tunnel and of a player who chose to leave alike, so it held the seat of somebody who had left on purpose for the whole window, and the player still there watched “the other player dropped — waiting for them…” for thirty seconds of a match that was already over. `bye` says which it was. It is acted on when it arrives, not when the socket closes, and the seat it gave up cannot be taken back.',
+    async run(harness, assert) {
+      const { host, guest, guestToken } = await pair(harness)
+      guest.send({ t: 'bye' })
+      await harness.settle()
+      assert.deepEqual(types(host), ['peer-gone'], 'the partner should be told it is over, not to wait')
+      assert.deepEqual(types(guest), [], 'and the goodbye is answered by nothing and forwarded to nobody')
+
+      const back = await comeBack(harness, guestToken)
+      assert.deepEqual(types(back), ['gone'], 'a seat given up is not held for anybody')
+      guest.close()
+      host.close()
+      back.close()
+    },
+  },
+  {
+    name: 'a goodbye ends the match for whoever is watching',
+    because:
+      'A watcher is sent `peer-gone` when a match ends, and a match a player left on purpose has ended. Without it the watcher would sit in front of a frozen game until the player still there closed their socket too.',
+    async run(harness, assert) {
+      const match = await watchedMatch(harness, assert)
+      match.host.send({ t: 'bye' })
+      await harness.settle()
+      assert.deepEqual(types(match.watcher), ['peer-gone'], 'the watcher should be told the match is over')
+      assert.deepEqual(types(match.guest), ['peer-gone'], 'and so should the player still there')
+
+      const late = await open(harness)
+      late.send({ t: 'spectate', id: match.id, mp: 'tok', v: harness.version })
+      await harness.settle()
+      assert.deepEqual(types(late), ['gone'], 'a match somebody left cannot be watched')
+      match.host.close()
+      match.guest.close()
+      match.watcher.close()
+      late.close()
+    },
+  },
+  {
+    name: 'a goodbye from a player waiting on a held seat gives the seat up',
+    because:
+      'The seat is held for the player still connected. One who stops waiting and leaves has left nobody to come back to, so the returning player must be refused at once, as they are when the waiting player’s socket closes, rather than seated opposite somebody who has gone.',
+    async run(harness, assert) {
+      const { host, guestToken } = await hostLeftWaiting(harness, assert)
+      host.send({ t: 'bye' })
+      await harness.settle()
+
+      const back = await comeBack(harness, guestToken)
+      assert.deepEqual(types(back), ['gone'], 'nobody is left to play with, so there is no seat to take')
+      assert.deepEqual(types(host), [], 'and the player who left is told nothing more')
+      host.close()
+      back.close()
+    },
+  },
+  {
     name: 'a player waiting on a held seat cannot join another game',
     because:
       'A player whose partner dropped is not paired: the pair came apart when the socket did. So the already-paired check let them through, and they could join a lobby while a seat was still held for them. Then the dropped player came back, the resume overwrote that second pairing, and the third player was left in a match with nobody on the other end and never told. Waiting on a seat is being in a game.',

@@ -5,6 +5,15 @@ bombs on a fuse, blasts that stop at masonry, pickups under the rubble, and
 the last one standing. Bomberman's shape without being Bomberman, with the
 chase-maze variant reachable from the same vocabulary.
 
+> **This is the plan, kept as the record of how the pack was built.** It is
+> not the reference. For what the pack does now, read the `maze` section of
+> [packages/arcade/README.md](../packages/arcade/README.md) and the types in
+> `packages/arcade/maze/index.d.ts`. A round ends `won`, `lost` or `draw`;
+> there is no exit tile, so a game about finding the way out of a maze is
+> not this pack ([section 6](#6-deliberately-not-in-version-one)). The
+> "chase-maze variant" above is not a mode of the pack either: the rules are
+> versus or clear-the-enemies, and `chaser` is one kind of enemy.
+
 Checked against the code like [CANNON.md](CANNON.md) and
 [PLATFORMER.md](PLATFORMER.md) before it; every reuse claim below names its
 module. This is the second of the two packs Ryan endorsed on 2026-08-29, and

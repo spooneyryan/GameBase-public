@@ -8,7 +8,8 @@ Ryan, 2026-10-08:
 and on 2026-10-17, to "write the plan for the host app": "Sounds good,
 proceed!"
 
-**A plan, not a runbook.** Nothing in it is built. It is step 3 of
+**A plan, not a runbook.** Nothing in it was built when it was written;
+*Where it stands*, at the end of §4, says what is now. It is step 3 of
 [SHELL.md](SHELL.md) §5, written now because step 2 is done: all four sets
 wear the shell's keys, help and preferences, and two wear its whole frame.
 It was checked against four read-only surveys of the sets as they stood on
@@ -69,6 +70,7 @@ What decides the plan, in order of weight:
 that imported its editor stylesheet, so its live editor ran from 2026-10-13
 without the stage's fill, the minimap's placement or its dialogs' styles.
 Fixed on its branch the same day; its deploying push is Ryan's.
+(**2026-12-12:** deployed with slices 1 and 3 on 2026-10-20.)
 
 ## 3. The shape: rooms first, one frame later
 
@@ -126,6 +128,15 @@ deploying pushes that land slices 1 and 3 on each set's deploying branch, the
 service connections for the Racer and the app, and the app project's job
 authorization scope, without which its pipeline cannot download the sets'
 builds. Slice 4 waits until the app has served a release.
+
+**2026-12-12**, from the journal's last word on it, 2026-10-27: Ryan landed
+slices 1 and 3 in all four sets on 2026-10-20, and the Platformer, Starline
+and Pinball deployed and are live with them. The Racer's `main` and the
+app's pipeline were run and stopped at validation, because neither project
+has a service connection, and both App Services still answer with Azure's
+placeholder. So the app has not served a release. Still Ryan's: the service
+connections for the Racer and the app, and the app project's job
+authorization scope. Slice 4 still waits on the first release.
 
 ## 5. What GameBase gains first
 

@@ -88,8 +88,9 @@ export interface Match {
   /**
    * Cut one seat’s socket, the way a tunnel does.
    *
-   * Not the same as `leave()`: nothing here is deliberate, so the session
-   * treats it as a drop and tries to take its seat back. The relay holds the
+   * Not the same as `leave()`, which says goodbye first: nothing here is
+   * deliberate, so the session treats it as a drop and tries to take its
+   * seat back. The relay holds the
    * seat for its window, the survivor is told, and the returning client asks
    * the peer to re-serve what it missed.
    */
@@ -125,7 +126,7 @@ export function createMatch<TInput>(options: MatchOptions<TInput>): Match {
   const lastPumped: [number, number] = [0, 0]
 
   /** Every socket a seat has opened, newest last, so a test can cut one. */
-  const socketsBySeat: Array<Array<{ close(): void }>> = [[], [], []]
+  const socketsBySeat: Array<Array<{ drop(): void }>> = [[], [], []]
   /** Watchers attached with `watch`, pumped by `advance` with the players. */
   const watchers: Spectator[] = []
 
@@ -288,7 +289,7 @@ export function createMatch<TInput>(options: MatchOptions<TInput>): Match {
       const sockets = socketsBySeat[seat]
       const live = sockets?.[sockets.length - 1]
       if (!live) throw new Error(`seat ${seat} has no socket to drop`)
-      live.close()
+      live.drop()
       link.settle()
     },
     watch(hooks, on) {

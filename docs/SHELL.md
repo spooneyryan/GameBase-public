@@ -32,10 +32,11 @@ never had, the preferences under its old namespace — **and Pinball** (slice
 rows rendered from the table. **All four sets wear the shell**, and three
 are live since 2026-10-13 — the Platformer's `main`, Starline's `master` and
 Pinball's `master-RELEASE` each deployed green; the Racer's repository, App
-Service and pipeline exist and its first run waits on its service connections.
-Since 2026-10-17 Starline wears the whole frame too (`Shell`, `DocumentBar`,
-`Workspace`, the sheets; on its `dev-claude`), so only Pinball keeps a frame
-of its own, which the GameBase app's plan leaves it as a room for good; and
+Service and pipeline exist and no run can pass until its service connections
+do. Since 2026-10-17 Starline wears the whole frame too (`Shell`,
+`DocumentBar`, `Workspace`, the sheets; landed on its `master` on 2026-10-20
+and live), so only Pinball keeps a frame of its own, which the GameBase
+app's plan leaves it as a room for good; and
 every set shares the person's half of the preferences (`shared: true`) and
 shows the way home when it is a room under the GameBase app.
 
@@ -258,6 +259,9 @@ and draws the frame itself, under the same class names so the one
 stylesheet could serve it if it ever staged one. A plain-DOM twin of `Shell`
 is the follow-up EDITOR-UX §5.3 already named for the document bar, and
 this is its second consumer; it is in future.md.
+(**2026-12-12:** done on 2026-10-09 as far as it needs to go — Pinball's
+help rows, fifteen lines of DOM over `describeShortcuts`, §6 slice 4; a twin
+of the whole frame is not asked for by anything.)
 
 ## 4. Measured against the product standard
 
@@ -291,7 +295,11 @@ four addresses, so this is a road, and the shell is its first mile:
 Step 2 is done, and step 3 is planned in [GAMEBASE-APP.md](GAMEBASE-APP.md)
 (2026-10-17). A survey of the four sets changed its order: one address with
 each set as a room under it comes first, because every set assumes it owns
-the page; one frame follows per set, for the sets that earn it.
+the page; one frame follows per set, for the sets that earn it. The rooms
+were built the same day: the `GameBaseApp` repository's host serves the
+launcher and the four sets' builds as rooms, proven locally. It is not
+deployed; its pipeline waits on service connections and a project setting
+that are Ryan's (GAMEBASE-APP.md says where it stands).
 
 ## 6. Adopting it, one slice per set
 

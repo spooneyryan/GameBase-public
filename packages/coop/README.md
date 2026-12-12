@@ -3,6 +3,18 @@
 Deterministic lockstep with rollback, for two-player games. The client half;
 the relay ships as `CCLLC.Coop.Relay` and the two share one version.
 
+**If you are an agent,** this README is the reference for one package, and
+the guide to read first is GameBase's [AGENTS.md](../../AGENTS.md): what
+each package is for, which piece to reach for when, and the rules that
+decide most questions. Its
+[section 4](../../AGENTS.md#4-adding-co-op-to-a-game) is the procedure for
+adding co-op to a game, and it is read whole before any code is written.
+Those links resolve in the repository. From an installed package the same
+guide is at
+<https://github.com/spooneyryan/GameBase-public/blob/main/AGENTS.md>,
+and a project GameMaker generated has its own `AGENTS.md` beside its
+`package.json`.
+
 ```ts
 import { createCoop } from '@ccllc/coop'
 

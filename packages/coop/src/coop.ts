@@ -69,6 +69,15 @@ import {
  * version-2 client on a version-1 relay would see every game on the box and
  * believe a private lobby was public. The second is why this is a refusal to
  * pair rather than a graceful degradation.
+ *
+ * NOT bumped for `bye`, the goodbye a session sends as it leaves on purpose,
+ * because nothing on either side misreads it. A relay from before it drops it
+ * unread, as it drops every message it does not know, and holds the seat for
+ * its window as it always did. A client from before it never sends one, and
+ * a relay that knows it treats that client's close as the drop it always
+ * treated it as; the player left behind is sent `peer-gone`, which every
+ * client already understands. Each pairing degrades to the old behaviour, so
+ * bumping this would refuse pairs that work.
  */
 export const PROTOCOL_VERSION = 2
 
@@ -504,6 +513,14 @@ export interface CoopSession {
   cancel(): void
   /** Play the same match again: one new seed, both sides rebuild. */
   rematch(): void
+  /**
+   * Leave the match, or the lobby, and close the socket.
+   *
+   * Says `bye` to the relay first, so the other player is sent `peer-gone`
+   * at once instead of being held for the relay's reconnect window as if this
+   * were a dropped connection. `dispose` says it too. A relay from before
+   * 2.0.52 ignores the goodbye and holds the seat for its window, as it did.
+   */
   leave(): void
   /** Drive the simulation. Call every frame; the session paces itself. */
   pump(now: number): void
@@ -538,7 +555,13 @@ export interface CoopSession {
    *
    * `checked` counts the peer's fingerprints that were compared against our
    * own. A silent alarm and an alarm nobody armed look identical from the
-   * outside, and this is how they are told apart.
+   * outside, and this is how they are told apart. With a `fingerprint` hook
+   * on both sides it rises by one for every thirty ticks both have settled,
+   * twice a second at 60 ticks a second, however those ticks settled: with
+   * the peer's input in hand, or on a guess the input later confirmed. A
+   * count that stops rising while the match plays is an alarm that has
+   * stopped listening. Against a peer on a release before 2.0.52 it rises
+   * only for ticks both sides happened to settle with real input.
    */
   readonly stats: {
     rollbacks: number
@@ -729,8 +752,34 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
    * clients, and comparing those would cry wolf every single tick, whereas
    * two settled states at the same tick must be identical or something is
    * genuinely wrong.
+   *
+   * A tick settles one of two ways, and for a long time only one of them was
+   * fingerprinted. It is stepped with the peer's real input, or it is stepped
+   * on a guess that the real input later confirms. The second is most ticks
+   * on any link slower than the input delay, and in a turn-based game, where
+   * the idle player's guess is nearly always right, it is very nearly all of
+   * them. Burrow Brawl showed it: with 150ms of lag switched on mid-match the
+   * host's `checked` stood at 40 while 2,500 ticks settled, because each of
+   * them was confirmed, dropped and never looked at. See `fpPending`.
    */
   const fpAt = new Map<number, string | number>()
+  /**
+   * Fingerprints taken on a GUESS, at the ticks that are exchanged, waiting for
+   * the guesses behind them to be confirmed.
+   *
+   * The state a confirmed guess leaves is the state it was stepped into, so
+   * the fingerprint can be taken then, while that state is live, and held
+   * until it is known to be final. The alternative, fingerprinting the state
+   * once the guess is confirmed, means restoring a snapshot to read it and
+   * restoring the present to carry on: two restores per tick, which costs
+   * more than the step. Re-stepping the tick replaces the entry, with the
+   * truth or with a new guess, so a wrong one can never be promoted.
+   *
+   * Only on the exchanged ticks, one in FP_EVERY, so prediction adds about one
+   * fingerprint a second to a session that already takes one for every tick
+   * it steps with real input.
+   */
+  const fpPending = new Map<number, string | number>()
   /**
    * The peer's fingerprints for ticks we have not settled YET.
    *
@@ -749,8 +798,22 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
    * able to run all afternoon.
    */
   const taped: { local: RecordedInput[]; peer: RecordedInput[] } = { local: [], peer: [] }
+  /**
+   * The ticks whose fingerprints are exchanged: every multiple of this.
+   *
+   * Fixed ticks rather than each side's own moments. A side used to send a
+   * fingerprint at the first tick it happened to settle by stepping with real
+   * input once thirty had passed, so where it spoke depended on which of its
+   * ticks had been predicted, and the other side could compare only if it had
+   * settled that same tick the same way. On a fixed schedule both sides know
+   * in advance which ticks will be asked about, and take those fingerprints
+   * however the tick settles.
+   *
+   * A client from before this sends at its own moments still, and both kinds
+   * read a fingerprint for a tick they never took as no evidence either way,
+   * so a mixed pair compares less and never raises a false alarm.
+   */
   const FP_EVERY = 30
-  let fpNext = FP_EVERY
   /** Highest tick already fingerprinted; each settles exactly once. */
   let fpHigh = -1
 
@@ -866,8 +929,8 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
     spare.length = 0
     guessed.clear()
     fpAt.clear()
+    fpPending.clear()
     peerFp.clear()
-    fpNext = FP_EVERY
     fpHigh = -1
     confirmed = -1
     lastRealPeer = undefined
@@ -1013,26 +1076,86 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
     //
     // `tick > fpHigh` keeps it to once per tick — replays march back over
     // settled ground constantly, and re-deriving a known answer is waste.
-    // Every settled tick is recorded but only every FP_EVERY-th is sent: the
-    // recording is what makes the comparison land, since the peer picks its
-    // own moments to speak and a fingerprint for a tick we never kept is a
-    // question we cannot answer.
-    if (opts.hooks.fingerprint && real && tick > fpHigh) {
-      fpHigh = tick
-      const h = opts.hooks.fingerprint()
-      fpAt.set(tick, h)
-      fpAt.delete(tick - FP_HISTORY)
-      // A fingerprint the peer sent before we got here.
-      const waiting = peerFp.get(tick)
-      if (waiting !== undefined) {
-        peerFp.delete(tick)
-        fpChecked++
-        if (waiting !== h) raiseDesync(tick, 'fingerprint')
+    // Every settled tick is recorded, for the desync report, but only the
+    // exchanged ones are sent; see FP_EVERY.
+    //
+    // A tick stepped on a guess is fingerprinted only if it is one of those,
+    // and held as PENDING until the guesses behind it are confirmed, which is
+    // reconcile's to decide. Stepping it again with the truth settles it here
+    // instead, so the pending entry goes.
+    if (opts.hooks.fingerprint) {
+      if (real) {
+        fpPending.delete(tick)
+        if (tick > fpHigh) settleFingerprint(tick, opts.hooks.fingerprint())
+      } else if (tick % FP_EVERY === 0 && tick > fpHigh) {
+        fpPending.set(tick, opts.hooks.fingerprint())
       }
-      if (tick >= fpNext) {
-        fpNext = tick + FP_EVERY
-        say({ t: 'fp', tick, h, gen })
-      }
+    }
+  }
+
+  /**
+   * Record a settled tick's fingerprint, check it against the peer's if that
+   * arrived first, and send it if it is one of the exchanged ticks.
+   *
+   * Called in ascending order of tick, which is what lets the history be
+   * retired from the front: a session under prediction settles ticks with
+   * gaps between them, and dropping one exact key per insert, as this used
+   * to, left every key whose successor never came behind for the rest of the
+   * match.
+   */
+  function settleFingerprint(at: number, h: string | number): void {
+    fpHigh = at
+    fpAt.set(at, h)
+    for (const old of fpAt.keys()) {
+      if (old > at - FP_HISTORY) break
+      fpAt.delete(old)
+    }
+    // A fingerprint the peer sent before we got here.
+    const waiting = peerFp.get(at)
+    if (waiting !== undefined) {
+      peerFp.delete(at)
+      fpChecked++
+      if (waiting !== h) raiseDesync(at, 'fingerprint')
+    }
+    if (at % FP_EVERY === 0) {
+      // Anything the peer sent for a tick behind this one is now for a tick
+      // we will never fingerprint, and would only crowd out the ones we will.
+      for (const old of peerFp.keys()) if (old < at) peerFp.delete(old)
+      say({ t: 'fp', tick: at, h, gen })
+    }
+  }
+
+  /**
+   * The last tick that will never be simulated again; see `settled`.
+   *
+   * Below the first tick still stepped on a guess as well as below the first
+   * whose peer input is unknown: input arrives between pumps, so the truth
+   * for a guessed tick can be in hand before reconcile has compared it, and
+   * until it has, the state that tick produced may be about to be rolled back.
+   */
+  function settledThrough(): number {
+    if (!rollback) return tick - 1
+    let first = Math.min(confirmed + 1, tick)
+    for (const t of guessed.keys()) if (t < first) first = t
+    return first - 1
+  }
+
+  /**
+   * Settle the pending fingerprints whose ticks are now final, oldest first.
+   *
+   * A state at tick T is final once every tick before T is: T is at most one
+   * past the last settled tick.
+   */
+  function promoteFingerprints(): void {
+    if (fpPending.size === 0) return
+    const upto = settledThrough() + 1
+    for (;;) {
+      let next = -1
+      for (const at of fpPending.keys()) if (at <= upto && (next < 0 || at < next)) next = at
+      if (next < 0) return
+      const h = fpPending.get(next)!
+      fpPending.delete(next)
+      if (next > fpHigh) settleFingerprint(next, h)
     }
   }
 
@@ -1058,6 +1181,11 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
       }
       if (earliest < 0 || t < earliest) earliest = t
     }
+    // Before any rewind, not after it. Everything before the earliest wrong
+    // guess is settled now, and a fingerprint held for it belongs to the
+    // ticks the rewind is about to settle past: done afterwards, it would be
+    // older than the ones re-simulation had just recorded, and skipped.
+    promoteFingerprints()
     if (earliest < 0) return
 
     const snap = snaps.get(earliest)
@@ -1516,12 +1644,33 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
   function end(reason: 'peer-gone' | 'no-connection' | 'left'): void {
     const wasRunning = running
     running = false
+    // Let go of the socket BEFORE closing it. Its close handler asks whether
+    // it is still this session's socket, and a socket that reports its close
+    // at once, as a fake or a polyfill may, was answered yes: the handler
+    // took a deliberate leave for a drop and ended the session a second time,
+    // as `peer-gone`, from inside the first.
+    const sock = ws
+    ws = null
+    // SAY GOODBYE when the leaving is deliberate. A closed socket is all the
+    // relay would otherwise see, and that is what a tunnel looks like too, so
+    // it held this seat for a reconnect and the other player sat through its
+    // whole window watching "waiting for them" for a match already over.
+    // Sent straight to the socket rather than through `say`: under `lagMs`
+    // that would wait on a timer, and the socket is closed before it fires.
+    // A relay from before `bye` drops it unread and holds the seat as it
+    // always did, so it needs no new protocol version.
+    if (reason === 'left') {
+      try {
+        sock?.send(JSON.stringify({ t: 'bye' }))
+      } catch {
+        // Never opened, or already gone: there is nobody to say it to.
+      }
+    }
     try {
-      ws?.close()
+      sock?.close()
     } catch {
       // Already gone, which is one of the ways we get here.
     }
-    ws = null
     // All of it, not just the two cheapest. `snaps` holds whole game states —
     // for a game with thousands of entities it is much the largest thing here
     // — and a session is normally kept alive after it ends so the player can
@@ -1534,6 +1683,7 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
     pruneFrom = 0
     guessed.clear()
     fpAt.clear()
+    fpPending.clear()
     peerFp.clear()
     spare.length = 0
     peerRecent.length = 0
@@ -1670,15 +1820,7 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
       return seed
     },
     get settled() {
-      if (!rollback) return tick - 1
-      // `tick` is the next tick to step; `confirmed` the last whose peer input
-      // is known. And below the first tick still stepped on a guess: input
-      // arrives between pumps, so the truth for a guessed tick can be in hand
-      // before reconcile has compared it — and until it has, the state that
-      // tick produced may be the one about to be rolled back.
-      let first = Math.min(confirmed + 1, tick)
-      for (const t of guessed.keys()) if (t < first) first = t
-      return first - 1
+      return settledThrough()
     },
     get paused() {
       return paused

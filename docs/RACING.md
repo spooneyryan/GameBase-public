@@ -457,9 +457,11 @@ reachable from a step, the drivers included.
   not steer round oil. A hazard offset per sample, built with the line, is
   the natural addition.
 - **No track editor.** A track is a node list and a few patch lists — small
-  enough to hand-write and to share in a link. The construction set is
-  planned in [RACER-CONSTRUCTION-SET.md](RACER-CONSTRUCTION-SET.md), and
-  version 2 of the format is its first piece.
+  enough to hand-write and to share in a link. The editor is a product of
+  its own, the Racer Construction Set, built in its own repository on
+  2026-09-25 from [RACER-CONSTRUCTION-SET.md](RACER-CONSTRUCTION-SET.md);
+  version 2 of the format and `racing/authoring.js` are the pack's half of
+  it.
 - **No split screen.** A game that wants one frames each seat itself;
   outside elimination the simulation's camera is only a suggestion.
 - **Micro Machines' vehicles.** Speedboats, tanks and helicopters are cars

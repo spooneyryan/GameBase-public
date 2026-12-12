@@ -42,6 +42,13 @@ public static class Relay
     /// client talking to a version-2 relay would list every game on the box and
     /// believe a private lobby was public, which is why this is a refusal
     /// rather than a graceful degradation.
+    ///
+    /// NOT bumped for `bye`, the goodbye a client sends as it leaves on
+    /// purpose, because nothing on either side misreads it. A relay from
+    /// before it drops it unread and holds the seat as it always did; a
+    /// client from before it never sends one, and its close is treated as the
+    /// drop it always was. Every mixed pair gets the behaviour it had, so a
+    /// bump would only refuse pairs that work.
     /// </summary>
     public const int ProtocolVersion = 2;
 
@@ -530,6 +537,23 @@ public static class Relay
                     if (had) Say("lobby-cancelled");
                     await Send(ws, new JsonObject { ["t"] = "cancelled" });
                 }
+                else if (t == "bye")
+                {
+                    // LEAVING ON PURPOSE. A closed socket is all this relay
+                    // otherwise sees, of a tunnel and of a player who chose to
+                    // go alike, so it held the seat of somebody who had left
+                    // and the player still there watched "waiting for them"
+                    // for the whole ResumeWindow. `bye` says which it was: the
+                    // same teardown a close does, at once, with no seat held.
+                    //
+                    // Answered by nothing, and the socket stays open; the
+                    // client closes it straight after. No version gate, and
+                    // no version bump: a relay from before this drops `bye`
+                    // unread as it drops anything unknown, and a client from
+                    // before it never sends one, so each side of a mixed pair
+                    // gets the behaviour it had.
+                    await Part(ws, deliberate: true);
+                }
                 else if (t == "spectate")
                 {
                     if ((int)Num(msg, "v") != ProtocolVersion)
@@ -804,94 +828,116 @@ public static class Relay
         }
         finally
         {
-            System.Net.WebSockets.WebSocket? peer = null;
-            Vacancy? vacancy = null;
-            Match? leftWatching = null;
-            List<System.Net.WebSockets.WebSocket>? endedWatchers = null;
-            lock (Gate)
-            {
-                _openSockets--;
-                if (Hosting.TryGetValue(ws, out var lobby)) Remove(lobby);
-                if (Peers.TryGetValue(ws, out peer))
-                {
-                    Peers.Remove(ws);
-                    if (peer is not null) Peers.Remove(peer);
-                    // HOLD THE SEAT rather than end the match. A blip on a train
-                    // used to be final; the surviving player got peer-gone and the
-                    // run was unrecoverable even though their own state was intact.
-                    if (peer is not null && ResumeTokens.TryGetValue(ws, out var token) && ResumeWindow > TimeSpan.Zero)
-                    {
-                        vacancy = new Vacancy
-                        {
-                            Token = token,
-                            Mp = MpOf(peer),
-                            Waiting = peer,
-                            DroppedAt = DateTimeOffset.UtcNow,
-                        };
-                        Vacancies[token] = vacancy;
-                    }
-                }
-                ResumeTokens.Remove(ws);
-                PlayingAs.Remove(ws);
-                // A SEAT IS HELD FOR SOMEBODY: the player still connected. If
-                // that was this socket, there is nobody left for the one coming
-                // back to play with, and the seat goes with it. This socket left
-                // Peers when its partner dropped, so nothing above looks at the
-                // vacancy waiting on it -- and left standing, a `resume` inside
-                // the window was answered `resumed` and paired with a socket
-                // that had already closed. The returning player was never sent
-                // `peer-gone` either: by every sign it could read it was back in
-                // a match, and nobody was in it.
-                //
-                // A scan, and a short one: Vacancies only ever holds seats
-                // dropped inside the last ResumeWindow.
-                List<Vacancy>? abandoned = null;
-                foreach (var held in Vacancies.Values)
-                {
-                    if (ReferenceEquals(held.Waiting, ws)) (abandoned ??= new()).Add(held);
-                }
-                if (abandoned is not null)
-                {
-                    foreach (var held in abandoned)
-                    {
-                        Vacancies.Remove(held.Token);
-                        held.Closed = true;
-                    }
-                }
-                if (Watching.TryGetValue(ws, out var watched))
-                {
-                    watched.Watchers.Remove(ws);
-                    Watching.Remove(ws);
-                    leftWatching = watched;
-                }
-                if (InMatch.TryGetValue(ws, out var mine))
-                {
-                    InMatch.Remove(ws);
-                    // The match ends when a PLAYER goes for good, not when one
-                    // drops -- a held seat is still a match somebody is watching.
-                    // The seat remembers which, so that the match can end with
-                    // it if nobody comes back.
-                    if (vacancy is null) endedWatchers = End(mine);
-                    else vacancy.Match = mine;
-                }
-            }
-            if (vacancy is not null)
-            {
-                Say("seat-vacant");
-                await Send(vacancy.Waiting, new JsonObject { ["t"] = "peer-dropped", ["ms"] = (long)ResumeWindow.TotalMilliseconds });
-                // A scoped delay rather than a background sweeper: it belongs to
-                // one vacancy, cancels itself by finding the entry gone, and
-                // cannot outlive the thing it is about.
-                _ = ExpireVacancy(vacancy);
-            }
-            else if (peer is not null) await Send(peer, new JsonObject { ["t"] = "peer-gone" });
-            if (leftWatching is not null) await Tell(leftWatching, leftWatching.Watchers.Count);
-            if (endedWatchers is not null)
-            {
-                foreach (var watcher in endedWatchers) await Send(watcher, new JsonObject { ["t"] = "peer-gone" });
-            }
+            lock (Gate) _openSockets--;
+            await Part(ws, deliberate: false);
             Say("socket-closed");
         }
+    }
+
+    /// <summary>
+    /// Take a socket out of everything it is in: its lobby, its pair, any seat
+    /// held for it, and the match it plays or watches; and tell whoever that
+    /// leaves behind.
+    ///
+    /// Called when the socket closes, and when it says <c>bye</c>. The two
+    /// differ in one thing. A socket that closes may be a tunnel, so its seat
+    /// is held for <see cref="ResumeWindow"/> and its partner sent
+    /// <c>peer-dropped</c>; one that said goodbye is not coming back, so its
+    /// partner is sent <c>peer-gone</c> at once. Safe to call twice: a socket
+    /// that said goodbye and then closed finds nothing left to take apart.
+    /// </summary>
+    private static async Task Part(System.Net.WebSockets.WebSocket ws, bool deliberate)
+    {
+        System.Net.WebSockets.WebSocket? peer = null;
+        Vacancy? vacancy = null;
+        Match? leftWatching = null;
+        List<System.Net.WebSockets.WebSocket>? endedWatchers = null;
+        var wasPlaying = false;
+        lock (Gate)
+        {
+            if (Hosting.TryGetValue(ws, out var lobby)) Remove(lobby);
+            if (Peers.TryGetValue(ws, out peer))
+            {
+                wasPlaying = true;
+                Peers.Remove(ws);
+                if (peer is not null) Peers.Remove(peer);
+                // HOLD THE SEAT rather than end the match. A blip on a train
+                // used to be final; the surviving player got peer-gone and the
+                // run was unrecoverable even though their own state was intact.
+                // Not for a goodbye: a player who left is not coming back.
+                if (!deliberate && peer is not null && ResumeTokens.TryGetValue(ws, out var token) && ResumeWindow > TimeSpan.Zero)
+                {
+                    vacancy = new Vacancy
+                    {
+                        Token = token,
+                        Mp = MpOf(peer),
+                        Waiting = peer,
+                        DroppedAt = DateTimeOffset.UtcNow,
+                    };
+                    Vacancies[token] = vacancy;
+                }
+            }
+            ResumeTokens.Remove(ws);
+            PlayingAs.Remove(ws);
+            // A SEAT IS HELD FOR SOMEBODY: the player still connected. If
+            // that was this socket, there is nobody left for the one coming
+            // back to play with, and the seat goes with it. This socket left
+            // Peers when its partner dropped, so nothing above looks at the
+            // vacancy waiting on it -- and left standing, a `resume` inside
+            // the window was answered `resumed` and paired with a socket
+            // that had already closed. The returning player was never sent
+            // `peer-gone` either: by every sign it could read it was back in
+            // a match, and nobody was in it.
+            //
+            // A scan, and a short one: Vacancies only ever holds seats
+            // dropped inside the last ResumeWindow.
+            List<Vacancy>? abandoned = null;
+            foreach (var held in Vacancies.Values)
+            {
+                if (ReferenceEquals(held.Waiting, ws)) (abandoned ??= new()).Add(held);
+            }
+            if (abandoned is not null)
+            {
+                wasPlaying = true;
+                foreach (var held in abandoned)
+                {
+                    Vacancies.Remove(held.Token);
+                    held.Closed = true;
+                }
+            }
+            if (Watching.TryGetValue(ws, out var watched))
+            {
+                watched.Watchers.Remove(ws);
+                Watching.Remove(ws);
+                leftWatching = watched;
+            }
+            if (InMatch.TryGetValue(ws, out var mine))
+            {
+                InMatch.Remove(ws);
+                // The match ends when a PLAYER goes for good, not when one
+                // drops -- a held seat is still a match somebody is watching.
+                // The seat remembers which, so that the match can end with
+                // it if nobody comes back.
+                if (vacancy is null) endedWatchers = End(mine);
+                else vacancy.Match = mine;
+            }
+        }
+        if (vacancy is not null)
+        {
+            Say("seat-vacant");
+            await Send(vacancy.Waiting, new JsonObject { ["t"] = "peer-dropped", ["ms"] = (long)ResumeWindow.TotalMilliseconds });
+            // A scoped delay rather than a background sweeper: it belongs to
+            // one vacancy, cancels itself by finding the entry gone, and
+            // cannot outlive the thing it is about.
+            _ = ExpireVacancy(vacancy);
+        }
+        else if (peer is not null) await Send(peer, new JsonObject { ["t"] = "peer-gone" });
+        if (leftWatching is not null) await Tell(leftWatching, leftWatching.Watchers.Count);
+        if (endedWatchers is not null)
+        {
+            foreach (var watcher in endedWatchers) await Send(watcher, new JsonObject { ["t"] = "peer-gone" });
+        }
+        if (deliberate && wasPlaying) Say("player-left");
     }
 
     /// <summary>

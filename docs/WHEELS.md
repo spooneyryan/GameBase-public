@@ -100,7 +100,7 @@ Three properties follow, and everything downstream leans on them:
    points. Truncating would lose the far end and ride a player off into
    nothing; coarsening keeps every segment and every surface and spends
    fewer points on the curves. Real content is nowhere near it: Ridge Run
-   is 294 points.
+   is 298 points.
 
 The cost, stated rather than discovered: **no overhangs and no loops.**
 Trials HD has loops; this does not. Everything else Ryan asked for is

@@ -8,6 +8,15 @@ implementation was already the best, not new invention.
 that constraint is deliberate — it is what makes the library easy to drop into
 the next quick game. Types are hand-written `.d.ts` files alongside the runtime.
 
+**If you are an agent,** this README is the reference for one package, and
+the guide to read first is GameBase's [AGENTS.md](../../AGENTS.md): what
+each package is for, which piece to reach for when, and the rules that
+decide most questions. That link resolves in the repository. From an
+installed package the same guide is at
+<https://github.com/spooneyryan/GameBase-public/blob/main/AGENTS.md>,
+and a project GameMaker generated has its own `AGENTS.md` beside its
+`package.json`.
+
 ## Layout
 
 Layered by dependency. `core` makes no DOM assumptions; each layer may use the
@@ -44,6 +53,10 @@ import { deriveSkinFromHue, useSkin } from "@ccllc/arcade/skin";
 import { createWorld, normalizeLevel } from "@ccllc/arcade/shmup";
 ```
 
+The package root, `@ccllc/arcade`, re-exports `core`, `platform`, `skin`,
+`net` and `createTelemetry` in one import; every other layer is a subpath
+only. Import the subpath when it matters how much a game pulls in.
+
 In a browser this resolves through an import map — see the one in
 `src/Ryan/games/SpeegeBall/index.html`. Browsers do not do Node's
 directory-to-index resolution, so each sub-path needs its own entry.
@@ -71,6 +84,9 @@ while developing. Passing nothing costs nothing.
 | Event | Says |
 |---|---|
 | `settings.storage-blocked` | The browser refused to persist. Reported once, not per write — otherwise invisible until a player finds their settings gone. |
+| `settings.corrupt` | The stored settings would not parse or migrate, so the defaults were used. Storage still works, and the next write replaces the bad value. |
+| `library.storage-blocked` | The browser refused to persist a shelf. Reported once, when the library is made or at the first refused write. |
+| `library.full` | A save took the shelf past its `limit`, and the oldest entries were dropped. Never the one just saved. |
 | `storage.migrated` | An IndexedDB store's first run carried a localStorage shelf across: the keys copied, and whether the originals were freed. |
 | `storage.write-failed` | A write did not commit to IndexedDB. The store keeps serving from memory and `persistent` is now false, so the UI can say that this save will not survive a reload. |
 | `storage.load-failed` | IndexedDB could not be opened or read. The session runs from memory and `persistent` says so. |
@@ -1380,14 +1396,14 @@ player slot or a satellite, and the world fires it in the step; run
 lives in `@ccllc/studio` (`BulletPatternStudio`); this module is the whole
 simulation of them.
 
-**It is deterministic, with one exception.** No `Math.random`, no `Date.now`;
+**It is deterministic.** No `Math.random`, no `Date.now`;
 weapon cooldowns are in elapsed simulation seconds rather than wall-clock, and a
-test fails the build if a step reaches for either. The exception is
-trigonometry, which is not bit-identical across engines: a replay recorded and
-played back on one machine is fine, and two *different* machines agreeing is
-not. That is what stands between this and `@ccllc/coop`, and it is written up
-in [docs/future.md](https://ccllc.visualstudio.com/Games/_git/GameBase?path=/docs/future.md)
-with the call sites and the shape of the fix.
+test fails the build if a step reaches for either. Trigonometry, which is not
+bit-identical across engines, comes from `core/trig`, and a second test fails
+the build if a step calls `Math.sin` or any of its relatives, so two
+*different* machines agree as well as one machine replaying itself. The call
+sites it replaced are written up in
+[docs/future.md](https://ccllc.visualstudio.com/Games/_git/GameBase?path=/docs/future.md).
 
 `defineLevelFormat` wires `normalizeLevel` into `core/document`, so a level
 gets the versioned envelope, refusal of foreign and future documents, downloads
@@ -1607,8 +1623,9 @@ Not here: the pointer gesture machine. Both games run the same shape, but
 Pinball's gestures carry curve control points and triangle vertices while
 Starline's carry a camera offset and group offsets, and the residue after
 injecting all of that looked likely to cost more in wiring than the duplication
-costs. Recorded in `docs/future.md` as a decision to revisit with these three
-in service.
+costs. Recorded in `docs/future.md`, and revisited there on 2026-08-22 with a
+third construction set in service: still no, because what the three sets'
+gestures carry is still disjoint.
 
 ### `runnjump`
 
@@ -1649,7 +1666,7 @@ import { createStage, emptyGame, normalizeGame } from "@ccllc/arcade/runnjump";
 const game = normalizeGame(JSON.parse(saved));
 const stage = createStage(game, { players: 2 });
 
-stage.step(1 / 60, [p1input, p2input]);   // eight named booleans each
+stage.step(1 / 60, [p1input, p2input]);   // a PadInput each
 stage.state.score;                        // read whatever suits
 stage.drainEvents();                      // sounds and bursts it asked for
 ```
@@ -1661,8 +1678,8 @@ phase and a breaking block in one mechanism), optionally a
 player is entirely settings: abilities as flags, the feel as thirty
 tunables with five presets, coyote time and the jump buffer on by default.
 `createCampaign` chains levels; `createStageRecorder`/`replayStage` are
-replays over `net/input-log`, which the digital eight-button input was
-chosen to fit.
+replays over `net/input-log`, one channel per `PAD_ACTIONS` boolean and
+`PAD_STICKS` vector for each seat.
 
 ### `physics`
 
@@ -2212,9 +2229,9 @@ declarations and this file — bytes no browser reads. Every script that stages
 the library imports both, so a game cannot disagree with the deploy about what
 "the library" means.
 
-Resolve the package's directory through `./deploy` rather than
-`./package.json`: an exports map lists what may be imported, and the manifest is
-deliberately not on it.
+Resolve the package's directory through `./deploy`, as the staging scripts
+do. `./package.json` is on the exports map too, so asking for the manifest
+works as well; anything off the map throws `ERR_PACKAGE_PATH_NOT_EXPORTED`.
 
 ```js
 const arcadeRoot = dirname(createRequire(import.meta.url).resolve("@ccllc/arcade/deploy"));

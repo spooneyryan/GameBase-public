@@ -224,6 +224,16 @@ export function movementPathLength(movement: Movement): number;
 export function movementPosition(movement: Movement, originX: number, originY: number, age: number, options?: { holds?: boolean; phase?: number; pinAlong?: boolean }): { x: number; y: number };
 
 /**
+ * The wobble across the path, for the patterns whose shape is a wobble
+ * ("sine", "surge", "arcWeave", "figureEight", "zigzag", "lane"); 0 for every
+ * other pattern. `cycle` is in radians: age times frequency times 2 pi, plus
+ * the phase. The arena's integrating code path asks this same function, so a
+ * second path that has to agree with {@link movementPosition} about what a
+ * wobble looks like should too.
+ */
+export function crossWobble(pattern: string, cycle: number, amplitude: number): number;
+
+/**
  * Where a weapon sits on its ship: an offset from the centre in the ship's own
  * frame -- `x` forward, the way it faces and fires; `y` across, positive toward
  * the bottom of the screen for an unrotated ship. The sprite's rotation turns

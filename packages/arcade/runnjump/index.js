@@ -30,7 +30,7 @@ export { createStage } from "./world.js";
 export { createCampaign } from "./campaign.js";
 export { createStageRecorder, replayStage, stagePadActions, stagePadSticks } from "./replay.js";
 export { createPlayerState, hurtPlayer, killPlayer, satellitePosition, stepPlayer, wrapDegrees } from "./player.js";
-export { behaviorExists, behaviorNames, behaviorParams, behaviorParamsCover, registerBehavior } from "./behaviors.js";
+export { behaviorExists, behaviorNames, behaviorParams, behaviorParamsCover, registerBehavior, stepBehaviors } from "./behaviors.js";
 export { triggerReaction } from "./reactions.js";
 export { updateCamera } from "./camera.js";
 

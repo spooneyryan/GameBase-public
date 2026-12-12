@@ -35,7 +35,7 @@ const root = resolve(import.meta.dirname, "..");
 // stay unpublished on purpose: they are the idea list and working record, not
 // documentation, and links to them resolve to the repo instead. So do the
 // genre and product plans (CANNON, MAZE, TOPDOWN, WHEELS, RACING, PLATFORMER,
-// RACER-CONSTRUCTION-SET, COOP-RELAY, PROJECT-BUILDER, EDITOR-UX): they are
+// RACER-CONSTRUCTION-SET, COOP-RELAY, COOP-DIRECT, PROJECT-BUILDER, EDITOR-UX): they are
 // design records, written before or while the thing was built.
 //
 // The package READMEs ARE published, since 2026-12: they are the reference

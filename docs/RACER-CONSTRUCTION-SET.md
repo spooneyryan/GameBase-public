@@ -6,8 +6,9 @@ Ryan, 2026-09-24:
 > dev plan please.
 
 **A plan, not a runbook.** Phase 0 — the GameBase groundwork — is built (its
-section says what, and where it differs from what is written here); nothing
-after it is. It was written the day after
+section says what, and where it differs from what is written here), and so
+are phases 1–6, in the app's own repository; §5's status says what is not
+done. It was written the day after
 `@ccllc/arcade/racing` shipped in 2.0.40, and checked against three things:
 the racing pack itself ([RACING.md](RACING.md)), the editor standard every
 construction set here now wears ([EDITOR-UX.md](EDITOR-UX.md)), and a survey
@@ -293,7 +294,8 @@ untrusted input.
 EDITOR-UX §5.3 and §5.4 designed both and deferred them until a
 shelf-backed host asked. This one asks; the Platformer and Starline are the
 second and third consumers, and adopting them there is a follow-up that
-deletes code.
+deletes code. (**2026-12-12:** done — the Platformer took both on 2026-10-09
+and Starline on 2026-10-17, as [SHELL.md](SHELL.md) §6 records.)
 
 ### Not in GameBase
 
@@ -331,11 +333,16 @@ phase and the proof of each done-condition. Racing online (phase 6) found
 three bugs in `@ccllc/coop` — a desync behind a background tab, clocks that
 never met again after a pause, and a settled tick named early — all fixed
 here and released in 2.0.42 with the batch the phases sent back. **Not done:**
-"deployed" in phase 1. Hosting was deferred; the app's `host/` serves the
-page and the relay together, ready for an App Service like the other games,
-and since 2026-10-13 its `azure-pipelines.yml` is written, its repository (a
-Morrison Hotel project of its own), App Service and pipeline exist, and the
-first run waits on the three service connections its header lists.
+"deployed" in phase 1, and so phase 6's race "over the deployed host", which
+ran over the app's `host/` on this machine instead. Hosting was deferred; the
+app's `host/` serves the page and the relay together, ready for an App
+Service like the other games, and since 2026-10-13 its `azure-pipelines.yml`
+is written and its repository (a Morrison Hotel project of its own), App
+Service and pipeline exist. A run cannot pass until the three service
+connections its header lists exist, which are Ryan's to grant: a run started
+by hand in late October stopped at validation. Since 2026-10-09 the app
+wears the construction-set shell ([SHELL.md](SHELL.md)), and since
+2026-10-17 it builds as a room under the GameBase app.
 
 ### Phase 0 — GameBase groundwork
 

@@ -28,7 +28,7 @@ The pages:
 
 | File | |
 |---|---|
-| `index.html` | the overview — what GameBase is for, the three steps from an idea to a running project, and cards for the genre examples, the sprite studio and the rollback lab |
+| `index.html` | the overview — what GameBase is for, the three steps from an idea to a running project, and a card for every example, in the menu's order |
 | `gamemaker.html` | GameMaker, the folder generator — what it writes, the wizard, the CLI, and what it refuses to do |
 | `arcade.html` | "Game systems": what `@ccllc/arcade` gives a game — the essentials, the genre foundations, and how to start. An introduction, not a module-by-module reference |
 | `coop.html` | two-player multiplayer: `@ccllc/coop` and `CCLLC.Coop.Relay` on one page, because they are one component in two languages — which games fit, how it works, testing on a bad connection |
@@ -70,6 +70,29 @@ What they load:
 | `demo/coop-pong.js` | the rollback lab's simulation, on its own so `packages/coop-testkit/tests/site-demo.test.mjs` can play it without a browser |
 | `staticwebapp.config.json` | headers, cache rules and MIME types for the Static Web App. No `navigationFallback`, on purpose: this is a multi-page site, and a missing file should be a 404 rather than the home page |
 | `docs/` | generated and gitignored — see [the documentation pages](#the-documentation-pages) |
+
+## Audience and copy
+
+The public site is for somebody deciding whether GameBase can help with their
+game. Within the first minute it must answer, in this order:
+
+1. What is GameBase?
+2. What can it help me build or avoid rebuilding?
+3. How do I get access and start a project?
+4. Where can I see a working example?
+
+Lead with game-making outcomes, not package identities, protocol numbers,
+primitive inventories, release mechanics, or commands for maintaining this
+repository. Package names and the necessary environment requirements belong
+near an install step; exact signatures and architectural constraints belong in
+the technical guides. The public feature pages provide the map, and link to the
+reference when a visitor asks for the street names.
+
+Navigation uses creator language—Start a game, Features, Examples,
+Multiplayer, Guides—and keeps the repository link secondary in the footer.
+Dedicated demo pages may explain their feature in more depth, but their opening
+still needs to say what the player or game author gains before it explains how
+the implementation works.
 
 ## The built things
 
@@ -117,10 +140,11 @@ Three more things a new page meets:
   number of imports it finds differs from the entry's count.
 - A version number goes inside an element marked `data-gb-version` or
   `data-gb-base`, never typed into the prose, and a count of tests does not
-  go on a page at all. `build-site.mjs` refuses both.
+  go on a page at all. `build-site.mjs` refuses both, and so does
+  `npm run test:site`.
 - Give it a row in the table above, and a card in the examples section of
-  `index.html` if it belongs on the overview. That section is hand-written
-  and shows only some of the examples; the menu is what lists them all.
+  `index.html`. That section is hand-written, and `npm run test:site` fails
+  when its cards are not the `EXAMPLES` list, in the same order.
 
 ## The site is skinned by the library
 
@@ -203,8 +227,8 @@ the repository's own Markdown by `scripts/render-docs.mjs` — the `.md` files
 are the only source, and there is no second copy of the docs to drift. Never
 edit the HTML; edit the `.md` and re-run. `npm run site` regenerates them
 before serving, and `build-site.mjs` renders them into the drop, so the games
-pipeline's install-free clone gets them too (the renderer is `node:` builtins
-only for exactly that reason).
+pipeline's copy gets them too, even on a run whose install failed (the
+renderer is `node:` builtins only for exactly that reason).
 
 Which documents publish, and in what order, is the `PAGES` list at the top of
 `render-docs.mjs`: the guides in `docs/`, `AGENTS.md`, the package READMEs and

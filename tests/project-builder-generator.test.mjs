@@ -79,6 +79,9 @@ test("the writer creates a complete project and one guide per direct choice", as
   const agentGuide = await readFile(join(target, "AGENTS.md"), "utf8");
 
   assert.equal(result.name, "Documented Game");
+  // The generated guide is a snapshot of one day's catalog. It has to send an
+  // agent on to GameBase's own guide, at an address that asks for no account.
+  assert.match(agentGuide, /<https:\/\/github\.com\/spooneyryan\/GameBase-public\/blob\/main\/AGENTS\.md>/);
   assert.equal(pkg.dependencies["@ccllc/arcade"], "^2.0.0");
   assert.deepEqual(selection.demos.map((item) => item.featureId), ["arcade.input", "arcade.sfx"]);
   assert.equal((await readdir(join(target, "demos"))).length, 2);
@@ -169,6 +172,25 @@ test("relay selections add the host, NuGet feed, and development-only testkit", 
   assert.match(await readFile(join(target, "tests/match.test.mjs"), "utf8"), /two clients agree over/);
   assert.match(await readFile(join(target, "AGENTS.md"), "utf8"), /@ccllc\/coop-testkit.*createMatch.*expectHealthy/);
   assert.match(await readFile(join(target, "tests/sim.test.mjs"), "utf8"), /snapshot restores EXACTLY/);
+});
+
+test("the .gitignore covers what each build writes, the relay host's included", async () => {
+  const { target } = await temporaryTarget("ignores");
+  const ignored = async (options) => {
+    const plan = await planProject({ targetDir: target, ...options });
+    return plan.files.find((file) => file.path === ".gitignore").content.trim().split("\n");
+  };
+
+  // The co-op preset's template is the reference: a composable project with
+  // a relay host ignores everything it does, bin/ and obj/ among them.
+  const preset = (await readFile(join(PROJECT_ROOT, "templates/game/.gitignore"), "utf8")).trim().split(/\r?\n/);
+  const relay = await ignored({ featureIds: ["coop.session"] });
+  for (const line of preset) assert.ok(relay.includes(line), "a relay project ignores " + line);
+  assert.ok(relay.includes("host/bin/") && relay.includes("host/obj/"));
+
+  // No host, no host lines; each build ignores its own output.
+  assert.deepEqual(await ignored({ shellId: "vite-ts", featureIds: ["arcade.hud"] }), ["node_modules/", "dist/"]);
+  assert.deepEqual(await ignored({ shellId: "plain-esm", featureIds: ["arcade.hud"] }), ["node_modules/", "vendor/"]);
 });
 
 test("all selectable Vite features have collision-free owned recipes and demos", async () => {
@@ -508,5 +530,8 @@ test("the linked co-op preset rewrites the template's four feed-shaped pieces", 
   const guide = await readFile(join(target, "README.md"), "utf8");
   assert.match(guide, /linked from a local clone, by path/);
   assert.doesNotMatch(guide, /vsts-npm-auth|private\s+Azure Artifacts feed/);
-  assert.match(await readFile(join(target, "AGENTS.md"), "utf8"), /linked from the local clone/);
+  const linkedGuide = await readFile(join(target, "AGENTS.md"), "utf8");
+  assert.match(linkedGuide, /linked from the local clone/);
+  // A linked project has the guide on disk too, in the clone it links.
+  assert.match(linkedGuide, /or as `AGENTS\.md` in the clone at `/);
 });

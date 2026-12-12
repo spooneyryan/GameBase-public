@@ -2,6 +2,18 @@
 
 The two-client test for `@ccllc/coop`, as a package instead of a snippet.
 
+**If you are an agent,** this README is the reference for one package, and
+the guide to read first is GameBase's [AGENTS.md](../../AGENTS.md): what
+each package is for, which piece to reach for when, and the rules that
+decide most questions. Its
+[section 4](../../AGENTS.md#4-adding-co-op-to-a-game) is the procedure for
+adding co-op to a game, and it is read whole before any code is written.
+Those links resolve in the repository. From an installed package the same
+guide is at
+<https://github.com/spooneyryan/GameBase-public/blob/main/AGENTS.md>,
+and a project GameMaker generated has its own `AGENTS.md` beside its
+`package.json`.
+
 ```bash
 npm install --save-dev @ccllc/coop-testkit
 ```
@@ -43,7 +55,7 @@ previous architecture went wrong:
 
 So the fake here is held to a **conformance suite** (`SCENARIOS`) that the real
 C# relay is held to as well, in `tests/relay.test.mjs` at the repository root.
-Fifty-one scenarios, each one a bug that actually shipped or a property something
+Fifty-four scenarios, each one a bug that actually shipped or a property something
 else depends on, each carrying the reason it exists so a failure explains itself.
 
 ## The link
@@ -92,7 +104,10 @@ socket.close()
 `createFakeRelay(link?, resumeWindowMs = 30_000)` speaks the relay's wire
 protocol in memory. `connect` attaches one socket: `send` takes a message as
 an object and `deliver` is called with each frame already parsed, so nothing
-in a test handles JSON. `lobbyCount` (lobbies listed) and `pairCount` (pairs
+in a test handles JSON. `close` closes the socket as `WebSocket.close()`
+does, behind whatever it already sent, so a `bye` sent just before it is
+read; `drop` cuts it the way a tunnel does, and the relay sees it go at
+once. `lobbyCount` (lobbies listed) and `pairCount` (pairs
 playing) are not on the wire; they are for assertions. `resumeWindowMs` is how
 long a dropped seat is held, and zero means any drop ends the match. Join
 codes and resume tokens are deterministic here where the real relay's are
@@ -118,7 +133,7 @@ match so that "advance 16 ms" means the same thing to all of them.
 | `advance(ms)` | move the clock and deliver everything now due |
 | `settle()` | run the clock forward until nothing is in flight; throws if every delivered frame keeps producing another |
 | `reshape(conditions)` | change the conditions from here on |
-| `send(direction, channel, payload, deliver)` | put one frame on the wire: `'up'` is client to relay, `'down'` is relay to client, and `channel` is the socket's identity |
+| `send(direction, channel, payload, deliver, reliable?)` | put one frame on the wire: `'up'` is client to relay, `'down'` is relay to client, and `channel` is the socket's identity; a `reliable` frame is never lost to `lossRate`, which is how a close travels |
 | `now` | the simulated clock, in milliseconds |
 | `inFlight` | frames still on the wire; zero means the link is quiet |
 | `delivered`, `dropped` | counts so far, so a test using `lossRate` can assert the loss happened |
@@ -170,8 +185,9 @@ const spectator = match.watch(watcherHooks)   // a real spectator, pumped by adv
 const recording = match.host.recording()      // a replayable document, because record is on
 ```
 
-`drop(seat)` is not `leave()`: nothing about it is deliberate, so the session
-treats it as a drop and resumes. Two options change that. `resumeWindowMs` is
+`drop(seat)` is not `leave()`, which says `bye` to the relay before it
+closes, so that the other player is sent `peer-gone` at once: nothing about a
+drop is deliberate, so the session treats it as one and resumes. Two options change that. `resumeWindowMs` is
 how long the relay holds the seat (30 000 by default; zero ends the match on
 any drop), and `resume: false` turns the client-side reconnect off, for
 testing a session that opts out. Without `record`, `recording()` is `null`.

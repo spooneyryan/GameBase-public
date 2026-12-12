@@ -582,11 +582,11 @@ await cp(arcadeRoot, `dist${ARCADE_PUBLIC_PATH}`, {
 `runtimeOnly` is a filter that skips the type declarations and other bytes no
 browser reads.
 
-Note that it resolves the package directory through `./deploy` rather than
-`./package.json`. A package's `exports` map lists everything that may be
-imported, and the manifest is deliberately not on that list — asking for it
-throws `ERR_PACKAGE_PATH_NOT_EXPORTED`. `./deploy` sits at the package root and
-is exported, so it gets you to the same place.
+Note that it resolves the package directory through `./deploy`, which sits at
+the package root and is exported. `./package.json` gets you to the same place:
+a package's `exports` map lists everything that may be imported, and the
+manifest has been on it since 1.3.1. Anything not on that list throws
+`ERR_PACKAGE_PATH_NOT_EXPORTED` rather than falling back to the file.
 
 For a live example, the Shared Games repository does exactly this in
 `scripts/stage-site.mjs` for the deployed site, and its dev server answers that
@@ -785,7 +785,7 @@ npm run doctor
 | A `--interactive` restore finished instantly and never prompted | It did not need anything from the feed, so nothing asked you to sign in and you are still signed out. Use `npm run doctor -- --login`. |
 | `NU1101: Unable to find package CCLLC.Coop.Relay` | No `nuget.config`, or the feed is missing from it. A `<clear />` in a config further up can also remove it. |
 | `NU1202: not compatible with net8.0` | The relay targets net10.0 only. |
-| `ERR_PACKAGE_PATH_NOT_EXPORTED` | You asked for a path the package does not export — most likely `@ccllc/arcade/package.json`. Use `@ccllc/arcade/deploy` to find the package directory. |
+| `ERR_PACKAGE_PATH_NOT_EXPORTED` | You asked for a path the package's `exports` map does not list — a subpath it does not have, or `package.json` from a 1.x release that did not export it yet (arcade before 1.3.1, coop before 1.3.6). Use `@ccllc/arcade/deploy` to find the package directory. |
 | Bare specifier errors in the browser, or 404s under `/shared/arcade/` | Your import map or your copy step. See [step 4](#step-4--if-your-game-has-no-bundler). |
 | Two players never pair | Their pairing tokens differ, or the client and relay are different versions. |
 | `The token '&&' is not a valid statement separator` | PowerShell 5.1. One command per line, or `cmd1; if ($?) { cmd2 }`. |

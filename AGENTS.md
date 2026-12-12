@@ -7,12 +7,122 @@ expensive way.
 
 | You are here to… | Read |
 |---|---|
+| **start a new game** on GameBase | [Starting a new game](#starting-a-new-game), next: the whole procedure, seven steps. Then the guide it leaves in the new project |
 | **build or extend a game** on these packages | [1. What is here](#1-what-gamebase-is-and-what-is-in-it), [2. Which piece, when](#2-which-piece-when), [3. Consuming the packages](#3-consuming-the-packages) |
 | **add two-player co-op** to a game | [4. Adding co-op to a game](#4-adding-co-op-to-a-game) — the one procedure you must read start to finish |
 
 Human instructions win over this file. Where this file and an installed
 package's `.d.ts` disagree, the declaration is right and this file is stale;
 say so and fix it.
+
+## Starting a new game
+
+Someone has said "use GameBase for a new game". GameMaker, this repository's
+generator, writes the project; the job is to run it with the right choices
+and then work in what it wrote. Run each command on its own.
+
+1. **Have a checkout of this repository**, and Node 22.13 or newer. If there
+   is no checkout on this machine, clone the public copy, which asks for no
+   account: <https://github.com/spooneyryan/GameBase-public>. Steps 2 to 5
+   run inside it.
+
+2. **Get the checkout ready**, after cloning and again after every pull:
+
+   ```bash
+   npm run setup:clone
+   ```
+
+   It installs and builds what a project needs from the checkout, and says so
+   in one line when there is nothing to do.
+
+3. **Choose the features.** This prints every one GameMaker offers, with the
+   id to pass and what each requires:
+
+   ```bash
+   npm run builder:catalog
+   ```
+
+   Take the choice from what the human asked for, with
+   [section 2](#2-which-piece-when) for what each piece is and when not to
+   reach for it. Ask when the genre, or whether the game is two-player, is
+   not clear: those two decide the shape of the project, and co-op is far
+   cheaper to choose now than to add later.
+
+   A genre pack is one particular game's rules, not a theme. `genre.maze` is
+   a maze *bomber*: bombs, bricks, and a round that ends when the enemies
+   are cleared or one seat is left. It has no exit to reach, so a game about
+   finding the way out of a maze is not that pack. Read a pack's label and
+   summary in the catalog, and its section in
+   [packages/arcade/README.md](packages/arcade/README.md), before choosing
+   it. When what was asked for is a different game, leave the genre out,
+   build on the foundation ([section 2.3](#23-when-not-to)), and say that is
+   what you did. The documents in `docs/` named for a genre (`MAZE.md` and
+   the others) are the plans the packs were built from. They are not the
+   reference for a pack as it is now.
+
+4. **Decide where the packages come from.** `--local` links the project to
+   this checkout by path. It needs no sign-in, and it is the only choice
+   without access to the package feed; the project then builds only where
+   the checkout sits at the same relative path. Without `--local` the project
+   installs released packages from the feed, which is the form for a project
+   a pipeline or another machine will build, and which needs this machine
+   signed in first ([section 3](#3-consuming-the-packages)).
+
+5. **Plan, then write.** Given `--out`, the command runs here and opens no
+   wizard. With `--plan` it prints what it would do and writes nothing:
+
+   ```bash
+   npm run create:game -- --name "My Game" --out ../MyGame --features arcade.input,genre.maze --local --plan
+   ```
+
+   `--out` is the folder the game is written to, and it belongs outside this
+   checkout and outside any other repository, where the human keeps their
+   projects. Ask when you do not know where that is. A relative `--out` is
+   taken from the root of this checkout, whichever folder the command is run
+   in, so `../MyGame` is a folder beside the checkout; an absolute path
+   leaves no doubt. With `--local` the game and the checkout must afterwards
+   stay where they are relative to each other, which is one more reason to
+   choose the place once.
+
+   Read `targetDir` (the folder it will write, in full), `shell` (the build
+   it inferred, and why), `automaticFeatures` (what your choices pulled in)
+   and `caveats` (what stays true after generation). Then run the same
+   command without `--plan`. It never writes into a folder that is not
+   empty, never installs, never signs in, and never runs git: what it writes
+   has a `.gitignore` and is not yet a repository.
+
+6. **Prove the project, from inside its folder:**
+
+   ```bash
+   npm install
+   ```
+
+   ```bash
+   npm test
+   ```
+
+   ```bash
+   npm run build
+   ```
+
+   Then `npm run dev`, and look at it in a browser: each feature chosen has
+   a demo that runs.
+
+   Version control is the human's to decide, and nothing here has started
+   it. Once the three commands pass, offer `git init` and a first commit, so
+   the starter is on record before it is changed. Create no remote, push
+   nothing and set up no hosting unless asked: where a game lives, and
+   whether it is public, is not a choice to make for someone.
+
+7. **Read the project's own `AGENTS.md`.** It is the guide from here on: what
+   was chosen, the API of each feature, and the rules for turning the starter
+   into a game. Come back to this file for which piece to reach for when
+   ([section 2](#2-which-piece-when)) and before adding co-op
+   ([section 4](#4-adding-co-op-to-a-game)).
+
+`npm start` opens the same generator as a wizard in a browser, which is the
+form for a person. [docs/GAMEMAKER.md](docs/GAMEMAKER.md) is the full guide
+to both.
 
 ## 1. What GameBase is, and what is in it
 
@@ -133,7 +243,7 @@ have been. `npm run setup:clone` runs the two when they are needed, and
 | [examples/raylib-pacing](examples/raylib-pacing/README.md) | the pacing probe in native C# over Raylib, for comparing a browser and a native window on the same scene |
 | [templates/game](templates/game) | what the co-op preset scaffolds |
 | [site/](site/) | the documentation site with live demos; `npm run site`. [site/README.md](site/README.md) has its pages, how it is built and where it is hosted |
-| [docs/](docs/README.md) | the map of every document: the feature map (`FEATURES`), the genre plans (`PLATFORMER`, `CANNON`, `MAZE`, `TOPDOWN`, `WHEELS`, `RACING`, and the racer construction set's `RACER-CONSTRUCTION-SET`), the editor standard (`EDITOR-UX`) the construction-set shell standard (`SHELL`) and the plan for one GameBase app over the sets (`GAMEBASE-APP`), the Node relay plan (`COOP-RELAY`), the co-op guides (`INTEGRATION`, `DETERMINISM`, `TROUBLESHOOTING`), and the operating guides (`CONSUMING`, and for whoever maintains GameBase the release, packaging, upkeep and hosting guides) |
+| [docs/](docs/README.md) | the map of every document: the feature map (`FEATURES`), the genre plans (`PLATFORMER`, `CANNON`, `MAZE`, `TOPDOWN`, `WHEELS`, `RACING`, and the racer construction set's `RACER-CONSTRUCTION-SET`), the editor standard (`EDITOR-UX`) the construction-set shell standard (`SHELL`) and the plan for one GameBase app over the sets (`GAMEBASE-APP`), the Node relay plan (`COOP-RELAY`) and the direct-link design (`COOP-DIRECT`), the co-op guides (`INTEGRATION`, `DETERMINISM`, `TROUBLESHOOTING`), and the operating guides (`CONSUMING`, and for whoever maintains GameBase the release, packaging, upkeep and hosting guides) |
 
 ## 2. Which piece, when
 
@@ -237,8 +347,9 @@ have been. `npm run setup:clone` runs the two when they are needed, and
 
 ## 3. Consuming the packages
 
-**Starting a new game:** `npm start` (the same as `npm run create:game`), from
-this repository. It chooses the packages, explains the consequences, and
+**Starting a new game** is [the procedure at the top of this
+file](#starting-a-new-game). In short: `npm start` (the same as
+`npm run create:game`), from this repository. It chooses the packages, explains the consequences, and
 leaves a folder with demos and its own `AGENTS.md`. With no access to the
 feed, choose **This clone** there or pass `--local`: the project links this
 checkout by path and nothing below about authentication applies to it.

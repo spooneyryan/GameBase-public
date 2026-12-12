@@ -42,9 +42,10 @@ are reference.
 | [RACING.md](RACING.md) | the racing genre, an RC truck and a toy car on one route: what was built, why, and what it deliberately cannot do |
 | [RACER-CONSTRUCTION-SET.md](RACER-CONSTRUCTION-SET.md) | a plan, not a runbook: the feature list and development plan for the Racer Construction Set |
 | [EDITOR-UX.md](EDITOR-UX.md) | the usability review of every editor built on the library, and the one document-chrome standard that came out of it |
-| [GAMEBASE-APP.md](GAMEBASE-APP.md) | the plan for the GameBase app: one address that opens on the launcher, with each set as a room under it first and in one frame later; what a survey of the four sets found, the decisions it needs, and the slices |
+| [GAMEBASE-APP.md](GAMEBASE-APP.md) | the plan for the GameBase app: one address that opens on the launcher, with each set as a room under it first and in one frame later; what a survey of the four sets found, the decisions taken on it, and the slices, built as far as the deploys that wait on Azure grants |
 | [SHELL.md](SHELL.md) | the construction-set shell: one frame, one key table and one preferences store for every set, the road to one GameBase app that opens on a launcher, and the adoption slice per set |
 | [COOP-RELAY.md](COOP-RELAY.md) | a plan, not a runbook: the Node co-op relay, one protocol core and two shells |
+| [COOP-DIRECT.md](COOP-DIRECT.md) | a design awaiting approval: co-op frames over a direct WebRTC link, with the relay kept for the lobby, the signalling and the fallback; its seven open decisions come first |
 | [GAMEMAKER.md](GAMEMAKER.md) | using and maintaining the GameBase folder generator |
 | [PROJECT-BUILDER.md](PROJECT-BUILDER.md) | the design record and detailed verification contract for GameMaker |
 | [../site/README.md](../site/README.md) | the site itself: its pages, how to add one, how it is built, and where it deploys |

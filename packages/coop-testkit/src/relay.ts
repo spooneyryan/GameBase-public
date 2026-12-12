@@ -38,6 +38,8 @@
  *     people watching it as well as for the one waiting;
  *   - a resume puts the returning socket back in the match as well as the
  *     pair, in the seat it left, so its watchers go on hearing both streams;
+ *   - `bye` is the teardown a close does, done when it arrives and with no
+ *     seat held, and it is answered by nothing and forwarded to nobody;
  *   - a lobby name is cut at 24 characters.
  */
 
@@ -65,7 +67,14 @@ export interface FakeClient {
 
 interface Connection {
   id: number
+  /** The relay's end: in its tables, and sent to. */
   open: boolean
+  /**
+   * The client's end has been closed: nothing more is delivered to it, and
+   * nothing more leaves it. A browser's WebSocket dispatches no message once
+   * `close()` is called, so a frame the relay sends after that is never seen.
+   */
+  closing: boolean
   deliver(message: unknown): void
   closed(): void
 }
@@ -95,7 +104,17 @@ export interface FakeRelay {
   /** Attach a socket. `deliver` is called with each frame, already parsed. */
   connect(handlers: { deliver(message: unknown): void; closed(): void }): {
     send(message: unknown): void
+    /**
+     * Close the socket the way `WebSocket.close()` does: what it already sent
+     * arrives first, and the relay sees the close behind it. That ordering is
+     * what lets a `bye` sent just before closing be read.
+     */
     close(): void
+    /**
+     * Cut the socket the way a tunnel does: the relay sees it go at once, and
+     * whatever it had in flight is lost with it.
+     */
+    drop(): void
   }
   /** Lobbies currently listed. Not part of the wire; for assertions. */
   readonly lobbyCount: number
@@ -192,9 +211,9 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
   const say = (to: Connection, message: unknown): void => {
     if (!to.open) return
     if (link) link.send('down', to.id, JSON.stringify(message), (payload) => {
-      if (to.open) to.deliver(JSON.parse(payload))
+      if (to.open && !to.closing) to.deliver(JSON.parse(payload))
     })
-    else to.deliver(message)
+    else if (!to.closing) to.deliver(message)
   }
 
   /**
@@ -251,7 +270,12 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
     match.watchers = []
   }
 
-  const teardown = (connection: Connection): void => {
+  /**
+   * Take a socket out of everything it is in, and tell whoever that leaves.
+   * See `Part` in Relay.cs: a close may be a tunnel, so its seat is held, and
+   * a `bye` is not coming back, so it is not. Safe to run twice.
+   */
+  const teardown = (connection: Connection, deliberate = false): void => {
     /** The seat this socket left behind, if somebody could come back to it. */
     let held: Vacancy | null = null
     const lobby = hosting.get(connection)
@@ -261,7 +285,7 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       peers.delete(connection)
       peers.delete(peer)
       const token = resumeTokens.get(connection)
-      if (token && resumeWindowMs > 0) {
+      if (token && resumeWindowMs > 0 && !deliberate) {
         // Hold the seat rather than end the match. Expiry is driven by the
         // harness clock rather than a timer, because there are no timers in
         // here -- see expireVacancies.
@@ -382,6 +406,14 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       const lobby = hosting.get(connection)
       if (lobby) forget(lobby)
       say(connection, { t: 'cancelled' })
+      return
+    }
+
+    if (t === 'bye') {
+      // Leaving on purpose: the teardown a close does, now, and no seat held.
+      // No version gate, as Relay.cs has none: a relay from before this drops
+      // it unread, and a client from before it never sends one.
+      teardown(connection, true)
       return
     }
 
@@ -561,12 +593,20 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       const connection: Connection = {
         id: sequence++,
         open: true,
+        closing: false,
         deliver: handlers.deliver,
         closed: handlers.closed,
       }
+      /** The relay sees the socket go: out of every table, and the client told. */
+      const gone = (): void => {
+        if (!connection.open) return
+        connection.open = false
+        teardown(connection)
+        connection.closed()
+      }
       return {
         send(message: unknown) {
-          if (!connection.open) return
+          if (!connection.open || connection.closing) return
           const payload = JSON.stringify(message)
           if (link) {
             link.send('up', connection.id, payload, (raw) => {
@@ -580,10 +620,20 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
           }
         },
         close() {
+          if (!connection.open || connection.closing) return
+          connection.closing = true
+          // BEHIND what it already sent. This was instant, which no socket
+          // over TCP is: a frame sent just before closing reached a relay
+          // that had already torn the socket down, and was dropped. That is
+          // how a `bye` would be lost, and how a session that says goodbye
+          // would look, to this double, exactly like one that does not.
+          if (link) link.send('up', connection.id, '', gone, true)
+          else gone()
+        },
+        drop() {
           if (!connection.open) return
-          connection.open = false
-          teardown(connection)
-          connection.closed()
+          connection.closing = true
+          gone()
         },
       }
     },

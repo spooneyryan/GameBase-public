@@ -23,6 +23,10 @@ and consumption guidance already in this repository as of 2026-08-27.
 > path. Every generated project also carries a selection-aware `AGENTS.md`
 > whose complete 22-feature API map is derived from this catalog and the same
 > runnable recipes the project receives.
+>
+> **2026-12-12:** the catalog now has 35 features in four groups, 23 of them
+> also supported by plain browser modules, and the generated `AGENTS.md` maps
+> all 35. `npm start`, and `GameMaker.bat` on Windows, open the same wizard.
 
 > **Architecture.** This is a local browser wizard launched by the existing
 > `npm run create:game` command. A small Node host can safely write
@@ -484,6 +488,8 @@ paths, and build-only assumptions stay in the site.
 - Every caveat, grouped by required, important, and informational.
 - The exact generated tree and commands.
 - A downloadable JSON plan for bug reports and repeatable generation.
+  (**2026-12-12:** not built. The review has no download; `--plan` on the
+  command line prints the plan as JSON.)
 
 ### Screen 4 — Result
 
@@ -625,6 +631,11 @@ an ESM file is deployable merely because it can be imported inside the repo.
 enabled demo without a bundler. Studio choices are visible but blocked with an
 actionable explanation.
 
+**2026-12-12:** superseded in part by section 5. A Studio, co-op or other
+bundler-only choice no longer conflicts with this shell: it switches the
+inferred build to Vite + TypeScript. Only an explicit `--shell plain-esm`
+with such a choice is still refused with the conflict.
+
 ### Slice H — Distribution and documentation
 
 **Status: complete for the repository-owned product, 2026-08-27.** The builder
@@ -646,6 +657,11 @@ future distribution work can promote the builder without changing its core.
 **Gate:** a person following only the generated README can restore and run from
 a clean directory, and the release candidate is exercised the way a real
 consumer receives it.
+
+**2026-12-12:** item 4 is still open. No check installs a generated project
+from packed artifacts or from the feed;
+`tests/project-builder-demos.test.mjs` typechecks every demo against this
+checkout's packages, linked the way a `--local` project links them.
 
 ---
 

@@ -108,10 +108,10 @@ And everything that is not a package:
 |---|---|
 | `examples/` | `air-hockey`, a complete two-player game in one file; `host`, the ASP.NET host that serves it and runs the relay; `raylib-pacing`, a native frame-pacing probe. [examples/README.md](examples/README.md) |
 | `templates/game` | the co-op starter project that `npm run create:game -- <directory>` copies |
-| `scripts/` | the build, version, release and feed-setup scripts; GameMaker, in `project-builder/`; the site's build, its Markdown renderer, its menu and its local server; and the telemetry receiver |
+| `scripts/` | the build, version, release and feed-setup scripts; GameMaker, in `project-builder/`, and `setup-clone.mjs`, which gets a clone ready for it; the site's build, its Markdown renderer, its menu and its local server; the telemetry receiver; and `public-copy.mjs`, the list of what the public copy leaves out |
 | `site/` | the project site. [site/README.md](site/README.md) |
 | `docs/` | the guides. [docs/README.md](docs/README.md) is the map |
-| `tests/` | the suites that span packages: the relay and two real clients over sockets, the determinism kit, the scaffold and GameMaker contracts, the maze, top-down and racing packs over co-op, the site's menus, the telemetry receiver. Arcade, studio and the testkit keep their own in `packages/<name>/tests` |
+| `tests/` | the suites that span packages: the relay and two real clients over sockets, the determinism kit, the scaffold and GameMaker contracts, the maze, top-down and racing packs over co-op, the site's menus, the feature map, the public copy, the telemetry receiver. Arcade, studio and the testkit keep their own in `packages/<name>/tests` |
 
 ## Why the co-op halves live in one repo
 

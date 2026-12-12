@@ -123,14 +123,18 @@ export class Link {
    * @param channel Which connection this frame belongs to. Ordering is
    *   guaranteed within one and not between two, so this must be the socket's
    *   identity rather than anything coarser.
+   * @param reliable Never lost, whatever `lossRate` says. For the close of a
+   *   connection, which TCP delivers behind every byte sent before it: a lost
+   *   one would leave the far end holding a socket that never closes.
    */
   send(
     direction: 'up' | 'down',
     channel: number,
     payload: string,
     deliver: (payload: string) => void,
+    reliable = false,
   ): void {
-    if (this.conditions.lossRate > 0 && nextRandom(this.rng) < this.conditions.lossRate) {
+    if (!reliable && this.conditions.lossRate > 0 && nextRandom(this.rng) < this.conditions.lossRate) {
       this.dropped += 1
       return
     }

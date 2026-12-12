@@ -232,6 +232,21 @@ ${inputs}
 `;
 }
 
+/**
+ * What a build writes into the project and nobody commits. The relay host's
+ * lines are the co-op preset's (templates/game/.gitignore): Vite builds the
+ * page into host/wwwroot, and `dotnet build` writes bin/ and obj/ beside
+ * Host.csproj. This list once had only the first, and a game's first
+ * `git add -A` after `npm run serve` took the other two.
+ */
+function gitignore({ plain, hasRelay }) {
+  return [
+    "node_modules/",
+    plain ? "vendor/" : "dist/",
+    ...(hasRelay ? ["host/wwwroot/", "host/bin/", "host/obj/"] : []),
+  ].join("\n") + "\n";
+}
+
 function tsconfig({ linked }) {
   return json({
     compilerOptions: {
@@ -388,7 +403,7 @@ export async function createProjectFiles({ rootDir, catalog, selection, project,
   // arcadeImportMap for the drift that made it one list.
   const importMap = plain ? arcadeImportMap("./vendor/") : null;
   const files = [
-    { path: ".gitignore", content: plain ? "node_modules/\nvendor/\n" : "node_modules/\ndist/\nhost/wwwroot/\n", owner: selection.shell.id },
+    { path: ".gitignore", content: gitignore({ plain, hasRelay }), owner: selection.shell.id },
     // The feed's route. Linked to the clone, no name is ever looked up.
     ...(links ? [] : [{ path: ".npmrc", content: await readFile(resolve(rootDir, "templates/game/.npmrc"), "utf8"), owner: "private-feed" }]),
     { path: "package.json", content: packageFile(selection, project, major, links), owner: selection.shell.id },

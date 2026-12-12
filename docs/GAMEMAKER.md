@@ -74,8 +74,10 @@ another top-level demo. The review screen distinguishes those prerequisites
 from the features the user chose directly.
 
 GameMaker writes source files only. It does not install dependencies, sign in
-to the private feed, run generated code, deploy anything, or place credentials
-in the project.
+to the private feed, run generated code, deploy anything, start a git
+repository, or place credentials in the project. The folder has a
+`.gitignore`; `git init` and where the project is kept are the owner's to
+decide.
 
 ## Run the generated project
 
@@ -83,10 +85,23 @@ From the newly created folder:
 
 ```bash
 npm install
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run build
+```
+
+```bash
 npm run dev
 ```
 
-Open the project home shown by the development server and follow its links into
+The first three prove the project before anything in it is changed: every
+generated project has tests and a build, and both pass as written. Then open
+the project home shown by the development server and follow its links into
 `demos/`. Each demo includes what it proves, how it works, integration steps,
 and caveats next to the executable example.
 
@@ -218,7 +233,7 @@ Every argument the command takes:
 |---|---|
 | *(none)* | starts the wizard and opens it in the default browser |
 | `--no-open` | starts the wizard and leaves the browser alone. It means this only when it is the sole argument |
-| `--out <directory>` | the folder to create. The flag form needs it |
+| `--out <directory>` | the folder to create. The flag form needs it. A relative path is taken from the root of the GameBase checkout, whichever folder the command is run in, so `../MyGame` is a folder beside the checkout. Keep projects outside the checkout; `targetDir` in the `--plan` output is the folder in full |
 | `--name "Display Name"` | the project's name. Left out, it is made from the folder's name |
 | `--features <id,id,...>` | the features to include, by ID from [the catalog below](#the-feature-catalog), comma-separated |
 | `--shell <id>` | overrides the inferred build: `vite-ts` (TypeScript + Vite) or `plain-esm` (plain browser modules) |
@@ -353,7 +368,14 @@ remain true together:
    range then accepts that version's dev-channel prereleases until its stable
    release exists.
 2. Add or update the owned demo recipe. Import only a public package entry
-   point and make success or failure visible on the page.
+   point and make success or failure visible on the page. A recipe that
+   supports both builds is one text written as `demo.js` for plain browser
+   modules and as `demo.ts` for Vite, so it carries no type annotations and
+   still has to pass the Vite project's strict `tsc`: guard what can be
+   null, give a parameter a default, and let the package's declarations
+   type the rest. `tests/project-builder-demos.test.mjs` typechecks every
+   TypeScript demo under the generated `tsconfig.json`; the coop and studio
+   ones wait for `npm run build:npm` in the clone, and say so as a skip.
 3. Keep the source unusually well commented and the adjacent guide useful to a
    developer who has not read the GameBase repository.
 4. Update shared project assembly only when the feature genuinely changes the
@@ -400,4 +422,5 @@ and teach the next developer how to use it.
 | Double-clicking `GameMaker.bat` says Node.js is missing or too old | Install Node 22.13 or newer from nodejs.org and run the file again. |
 | The folder browser cannot open | Type the path directly. Linux environments need an available native directory picker such as Zenity. |
 | The page remains open after creation but cannot generate again | This is deliberate one-shot write authority. Restart GameMaker for another project. |
+| A generated Vite project's `npm run build` stops on errors in `demos/` | A recipe does not pass the project's strict `tsc`. `npm run test:builder` names the line in GameBase; fix the recipe there, without annotations, since the same text is also `demo.js`. The project's own copy can be fixed by hand meanwhile. |
 | A generated demo builds here but fails after a fresh install | Compare the recipe's API with the actual package version resolved from the feed and raise the declared minimum if the recipe requires a newer contract. |

@@ -174,9 +174,12 @@ ${shooting}    ride.step(step, [frame]);
     for (let index = 0; index + 1 < terrain.xs.length; index += 1) {
       const ax = terrain.xs[index];
       const bx = terrain.xs[index + 1];
-      if (bx < left || ax > right) continue;
       const ay = terrain.ys[index];
       const by = terrain.ys[index + 1];
+      // The loop bound keeps every read in range; a project's strict tsc
+      // (noUncheckedIndexedAccess) cannot see that, so this says it.
+      if (ax === undefined || bx === undefined || ay === undefined || by === undefined) continue;
+      if (bx < left || ax > right) continue;
       draw.fillStyle = surfaceColor(terrain.surfaces[index]);
       draw.beginPath();
       draw.moveTo(ax - originX, ay - originY);
@@ -1240,6 +1243,11 @@ createLoop({
 // tiny fake game (a ship, a starfield, a score that drifts) and the buttons
 // that move its numbers. Values reach the HUD from the render pass, after
 // the fixed step and never inside it: a HUD is presentation.
+//
+// This file is written as demo.js for plain browser modules and as demo.ts
+// for TypeScript, so it carries no type annotations: every value below gets
+// its type from a guard, a default or the module's own declarations, which
+// is what lets the same text pass a project's strict tsc.
 import { createLoop } from "@ccllc/arcade/core";
 import { HUD_HOOKS, createHudPreset, defineHudFormat, hudPresetNames, mountHud, normalizeHud, sanitizeHudCss } from "@ccllc/arcade/hud";
 
@@ -1253,6 +1261,7 @@ if (!(canvas instanceof HTMLCanvasElement) || !(overlay instanceof HTMLElement) 
   throw new Error("The HUD demo page is missing its elements.");
 }
 const draw = canvas.getContext("2d");
+if (!draw) throw new Error("This browser has no 2D canvas.");
 const format = defineHudFormat({ report: (name, data) => console.debug(name, data) });
 
 // -- the fake game: what a real one exposes after each step --------------
@@ -1268,10 +1277,10 @@ document.querySelector("#hud-wave")?.addEventListener("click", nextWave);
 document.querySelector("#hud-reset")?.addEventListener("click", reset);
 
 // Every id any preset uses, so switching presets always finds its values.
-// A real game sends only the ids its own HUD document has.
+// A bar is a value and its maximum; the object form says so by name.
 const values = () => ({
   score: Math.round(game.score), hiscore: Math.round(game.hiscore), wave: game.wave, lives: game.lives,
-  health: [game.health, 100], ammo: game.ammo, time: game.time, bonus: game.bonus,
+  health: { value: game.health, max: 100 }, ammo: game.ammo, time: game.time, bonus: game.bonus,
   ball: game.lives, multiplier: game.wave, coins: Math.floor(game.score / 100) % 100,
   hearts: game.lives, world: "WORLD " + game.wave + "-1", objective: "Reach the gate",
   message: game.messageFor > 0 ? game.message : "",
@@ -1280,14 +1289,23 @@ const values = () => ({
 // -- the HUD --------------------------------------------------------------
 let hud = createHudPreset("Arcade");
 const view = mountHud(overlay, hud, { report: (name, data) => console.debug(name, data) });
-const only = (all) => Object.fromEntries(hud.fields.filter((field) => field.id in all).map((field) => [field.id, all[field.id]]));
 
-function choose(name) {
+// A real game sends only the ids its own HUD document has; this page keeps
+// every preset's, so it sends the current preset's share of them.
+const sent = () => {
+  const ids = new Set(hud.fields.map((field) => field.id));
+  return Object.fromEntries(Object.entries(values()).filter(([id]) => ids.has(id)));
+};
+
+// An arrow function rather than a declaration: a declaration is hoisted
+// above the guard on the page's elements, so TypeScript would no longer
+// know cssBox is the textarea. The default gives the name its type.
+const choose = (name = "Arcade") => {
   hud = createHudPreset(name);
   cssBox.value = hud.css;
   view.apply(hud);
   for (const button of presetBar?.querySelectorAll("button") ?? []) button.disabled = button.textContent === name;
-}
+};
 for (const name of hudPresetNames()) {
   const button = document.createElement("button");
   button.type = "button";
@@ -1295,7 +1313,7 @@ for (const name of hudPresetNames()) {
   button.addEventListener("click", () => choose(name));
   presetBar?.append(button);
 }
-choose("Arcade");
+choose();
 
 document.querySelector("#hud-apply")?.addEventListener("click", () => {
   const verdict = sanitizeHudCss(cssBox.value);
@@ -1308,7 +1326,8 @@ document.querySelector("#hud-apply")?.addEventListener("click", () => {
   output.textContent = "CSS applied. Hooks: " + HUD_HOOKS.slice(0, 10).map((hook) => hook.hook).join("  ");
 });
 document.querySelector("#hud-export")?.addEventListener("click", () => {
-  output.textContent = "Saved " + format.download(hud, hud.name);
+  // A saved file is the HUD inside the format's envelope, which create adds.
+  output.textContent = "Saved " + format.download(format.create(hud), hud.name);
 });
 
 // -- the loop: fixed steps for the game, the HUD fed from render -----------
@@ -1330,8 +1349,8 @@ createLoop({
     const y = 180 + Math.sin(game.time * 1.7) * 60;
     draw.fillStyle = "#ffd166";
     draw.beginPath(); draw.moveTo(70, y - 12); draw.lineTo(110, y); draw.lineTo(70, y + 12); draw.closePath(); draw.fill();
-    view.update(only(values()));
-    if (!output.textContent.startsWith("CSS")) output.textContent = "HUD " + hud.name + " · " + hud.fields.length + " readouts · score " + Math.round(game.score);
+    view.update(sent());
+    if (!output.textContent?.startsWith("CSS")) output.textContent = "HUD " + hud.name + " · " + hud.fields.length + " readouts · score " + Math.round(game.score);
   },
 }).start();
 ` }),

@@ -247,7 +247,10 @@ joinButton.onclick = () => coop.list()   // answers via on.lobbies
 `coop.rematch()` plays again with a fresh seed — wire it to whatever "play
 again" control you have, and to the restart key, so restarting mid-session
 means "again, together" rather than walking out on somebody.
-`coop.leave()` ends the session. `coop.setPaused(true)` travels to the peer.
+`coop.leave()` ends the session, and says goodbye to the relay as it goes,
+so the other player is told the match is over at once rather than waiting out
+the relay's thirty seconds for a reconnect. `coop.setPaused(true)` travels to
+the peer.
 
 At this point you have working co-op — delay-based lockstep. It is correct, but
 a tick advances only when both players' inputs are in hand, so at 150ms
@@ -416,9 +419,10 @@ That is the entire server-side integration. Several games can share one
 endpoint; the pairing token keeps their players from being matched.
 
 **Not on .NET?** The protocol is small JSON over one WebSocket and a relay is
-a couple of hundred lines: lobby registry, pair two sockets, forward
-everything else verbatim. Read `packages/relay/Relay.cs` and port it. Keep the
-message names identical, and add nothing that inspects a frame.
+a few hundred lines: lobby registry, pair two sockets, forward the frames
+meant for the partner verbatim and drop any type it does not know. Read
+`packages/relay/Relay.cs` and port it. Keep the message names identical, and
+add nothing that inspects a frame.
 
 ---
 
@@ -432,18 +436,20 @@ Minimum viable UI, and it is genuinely this small:
   relay takes a lobby down when its host starts a game elsewhere.
 - **Join** → `coop.list()`, render `on.lobbies` as buttons, each calling
   `coop.join(id)` — **filtering on `joinable` first.** One relay serves every
-  game built on this, so the list holds other games' lobbies and older builds
-  of yours; `joinable` is the session comparing each lobby's token against
-  yours. Skip it and the player gets a row of buttons of which an unknown
-  number are duds, discoverable only by clicking.
+  game built on this. It answers a list with only the lobbies under your own
+  pairing token, and `joinable` is the session comparing each lobby's token
+  against yours again, for a relay from before that: there the list holds
+  other games' lobbies and older builds of yours, and skipping the filter
+  gives the player a row of buttons of which an unknown number are duds,
+  discoverable only by clicking.
 - **Play with someone you know** → `coop.host({ …, private: true })`. The lobby
   stays out of the public list and `coop.hostedCode` is a four-letter code to
   read out; the other player types it into `coop.joinByCode(code)`. The
   alphabet has no vowels and no O/0 or I/1, so a code is never a word in front
   of anybody and never one of the pairs people mistype. Case does not matter.
 - **Cancel a lobby** → `coop.cancel()`, which takes it down and keeps the
-  socket. `coop.leave()` still ends the whole session, and after it the next
-  lobby starts with no round-trip measurements at all.
+  socket. `coop.leave()` still ends the whole session and closes its socket,
+  and the next lobby after it opens a new one.
 - **Play again**, shown when the run ends → `coop.rematch()`.
 - A line for `on.status` and `on.desync`.
 
@@ -539,12 +545,12 @@ Worth adding, in rough order of value:
    count is near 600. A client drawing at 30fps still owes 60 ticks a second.
 
 **What the transport has to provide.** The session sends each tick’s input
-exactly once and never re-sends it, so it requires **reliable, ordered**
-delivery — which is exactly what a WebSocket over TCP is. The testkit’s
-`lossRate` and `ordered: false` therefore model a wire this component does not
-have. They are there for anyone building one, and what they demonstrate is that
-a violation surfaces as a `desync` rather than as two people quietly playing
-different games.
+exactly once, re-sending only when a dropped seat is taken back, so it
+requires **reliable, ordered** delivery — which is exactly what a WebSocket
+over TCP is. The testkit’s `lossRate` and `ordered: false` therefore model a
+wire this component does not have. They are there for anyone building one,
+and what they demonstrate is that a violation surfaces as a `desync` rather
+than as two people quietly playing different games.
 Then play it in two browser windows against the real relay before calling it
 done.
 
@@ -560,10 +566,10 @@ done.
 | `ahead` | roughly the one-way latency in ticks; 0 on a LAN |
 | `rollbacks` | 0 on a LAN, hundreds over a real link — both are fine |
 | `resimulated` | `rollbacks` × `ahead`, give or take |
-| `checked` | climbing. **If it is 0, the desync alarm is not armed** |
+| `checked` | climbing, about twice a second, under lag as on a LAN. **If it is 0, the desync alarm is not armed** |
 | `stepMs` | your tick cost; multiply by `ahead` for what a correction costs |
 | `inputDelay` | 2 normally; rises on its own if your tick is expensive |
-| `stalledMs` | ~0. Persistently high means the peer is not delivering |
+| `stalledMs` | ~0. Persistently high means the peer is not delivering. It is `coop.stalledMs`, beside `stats` rather than in it |
 
 `coop.lagMs = 150` from a console delays outgoing frames, which is the only way
 to meet your own netcode on one desk. On localhost the wire beats a tick and

@@ -5,6 +5,18 @@ two-player lockstep. It holds no game state and steps no simulation — it pairs
 two clients and forwards their opaque input frames, which is why one relay
 serves any game built on the client half.
 
+**If you are an agent,** this README is the reference for one package, and
+the guide to read first is GameBase's [AGENTS.md](../../AGENTS.md): what
+each package is for, which piece to reach for when, and the rules that
+decide most questions. Its
+[section 4](../../AGENTS.md#4-adding-co-op-to-a-game) is the procedure for
+adding co-op to a game, and it is read whole before any code is written.
+Those links resolve in the repository. From an installed package the same
+guide is at
+<https://github.com/spooneyryan/GameBase-public/blob/main/AGENTS.md>,
+and a project GameMaker generated has its own `AGENTS.md` beside its
+`package.json`.
+
 ```csharp
 using CCLLC.Coop;
 
@@ -63,8 +75,8 @@ stand; `TotalConnections`, `TotalMatches`, `FramesForwarded` and
 a lobby id, a count, an exception's type name. The events are `socket-open`,
 `socket-closed`, `socket-error`, `send-failed`, `lobby-opened`,
 `lobby-cancelled`, `lobbies-reaped`, `match-started`, `watcher-joined`,
-`seat-vacant`, `seat-resumed`, `seat-expired`, `oversized-message` and
-`rate-limited`. A log sink that throws is ignored rather than allowed to take
+`seat-vacant`, `seat-resumed`, `seat-expired`, `player-left`,
+`oversized-message` and `rate-limited`. A log sink that throws is ignored rather than allowed to take
 the relay down.
 
 ## A dropped player can come back
@@ -92,8 +104,17 @@ the pair came apart with the socket, but `host`, `join`, `spectate` and
 are, until the seat is taken back or the relay has sent `peer-gone` for it. A
 second game entered during the wait would be taken away again by the
 returning player's `resume`, and whoever was on the other end of it would
-never be told. A player who would rather not wait closes the socket, which is
-what `@ccllc/coop` does when a game calls `leave`.
+never be told. A player who would rather not wait says `bye` or closes the
+socket; `@ccllc/coop` does both when a game calls `leave`.
+
+A player who leaves on purpose is not held for. `@ccllc/coop` sends `bye`
+before it closes the socket when a game calls `leave` or `dispose`, and the
+relay ends the pairing as that arrives: the partner is sent `peer-gone` at
+once, nothing is held, and a `resume` with the leaver's token is answered
+`gone`. Without it a closed socket was all the relay saw, which is what a
+tunnel looks like too, so the player left behind watched "waiting for them"
+for the whole window of a match that was already over. A `bye` from a
+partner waiting on a held seat gives that seat up, as their closing does.
 
 `TimeSpan.Zero` restores the old behaviour, where any drop is final and the
 partner is sent `peer-gone` at once. The relay holds no game state while it
@@ -118,9 +139,9 @@ sent `watchers` with the count whenever one arrives or leaves, which the
 client shows as `session.watchers`; a player returning from a drop is not
 sent it on return, and hears at the next change. A watcher on another game's
 token is answered `mismatch`, and one asking for a match that is not there,
-`gone`. A watcher is sent `peer-gone` when the match ends: when a player's
-socket closes and no seat is held for it, or when a held seat's window closes
-with nobody back in it. The match is then gone from the relay, and the same
+`gone`. A watcher is sent `peer-gone` when the match ends: when a player
+says `bye`, when a player's socket closes and no seat is held for it, or when
+a held seat's window closes with nobody back in it. The match is then gone from the relay, and the same
 socket can `spectate` another.
 
 Until then a watcher is in that match and nowhere else. `host`, `join` and
@@ -161,12 +182,16 @@ whole surface. Each is a JSON object with its type in `t`.
 | `join` with `v`, `mp`, and an `id` or a `code` | `start` to both players, with the host's `level` and `seed`, `you` (0 for the host, 1 for the joiner) and a `resume` token; `gone` if there is no such lobby, if the lobby is this socket's own, or if this socket is already in a game; `mismatch` under another pairing token |
 | `spectate` with `v`, `mp` and `id` | `start` with `you: -1`; `gone` if there is no such match or this socket is already in a game; `mismatch` under another pairing token |
 | `resume` with `v`, `mp`, `token` and `since` | `resumed` with a fresh `resume` token, and `peer-resumed` with that `since` to the partner; `gone` if the seat is not there to take or this socket is already in a game |
+| `bye` | nothing to the sender, which is leaving on purpose: everything its closing would do, done at once and with no seat held. The partner is sent `peer-gone`, and so is everyone watching; a seat held for this socket is given up; its lobby comes down |
 | `in`, `pause`, `resume-play`, `again`, `restart`, `fp` | nothing: forwarded to the partner without being read, and to each watcher with `seat` added |
 | `ping` with `at` | `pong` with the same `at` |
 
 `Relay.ProtocolVersion` is 2. `host`, `join`, `spectate` and `resume` carry
 it as `v`, and one that differs, or is missing, is answered `mismatch` instead
-of being served. A socket is in a game while it is paired, while a seat is
+of being served. `bye` arrived in 2.0.52 without a new protocol version,
+because nothing on either side misreads it: a relay from before it drops it
+unread and holds the seat as it always did, and a client from before it
+never sends one, so its closing is the drop it always was. A socket is in a game while it is paired, while a seat is
 being held for its partner, and while it is watching a match. Anything not
 in this table is dropped without an answer, and so is a message that is not
 JSON: the forwarding list is closed. A second `host` on one socket replaces its first lobby, a lobby

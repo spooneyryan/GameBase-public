@@ -78,17 +78,20 @@ forgot only matters once something rewinds.
 **No desync fires but the games clearly differ.** Check `stats.checked`. If it
 is 0 the alarm was never armed — either `fingerprint` is not supplied, or the
 relay is not forwarding `fp` frames (a hand-written relay with a message
-whitelist needs `fp` in it).
+whitelist needs `fp` in it). If it climbed and then stopped once the
+connection got worse, either side is on a release before 2.0.52, where a tick
+settled by a confirmed guess was never fingerprinted; under lag that is most
+of them.
 
 ## It works but feels bad
 
 **The whole game runs in slow motion, both ends.** Something is capping ticks.
 Check that a frame steps *every tick that has come due*, not one — a client
 drawing at 30fps owes the simulation two ticks per frame, and a client that
-delivers 30 inputs a second drags its partner down with it. `stats` will show
-one side with a high `stalledMs`.
+delivers 30 inputs a second drags its partner down with it. `stalledMs` on
+the session will be high on one side.
 
-**Your own input feels delayed.** `stats.rollback` should be `true`; if it is
+**Your own input feels delayed.** `coop.rollback` should be `true`; if it is
 `false` you have not supplied `snapshot`/`restore` and are running delay-based
 lockstep, which waits out half the round trip before showing you your own move.
 

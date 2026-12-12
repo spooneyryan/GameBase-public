@@ -66,8 +66,9 @@ correct model and nothing on top of it uses it.
 > exported player still links). Every one was driven end to end in the
 > Browser pane: rename → dot → Save → rename → the question → save as new
 > → both on the shelf → Delete → Undo → both back. **Open:** the designers'
-> deep field labels still shout; the `<select>` pickers in Platformer and
-> Starline are pickers in function, not yet in form. **2026-09-25:** the
+> deep field labels still shout; ~~the `<select>` pickers in Platformer and
+> Starline are pickers in function, not yet in form~~ (closed, below).
+> **2026-09-25:** the
 > racer construction set is the shelf-backed studio host slice 3 waited for,
 > so `@ccllc/studio` now has **`DocumentBar`** and **`OpenDialog`** (§5.3,
 > §5.4) over the session, which gained `renameEntry` and `duplicateEntry`
@@ -75,7 +76,11 @@ correct model and nothing on top of it uses it.
 > that every session save had been stamped with the time the document was
 > first opened; fixed in the session, so every host's shelf now sorts and
 > reads right. Platformer's and Starline's `<select>` pickers can become
-> `OpenDialog` — the follow-up that deletes code.
+> `OpenDialog` — the follow-up that deletes code. **2026-12-12:** both did,
+> by taking `DocumentBar` with its built-in picker in the shell's adoption
+> slices ([SHELL.md](SHELL.md) §6) — the Platformer on 2026-10-09, live
+> 2026-10-13; Starline on 2026-10-17, live 2026-10-20. Still open: the
+> deep field labels in `BulletPatternStudio` and `SfxStudio`.
 
 ---
 
@@ -341,6 +346,15 @@ window; a dirty session guards unload.* The game-specific parts — what a
   one bridge that works without a build step; this is the consumer it was
   waiting for. If that is too much for a first slice, the DOM twin can be
   a forty-line function that renders the same session into a container.
+
+**2026-12-12:** as built, the modal footer is `CommitFooter`
+(`packages/studio/src/Chrome.tsx`), not `ModalFooter`; the session's verbs
+are in `packages/arcade/core/session.js`, where export is `exportFile()`, a
+parsed file or link opens through `openDocument()` beside `importFile()`, the
+draft verbs are `hasDraft`, `restoreDraft` and `discardDraft`, and there are
+no keymap bindings — `DocumentBar` binds the three document chords itself.
+No plain-DOM twin of the bar was built: Pinball and Centipede drew their own
+bars over the session (slices 4 and 6).
 
 ### 5.4 The picker
 

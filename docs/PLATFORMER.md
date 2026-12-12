@@ -4,9 +4,10 @@ The plan for a 2D platformer generator in `@ccllc/arcade`, and the product
 that authors with it — the same relationship `shmup` has to Starline, and
 Pinball Construction Set has to a table.
 
-Nothing here is built. This is the design, the reasoning, and the order of
-work. It is not a commitment to dates; it is a commitment to what "done"
-means, which is the part that is normally missing.
+Nothing here was built when it was written; the status blocks below say what
+is now. This is the design, the reasoning, and the order of work. It is not a
+commitment to dates; it is a commitment to what "done" means, which is the
+part that is normally missing.
 
 > **Status, end of 2026-08-22.** Epics A–G complete, published to the dev
 > channel (`2.0.2-dev.159`, 490 arcade + 44 studio tests): the promotions,
@@ -20,8 +21,20 @@ means, which is the part that is normally missing.
 > verified over a simulated bad link by `coop-testkit`, first run. H3's
 > site demo page is live. **Open:** H1/H2 (the two proof levels authored
 > by hand, in the product — the first authoring session already found and
-> closed its first gap), the two-browser co-op smoke test, G5's actor
-> definition editor, and epic J.
+> closed its first gap), ~~the two-browser co-op smoke test~~ (closed the
+> same day: two tabs paired over the relay host), ~~G5's actor definition
+> editor~~ (shipped 2026-08-23, drawn from field tables the engine keeps
+> beside its behaviours and reactions), and epic J.
+
+> **Status, 2026-12-12.** Still open: **H1/H2** — Girder Climb and
+> Overworld 1-1 ship in the app as samples written in code, not authored in
+> the product; G4's **play from the cursor** — play always starts at the
+> first level, because the app runs `createCampaign`, which takes no start;
+> and most of **epic J** (§7). Since the block above, the app ran a
+> Starline-parity plan through nine phases (2026-09-06 to 2026-09-09, the
+> `runnjump` document going to version 4: templates, effects, equipment,
+> motion paths), deploys from its `main` to an App Service of its own, and
+> wears the construction-set shell ([SHELL.md](SHELL.md)).
 
 > **Decided, 2026-08-22 (Ryan).** The five open decisions in section 9 are
 > answered: the genre module is **2DRunNJump**, at `@ccllc/arcade/runnjump`
@@ -144,6 +157,10 @@ source/PlatformerConstructionSet   (its own repository — decided)
   <the app>                NEW — React + Vite, consuming the feed
 ```
 
+**2026-12-12:** `editor/gestures.js` was never written. F2 came out still
+no, so the gesture machine stays in each editor; everything else in the
+tree exists.
+
 ### Three promotions, and why they are not gold-plating
 
 **Sprites move out of `shmup`.** `SpriteAsset`, `normalizeAssets`,
@@ -215,6 +232,12 @@ lines the level, the pattern and the sprite already get.
 | **Tileset** | tile size, the sprite for each tile, and each tile's **collision shape and flags** | a look plus its physics |
 | **Actor** | a sprite set, a hitbox, a physics profile, behaviours, reactions, health | one enemy |
 | **Sprite / Animation** | what `SpriteAsset` already is, plus named clips over a list of frames | one character's art |
+
+**2026-12-12:** as built, the Game is the one `runnjump` format
+(`defineGameFormat`, `runnjump/document.js`), carrying its levels, tilesets
+and actor definitions, because a level that travels without them is a bag
+of dangling ids; sprites and animations keep formats of their own in
+`arcade/sprite`.
 
 **Definitions and instances, the way `shmup` already does it.** A Game holds
 `components`-style *definitions* (actors, tilesets, weapons, sprites) with
@@ -569,7 +592,7 @@ commit caused it.*
 |---|---|---|
 | H1 | Author **Girder Climb** in the product, by hand | it plays; every gap found while authoring becomes a slice or a `future.md` line |
 | H2 | Author **Overworld 1-1** in the product, by hand | as above |
-| H3 | Both ship as built-ins and as the site's live demo | `platformer.html`, beside `patterns.html` and `sfx.html` |
+| H3 | Both ship as built-ins and as the site's live demo | `platformer.html` (built as `site/runnjump.html`), beside `patterns.html` and `sfx.html` |
 | H4 | **Consume the published dev-channel package from a clean directory** | the lesson of 2026-08-22: a scaffold that works only where nobody uses it works nowhere. Not a path alias, not a workspace link — `npm install` from the feed, in a directory outside this tree |
 
 ### Epic I — Co-op and replay
@@ -585,6 +608,12 @@ commit caused it.*
 Touch controls (`platform/touch` exists), telemetry, an attract mode from a
 recorded run, tile animation, autotiling, a scaffolder
 (`npm run create:platformer`), and the API reference pages.
+
+**2026-12-12:** touch controls and the attract mode shipped in the app on
+2026-08-23; the scaffolder is GameMaker's `genre.runnjump` feature rather
+than a script of its own; the reference is the `runnjump` section of
+[packages/arcade/README.md](../packages/arcade/README.md). Telemetry in the
+app, tile animation and autotiling are not built.
 
 **Rough shape.** A–B is the risky third and cannot be rushed. C–F is the bulk
 and is mostly steady. G is a real application and will take longer than it

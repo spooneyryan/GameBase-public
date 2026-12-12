@@ -17,6 +17,15 @@ they ran for months as `app/SpriteEditors.tsx` and
 `app/BulletPatternStudio.tsx`; the APIs are unchanged from those files. The
 sound designer was born here.
 
+**If you are an agent,** this README is the reference for one package, and
+the guide to read first is GameBase's [AGENTS.md](../../AGENTS.md): what
+each package is for, which piece to reach for when, and the rules that
+decide most questions. That link resolves in the repository. From an
+installed package the same guide is at
+<https://github.com/spooneyryan/GameBase-public/blob/main/AGENTS.md>,
+and a project GameMaker generated has its own `AGENTS.md` beside its
+`package.json`.
+
 ## Three sprite kinds
 
 `SpriteStudio` dispatches on `asset.kind`, and there are three:
@@ -472,8 +481,10 @@ applies it. A key the schema does not know, or a field whose `when` says it
 does not apply, renders nothing. `renderTitle` on the panel replaces the
 group heading. The rows are a toggle for `boolean`, a select for `enum`, a
 colour input, a text input, and a slider for `range` and `integer`;
-`vector2` and `reference` have no row of their own here, so a panel with
-those hand-writes them.
+`vector2` and `reference` have no row of their own here — they fall through
+to the slider — so a panel with those hand-writes them. `disabled`, on
+either component, reaches the select and the colour and text inputs, and not
+the toggle or the slider.
 
 ### The document bar and the picker
 
