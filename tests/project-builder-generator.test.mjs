@@ -48,6 +48,25 @@ test("display names are bounded and safe in generated HTML and C# strings", asyn
   assert.match(plan.files.find((file) => file.path === "host/Program.cs").content, /\\"Roll\\"/);
 });
 
+// The generated host routes after its static files, as the sample host does.
+// Routing first picks the index.html fallback for /editor/ before
+// UseDefaultFiles can serve /editor/index.html, and every page of a game but
+// the home page answers with the home page (Carnage and Burrow Brawl, live,
+// 2026-12-13). `npm run test:relay` proves the order on the running sample
+// host; this holds the template, which nothing runs, to the same order.
+test("a generated host serves a folder's own index before falling back", async () => {
+  const { target } = await temporaryTarget();
+  const plan = await planProject({ targetDir: target, displayName: "Host Order", featureIds: ["coop.session"] });
+  const generated = plan.files.find((file) => file.path === "host/Program.cs").content;
+  const sample = await readFile(join(PROJECT_ROOT, "examples/host/Program.cs"), "utf8");
+  for (const [name, source] of [["generated", generated], ["sample", sample]]) {
+    const at = (call) => source.indexOf(`app.${call}(`);
+    assert.ok(at("UseStaticFiles") > at("UseDefaultFiles") && at("UseDefaultFiles") >= 0, `${name}: default files, then static files`);
+    assert.ok(at("UseRouting") > at("UseStaticFiles"), `${name}: routing must come after the static files`);
+    assert.ok(at("MapFallbackToFile") > at("UseRouting"), `${name}: the fallback is mapped after routing`);
+  }
+});
+
 test("a composable plan is reviewable and performs no write", async () => {
   const { target } = await temporaryTarget();
   const plan = await planProject({

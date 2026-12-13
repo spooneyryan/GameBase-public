@@ -136,10 +136,14 @@ test("package.json reaches the public copy with no script that runs something pr
     if (name.startsWith("//")) continue;
     for (const path of PRIVATE_PATHS) assert.equal(command.includes(path), false, `${name} runs ${path}`);
   }
-  // Everything else is as it was: the front door, and the whole test chain.
+  // Everything else is as it was: the front door, and the whole test chain
+  // less the one suite in it that tests the release tooling. In the public
+  // copy that suite is already gone, so there the manifest passes unchanged.
   assert.equal(after.scripts.start, before.scripts.start);
   assert.equal(after.scripts.test, before.scripts.test);
-  assert.equal(after.scripts["test:npm"], before.scripts["test:npm"]);
+  const releaseSuite = " && npm run test:release";
+  assert.equal(before.scripts["test:npm"].includes(releaseSuite), !isThePublicCopy);
+  assert.equal(after.scripts["test:npm"], before.scripts["test:npm"].replace(releaseSuite, ""));
   assert.deepEqual({ ...after, scripts: null }, { ...before, scripts: null });
   // A script added later that runs a private file is an error, not a quiet pass.
   const withOne = JSON.stringify({ scripts: { ship: "node scripts/release.mjs --yes" } });

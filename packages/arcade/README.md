@@ -25,8 +25,8 @@ ones below it.
 | Layer | Modules | Lifted from |
 |---|---|---|
 | `core` | `settings` `document` `library` `session` `scores` `storage` `idb-storage` `loop` `perf` `pacing` `history` `fields` `validate` `report` `trig` `stick` | SpeegeBall's settings model, Pinball's document format, frame sampler and saved-table shelf, Starline's undo stack. `trig`, `stick` and the `scores` board are new |
-| `platform` | `display` `presentation` `input` `touch` `audio` `music` `lifecycle` | Starline's gamepad and letterboxing, Pinball's audio and blur handling, SpeegeBall's pause-on-hide. `touch` and `music` are new |
-| `render` | `layers` `sprites` `presenter` `motion` | Shared render caches plus Abuse's source/display scanline distinction, generalized into a true-colour final pass with modern overlays and a Canvas2D fallback, and its original tube shader as the opt-in `crt` filter |
+| `platform` | `display` `presentation` `input` `touch` `audio` `music` `lifecycle` `frame-cap` `camera-gestures` | Starline's gamepad and letterboxing, Pinball's audio and blur handling, SpeegeBall's pause-on-hide. `touch` and `music` are new; `frame-cap` is the one Burrow Brawl and Carnage each wrote, and `camera-gestures` is Burrow Brawl's |
+| `render` | `layers` `sprites` `presenter` `motion` `view-camera` | Shared render caches (the chunked one Carnage's) and the view camera Burrow Brawl and Carnage each wrote, plus Abuse's source/display scanline distinction, generalized into a true-colour final pass with modern overlays and a Canvas2D fallback, and its original tube shader as the opt-in `crt` filter |
 | `skin` | `contract` `skin` `skins` `document` | The Game Skin Lab's token contract and validator, extended to reach the canvas |
 | `hud` | `contract` `format` `css` `view` `presets` `document` | The HUD designer: readouts in seven slots, style tokens as `--hud-*` variables, the author's own CSS over published hooks, mounted in a shadow root and fed values outside the step. New |
 | `editor` | `selection` `commands` `keymap` `tiles` `shell` | The construction-set half of both games, headless. `tiles` is new, for the third construction set; `shell` is the one key table and preferences schema the four sets converged on, for the shell drawn once |
@@ -948,6 +948,31 @@ all have one. Every argument is optional and read by shape, `document` and
 `window` are injectable, `paused` reads the state, and `destroy` removes the
 listeners.
 
+### `platform/frame-cap`
+
+A ceiling on frames a second, for the player who asks for one in the
+settings: a hot laptop, a battery, a fan. It has the shape `createLoop`
+already takes as its scheduler, so it goes in between the loop and the
+browser and nothing else changes.
+
+```js
+import { createLoop } from "@ccllc/arcade/core";
+import { createFrameCap } from "@ccllc/arcade/platform";
+
+const frames = createFrameCap({ cap: () => settings.get("frameCap") });   // read every frame: applies live
+const loop = createLoop({ requestFrame: frames.request, cancelFrame: frames.cancel, update, render });
+```
+
+Frames are due on a steady beat `1000 / cap` ms apart rather than "at least
+that long since the last", so 90 on a 120 Hz screen draws three refreshes in
+four, where a minimum gap would draw every other one and give 60. A beat
+fallen far behind (a slow screen, a background tab) starts again from now
+instead of racing to catch up, and a refresh within a millisecond of the
+beat counts as on it. A cap of 0, `Infinity` or anything not a positive
+number passes every frame. `requestFrame` and `cancelFrame` are injectable,
+which is how the tests drive it. Burrow Brawl and Carnage had each written
+this file, the same one, byte for byte.
+
 ### `render`
 
 The game owns the picture; this module owns reusable work around it. Layer,
@@ -1110,6 +1135,93 @@ the very hiccups `core/pacing` exists to catch.
 
 `pacing-demo.html` at the repository root shows the raw and interpolated
 draws of one simulation side by side.
+
+**The chunked layer** is the tile cache for a camera that zooms.
+`createTileLayer` keeps one window the size of the view, which a zoom-out
+outgrows at once, and repaints the whole window whenever the camera crosses a
+tile edge, which is a stall when the art is expensive. `createChunkedLayer`
+keeps the world as square chunks instead, each painted the first time the view
+reaches it and kept until `maxChunks` makes it the least recently drawn to go:
+
+```js
+import { createChunkedLayer } from "@ccllc/arcade/render";
+
+const ground = createChunkedLayer({
+  width: cols * TILE, height: rows * TILE, chunkSize: 12 * TILE, maxChunks: 90,
+  paintChunk: (ctx, x, y, size) => paintTilesIn(ctx, x, y, size),   // world coordinates
+  placeholder: (ctx, x, y, size) => drawMinimapPatch(ctx, x, y, size),
+});
+
+const budget = { paints: 3 };   // per frame, shared by every view
+ground.draw(ctx, camera.left, camera.top, camera.right, camera.bottom, budget);
+```
+
+`paintChunk` draws in world coordinates, the chunk's translation already on
+the context, and is told the chunk's rectangle so it can read neighbours
+past its edges for shadows and blends. `draw` paints at most `budget` chunks
+(a number, or an object whose `paints` it spends, so the two halves of a
+split screen share one frame's), draws `placeholder` for a chunk still due,
+and returns how many it painted. `warm` paints a rectangle with no budget,
+before a match; `invalidate` lets a rectangle go, or everything, after an
+edit. A canvas let go is reused by the next chunk painted. Carnage's arenas,
+up to 300 tiles of 40 pixels on a side, are where it came from.
+
+**The view camera** decides what a view shows, and is presentation:
+`runnjump` and `topdown` have cameras inside their step because an
+auto-scroller's edge can kill, and this one may use the wall clock and
+`Math.random` and never reaches `step()`. Burrow Brawl and Carnage had each
+written one, and it is the two together:
+
+```js
+import { createViewCamera } from "@ccllc/arcade/render";
+import { attachCameraGestures } from "@ccllc/arcade/platform";
+
+const camera = createViewCamera({ viewWidth: 1600, viewHeight: 900, worldWidth, worldHeight, maxZoom: 4 });
+attachCameraGestures(arena, camera, { toView: (x, y, out) => Object.assign(out, display.toWorld(x, y)) });
+
+// every frame, before drawing: what to look at is the game's choice
+camera.update(dt, { x: hero.x + hero.vx * 0.3, y: hero.y, rate: 5, deadZone: 0.3 });
+ctx.save();
+camera.apply(ctx, viewport.scale * viewport.dpr);   // edges on whole device pixels
+drawWorld(ctx, camera.left, camera.top, camera.right, camera.bottom);
+ctx.restore();
+```
+
+- **Inside the world.** The view never shows past the world's edges; a world
+  smaller than the view on an axis is centred on it. Leave the world's size
+  out for none.
+- **Follow.** `update` eases toward its target at `rate` per second and does
+  not move at all while the target is inside `deadZone`, a share of the
+  half-view, so a character shuffling about does not drag the world with it.
+  A lead is the caller's to add. Pass no target to stand still.
+- **Zoom.** `zoomTo` and `zoomBy` ease in log space, so doubling and halving
+  take the same time, between `minZoom` and `maxZoom`. Given a view point, the
+  world under it stays under it for the whole ease; `pinch` does the same at
+  once, carrying the world from one point to another.
+- **A hand on the view.** `panBy` moves the world 1:1 with a drag, `hold`
+  says a pointer is down, and following waits `followPause` seconds (3) after
+  either, or after a zoom about a point. `reset` eases back out and follows
+  at once; `snapTo` jumps, for a new match or a cut.
+- **Shake.** `kick(amount)` shakes by up to that many world units, decaying at
+  `shakeDecay` a second; the bigger kick wins. `left`, `top`, `right` and
+  `bottom` include it, for culling; `toView` leaves it out, for an arrow on
+  the HUD.
+- **Units.** The view is in whatever units the context is in when `apply`
+  runs: a display's design pixels, or one half of a split screen after the
+  caller has translated to it and clipped. `toWorld` and `toView` convert,
+  writing into an `out` object when one is passed, so a frame allocates
+  nothing.
+
+`attachCameraGestures` (`platform`) is the pointer half, from Burrow Brawl:
+the wheel zooms about the pointer (ctrl+wheel, a trackpad pinch, more
+sensitively), a drag with any button pans once it passes a few pixels, so a
+click stays a click, and two fingers pinch and pan at once. It eats the click
+or context menu that ends a drag, keeps the middle button from autoscrolling,
+and leaves buttons, links and form fields alone so a HUD over the canvas
+still works. By default the view fills the element; pass `toView` (a
+display's `toWorld`) and `unitsPerPixel` when it does not. It drives anything
+with `zoomBy`, `pinch`, `panBy` and `hold`, and returns a function that
+removes its listeners.
 
 ### `skin`
 

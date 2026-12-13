@@ -366,33 +366,45 @@ it: a crash heard twice, or heard when the correction says it never happened.
 Keep what `step` produces by tick, let a rewind take back what it undoes, and
 play only up to `session.settled`, the last tick that will never be simulated
 again. It is exact whenever it is read, between pumps too.
+`createSettledEvents`, on `@ccllc/coop`'s main entry point, is that ledger:
 
 ```ts
-const heard = new Map<number, GameEvent[]>()
+import { createSettledEvents } from '@ccllc/coop'
 
+const heard = createSettledEvents<GameEvent>({ tps: TPS })
+
+  start: (ctx) => {
+    sim = newMatch(ctx)
+    heard.clear()
+  },
   step: (inputs) => {
     stepSim(sim, inputs)
-    heard.set(sim.tick - 1, sim.drainEvents())      // the tick just stepped
+    heard.file(sim.tick - 1, sim.drainEvents())      // the tick just stepped
   },
   restore: (snap) => {
     restoreSnapshot(sim, snap as Snap)
-    for (const t of heard.keys()) if (t >= sim.tick) heard.delete(t)   // undone
+    heard.undo(sim.tick)                             // about to be simulated again
   },
 
 // each frame, after session.pump(now):
-for (const t of [...heard.keys()].sort((a, b) => a - b)) {
-  if (t > session.settled) break
-  for (const event of heard.get(t)!) play(event)
-  heard.delete(t)
-}
+heard.drain(session.settled, (events) => events.forEach(play), now)
 ```
 
+File under the tick just stepped and undo from the restored state's tick:
+the two must count the same way. A tick filed again replaces what it had,
+with nothing when the truth reported nothing. What a match reports before its
+first tick goes under -1, and plays on the first frame.
+
 The wait is a round trip, which on most links is a few frames nobody hears.
-A tab back from the background is the exception: its race went on a second at
-a time while it was away, and it comes back to all of it settled at once.
-Play the last half second and drop the rest. The racer construction set's
-`createSettledEvents` is this, backlog rule included, and
-`tests/racing-coop.test.mjs` holds `settled` to it with one tab hidden.
+A tab back from the background is the exception: its match went on a second
+at a time while it was away, and it comes back to all of it settled at once.
+Given the frame's `now`, `drain` notices the gap (250 ms by default) and
+plays the last half second, dropping the rest, so read facts (scores, whose
+turn, who won) from the state and never from events. Burrow Brawl and Carnage
+each copied the snippet this used to be and added that rule, and the racer
+construction set wrote its own; `tests/coop-settled.test.mjs` holds the
+ledger to what one machine with both inputs hears, over a laggy link, and
+`tests/racing-coop.test.mjs` holds `settled` itself with one tab hidden.
 
 ---
 

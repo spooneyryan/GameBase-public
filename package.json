@@ -52,6 +52,8 @@
     "test:public": "node --test tests/public-copy.test.mjs",
     "//test:determinism": "IS in `test`, unlike its two neighbours: it binds no port and boots no server, so none of the reasons those are kept out apply. That is also the argument for the module existing at all -- a snippet the docs tell every consumer to copy can only be tested by every consumer, separately, and mostly is not.",
     "test:determinism": "node --test tests/determinism.test.mjs",
+    "//test:coop-settled": "In `test`: the settled-events ledger, unit tests and one match over the testkit's fake relay, so no port and no server.",
+    "test:coop-settled": "node --test tests/coop-settled.test.mjs",
     "//test:scaffold": "Checks what `create:game` produces, and is in `test` because it reaches no network: the scaffolder only copies files and substitutes tokens. It exists because the template once shipped unable to install -- no .npmrc and no nuget.config, so `npm install` 404ed and `dotnet build` could not find the relay. Neither was visible from here, because a scaffold generated INTO this tree inherits this repository's own two config files and works. It only breaks somewhere else, which is where every real game is.",
     "test:scaffold": "node --test tests/scaffold.test.mjs",
     "//test:maze-coop": "The maze genre pack over the real coop session and the testkit's simulated links -- AGENTS.md step 10 for the pack built to be the co-op flagship. In `test` because it reaches no network and boots no server: the relay is the testkit's fake, held to the same conformance scenarios as the real one.",
@@ -60,7 +62,7 @@
     "test:topdown-coop": "node --test tests/topdown-coop.test.mjs",
     "//test:racing-coop": "The same proof for the racing pack, over the stadium with its whole computer field: the field is driven from state inside the step and fires, drops and collects on its own, so a rollback that restored anything short of the whole race would change the field's next decision. Seen to fail when restore() skips the bombs on the road.",
     "test:racing-coop": "node --test tests/racing-coop.test.mjs",
-    "test:npm": "npm run test --workspaces --if-present && npm run test:site && npm run test:public && npm run test:features && npm run test:determinism && npm run test:telemetry && npm run test:scaffold && npm run test:builder && npm run test:maze-coop && npm run test:topdown-coop && npm run test:racing-coop",
+    "test:npm": "npm run test --workspaces --if-present && npm run test:site && npm run test:public && npm run test:features && npm run test:determinism && npm run test:coop-settled && npm run test:telemetry && npm run test:scaffold && npm run test:builder && npm run test:maze-coop && npm run test:topdown-coop && npm run test:racing-coop",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "//devDependencies": "react, react-dom and esbuild exist for scripts/build-studio-demo.mjs, which bundles the live editor demo on site/studio.html, and react-dom/server also renders the studio's DocumentBar and OpenDialog to markup in packages/studio/tests/document-chrome.test.mjs. Nothing published depends on them -- @ccllc/studio peer-depends on the HOST'S React and ships none -- and nothing else on the site may grow a dependency on them without a conversation first, because a docs site that needs an install step before it can be read is a docs site nobody reads.",

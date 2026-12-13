@@ -65,6 +65,7 @@ is, because the relay never looks inside a frame:
 | `app.MapGet("/health/relay", …)` | `Relay.Stats()` as an endpoint: open sockets, listed lobbies, active pairs, totals since start |
 | the trailing-slash redirect | so the game still works under a virtual directory; see [../docs/TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md) |
 | `UseDefaultFiles`, `UseStaticFiles`, the fallback | serving the built client |
+| `UseRouting` after the static files | so `/editor/` serves `/editor/index.html` rather than falling back to the home page; WebApplication routes first unless told |
 
 It references the relay by project (`packages/relay`), where a real game would
 write a `PackageReference` to `CCLLC.Coop.Relay`; the code is the same either

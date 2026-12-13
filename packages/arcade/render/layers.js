@@ -222,3 +222,175 @@ export function createTileLayer({
     invalidate() { cache.invalidate(); },
   };
 }
+
+/**
+ * A big picture kept as square chunks, painted as the view first reaches
+ * them and kept while there is room.
+ *
+ * `createTileLayer` caches ONE window the size of the view, which is the
+ * right shape for a fixed view over a small level and the wrong one for a
+ * camera that zooms (zoomed out, the view is bigger than the window it
+ * cached) or for art that is expensive to paint (crossing a tile boundary
+ * repaints the whole window). This is the other shape, and Carnage's: the
+ * world in chunks of `chunkSize`, each painted once when first seen, the
+ * least recently drawn let go past `maxChunks`, and a per-frame `budget` so a
+ * fast pan or a zoom-out spreads the painting over a few frames instead of
+ * stalling one. A chunk that is due but over budget gets `placeholder`, if
+ * there is one, until a later frame paints it.
+ *
+ * `paintChunk` draws in WORLD coordinates -- the translation to the chunk is
+ * already on the context -- and is told the chunk's world rectangle so it can
+ * loop over only what it covers, plus whatever overhangs (a shadow, an edge
+ * blend) it wants to read from neighbours. It never learns the resolution.
+ *
+ * @param {object} options
+ * @param {number} options.width World size, in world units.
+ * @param {number} options.height
+ * @param {number} options.chunkSize World units on a side of one chunk. A
+ *        whole number of tiles; 256 to 512 units suits most worlds.
+ * @param {(ctx: any, x: number, y: number, size: number) => void} options.paintChunk
+ * @param {(ctx: any, x: number, y: number, size: number) => void} [options.placeholder]
+ *        Drawn in world coordinates on the destination for a chunk not painted
+ *        yet: a flat colour, a stretched minimap. Default nothing.
+ * @param {number} [options.maxChunks] Chunks kept. Default 64; size it to a
+ *        little more than the most chunks one frame can show.
+ * @param {number} [options.resolution] Backing pixels per world unit. Pass
+ *        the destination's scale at the zoom where sharpness matters most.
+ * @param {(width: number, height: number) => any} [options.createCanvas]
+ */
+export function createChunkedLayer({
+  width,
+  height,
+  chunkSize,
+  paintChunk,
+  placeholder,
+  maxChunks = 64,
+  resolution = 1,
+  createCanvas = (w, h) => browserCanvas(w, h, "createChunkedLayer"),
+}) {
+  const size = chunkSize;
+  if (!(size > 0)) throw new Error("createChunkedLayer needs a positive chunkSize.");
+  if (typeof paintChunk !== "function") throw new Error("createChunkedLayer needs a paintChunk callback.");
+  const scale = resolution > 0 ? resolution : 1;
+  const backing = Math.max(1, Math.ceil(size * scale));
+  const cols = Math.max(1, Math.ceil(width / size));
+  const rows = Math.max(1, Math.ceil(height / size));
+  const keep = Math.max(1, Math.floor(maxChunks));
+
+  /** Chunk index -> canvas, least recently drawn first. */
+  const chunks = new Map();
+  /** Canvases let go, reused before a new one is made. */
+  const spare = [];
+  let repaints = 0;
+
+  function paint(index) {
+    const col = index % cols;
+    const row = (index - col) / cols;
+    const canvas = spare.pop() ?? createCanvas(backing, backing);
+    const own = context2d(canvas, backing, backing, "createChunkedLayer");
+    own.setTransform(1, 0, 0, 1, 0, 0);
+    own.clearRect(0, 0, backing, backing);
+    own.setTransform(scale, 0, 0, scale, -col * size * scale, -row * size * scale);
+    paintChunk(own, col * size, row * size, size);
+    repaints += 1;
+    chunks.set(index, canvas);
+    while (chunks.size > keep) {
+      const oldest = chunks.keys().next().value;
+      spare.push(chunks.get(oldest));
+      chunks.delete(oldest);
+    }
+    return canvas;
+  }
+
+  /** The chunk range covering a world rectangle, clipped to the world. */
+  function span(left, top, right, bottom) {
+    return [
+      Math.max(0, Math.floor(left / size)),
+      Math.max(0, Math.floor(top / size)),
+      Math.min(cols - 1, Math.floor(right / size)),
+      Math.min(rows - 1, Math.floor(bottom / size)),
+    ];
+  }
+
+  return {
+    get repaints() { return repaints; },
+    /** Chunks painted and kept now. */
+    get size() { return chunks.size; },
+    get cols() { return cols; },
+    get rows() { return rows; },
+
+    /**
+     * Draw the chunks covering the world rectangle (left, top)-(right, bottom)
+     * into `ctx`, which is already in world coordinates (a camera applied).
+     * `budget` is how many chunks this call may paint: a number, or an object
+     * whose `paints` it spends, so two views of a split screen share one
+     * frame's budget. Returns how many it painted.
+     *
+     * @param {any} ctx
+     * @param {number} left
+     * @param {number} top
+     * @param {number} right
+     * @param {number} bottom
+     * @param {number | {paints: number}} [budget]
+     */
+    draw(ctx, left, top, right, bottom, budget = Infinity) {
+      const shared = typeof budget === "object" && budget !== null ? budget : null;
+      let allowance = shared ? shared.paints : Number(budget);
+      let painted = 0;
+      const [c0, r0, c1, r1] = span(left, top, right, bottom);
+      for (let row = r0; row <= r1; row += 1) {
+        for (let col = c0; col <= c1; col += 1) {
+          const index = row * cols + col;
+          let canvas = chunks.get(index);
+          if (canvas) {
+            // Most recently drawn last, so the oldest is the first let go.
+            chunks.delete(index);
+            chunks.set(index, canvas);
+          } else if (allowance > 0) {
+            allowance -= 1;
+            painted += 1;
+            canvas = paint(index);
+          }
+          if (canvas) ctx.drawImage(canvas, 0, 0, backing, backing, col * size, row * size, size, size);
+          else placeholder?.(ctx, col * size, row * size, size);
+        }
+      }
+      if (shared) shared.paints = allowance;
+      return painted;
+    },
+
+    /** Paint the chunks covering a world rectangle now, with no budget: before a match starts. */
+    warm(left, top, right, bottom) {
+      const [c0, r0, c1, r1] = span(left, top, right, bottom);
+      for (let row = r0; row <= r1; row += 1) {
+        for (let col = c0; col <= c1; col += 1) {
+          if (!chunks.has(row * cols + col)) paint(row * cols + col);
+        }
+      }
+    },
+
+    /**
+     * Let go of the chunks covering a world rectangle, or of every chunk with
+     * no arguments: an edit, a crater, a new palette. They repaint when next
+     * drawn. Widen the rectangle by whatever a tile's paint overhangs.
+     */
+    invalidate(left, top, right, bottom) {
+      if (left === undefined) {
+        for (const canvas of chunks.values()) spare.push(canvas);
+        chunks.clear();
+        return;
+      }
+      const [c0, r0, c1, r1] = span(left, top, right ?? left, bottom ?? top);
+      for (let row = r0; row <= r1; row += 1) {
+        for (let col = c0; col <= c1; col += 1) {
+          const index = row * cols + col;
+          const canvas = chunks.get(index);
+          if (canvas) {
+            spare.push(canvas);
+            chunks.delete(index);
+          }
+        }
+      }
+    },
+  };
+}

@@ -227,6 +227,61 @@ export function createLifecycle(options?: {
   onResume?: () => void;
 }): Lifecycle;
 
+// -- frame cap --
+export interface FrameCap {
+  /** The cap now, in frames a second; 0 when there is none. */
+  readonly cap: number;
+  /** Call `callback` at the next frame that is due. The shape `createLoop`'s `requestFrame` takes. */
+  request(callback: (timestamp: number) => void): number;
+  /** Stop the frame last asked for. The shape `createLoop`'s `cancelFrame` takes. */
+  cancel(handle?: number): void;
+}
+
+/**
+ * At most `cap` frames a second, on a steady beat. Hand `request` and
+ * `cancel` to `createLoop`. A function `cap` is read every frame, so a
+ * setting applies live; 0, a negative number or `Infinity` means no cap.
+ */
+export function createFrameCap(options?: {
+  cap?: number | (() => number);
+  requestFrame?: (callback: (timestamp: number) => void) => number;
+  cancelFrame?: (handle: number) => void;
+}): FrameCap;
+
+// -- camera gestures --
+/** What the gestures drive: `createViewCamera` from `@ccllc/arcade/render` is one. */
+export interface GestureCamera {
+  zoomBy(factor: number, viewX?: number, viewY?: number): void;
+  pinch(fromX: number, fromY: number, toX: number, toY: number, factor: number): void;
+  panBy(dx: number, dy: number): void;
+  hold(holding: boolean): void;
+  readonly viewWidth?: number;
+  readonly viewHeight?: number;
+}
+
+/**
+ * Wheel zooms about the pointer, a drag pans (past a few pixels, so a click
+ * stays a click), two fingers pinch and pan. Eats the click or context menu
+ * that ends a drag, leaves buttons and fields alone. Returns a function that
+ * removes every listener.
+ */
+export function attachCameraGestures(element: HTMLElement, camera: GestureCamera, options?: {
+  /** Client coordinates to view units, written into `out`. Default: the view fills `element`. */
+  toView?: (clientX: number, clientY: number, out: { x: number; y: number }) => unknown;
+  /** View units per CSS pixel, for a drag. Default: the camera's view width over the element's. */
+  unitsPerPixel?: () => number;
+  /** Mouse buttons that pan. Default [0, 1, 2]. */
+  dragButtons?: number[];
+  /** Zoom on the wheel. Default true. */
+  wheel?: boolean;
+  wheelRate?: number;
+  pinchRate?: number;
+  dragSlop?: number;
+  /** Targets left alone. Default buttons, links and form fields. */
+  ignore?: string;
+  now?: () => number;
+}): () => void;
+
 // -- touch --
 
 export interface TouchButtonSpec {

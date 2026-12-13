@@ -77,6 +77,8 @@ page of their own.
 | Tones | `createAudio` | A small Web Audio synth: declared tone and noise sounds on one master bus, with a cooldown per effect so a burst of collisions does not stack into a click. | [platform/audio](../packages/arcade/README.md#platformaudio) |
 | Background music | `createMusic` | Recorded tracks assigned per level, one sounding at a time, with crossfades, looping and volume. | [platform/music](../packages/arcade/README.md#platformmusic) |
 | Lifecycle | `createLifecycle` | Pause when the tab is hidden or the window loses focus, release held inputs on blur, and resume the audio context on the first gesture. | [platform/lifecycle](../packages/arcade/README.md#platformlifecycle) |
+| Frame cap | `createFrameCap` | At most N frames a second on a steady beat, as `createLoop`'s scheduler; a function cap applies a setting live. | [platform/frame-cap](../packages/arcade/README.md#platformframe-cap) |
+| Camera gestures | `attachCameraGestures` | Wheel zooms about the pointer, a drag pans past a few pixels, two fingers pinch and pan, for a view camera; eats the click that ends a drag and leaves the HUD's buttons alone. | [render](../packages/arcade/README.md#render) |
 
 Runs at: [shell.html](../site/shell.html) uses the display, full screen and
 input together. Touch controls, music and the tone player have no page.
@@ -88,6 +90,8 @@ input together. Touch controls, music and the tone player have no page.
 | Pixel presenter | `createPixelPresenter` | Enlarges a fixed-size framebuffer with nearest-neighbour sampling, then optionally adds scanlines, an LCD grid or a CRT tube, with a modern overlay at its own resolution. | [render](../packages/arcade/README.md#render) |
 | Layer cache | `createLayerCache` | Paints a layer once and blits it until its key changes. | [render](../packages/arcade/README.md#render) |
 | Tile layer | `createTileLayer` | A tilemap painted once and blitted until something changes. | [render](../packages/arcade/README.md#render) |
+| Chunked layer | `createChunkedLayer` | A big world as square chunks, painted when first seen within a per-frame budget and kept while there is room: the tile cache for a camera that zooms. | [render](../packages/arcade/README.md#render) |
+| View camera | `createViewCamera` | What a view shows: follows a target with a dead zone, zooms in log space about a point, pans, pinches and shakes, kept inside the world and applied with pixel-snapped edges. Presentation only. | [render](../packages/arcade/README.md#render) |
 | Sprite cache | `createSpriteCache` | Bakes a sprite — a picture, or a recipe of paths and fills — into pixels once, and draws the pixels from then on. | [render](../packages/arcade/README.md#render) |
 | Motion interpolator | `createMotionInterpolator` | Remembers where everything was one step ago, so a renderer can draw between fixed steps and motion is as smooth as the display instead of as coarse as the simulation. | [render](../packages/arcade/README.md#render) |
 
@@ -362,7 +366,7 @@ ordered procedure.
 
 | Import | Names | What it does | Read |
 |---|---|---|---|
-| `@ccllc/coop` | `createCoop`, `PROTOCOL_VERSION`, `MATCH_RECORDING_FORMAT`, `RECORDING_VERSION`, `DESYNC_REPORT_FORMAT` | The two-player session: lockstep with rollback — immediate local input, snapshot, prediction, rewind and re-simulation — over the relay, with desync detection and match recording. | [packages/coop/README.md](../packages/coop/README.md) |
+| `@ccllc/coop` | `createCoop`, `createSettledEvents`, `PROTOCOL_VERSION`, `MATCH_RECORDING_FORMAT`, `RECORDING_VERSION`, `DESYNC_REPORT_FORMAT` | The two-player session: lockstep with rollback — immediate local input, snapshot, prediction, rewind and re-simulation — over the relay, with desync detection and match recording; and the ledger that plays what `step` reported once its tick has settled. | [packages/coop/README.md](../packages/coop/README.md) |
 | `@ccllc/coop/determinism` | `seedRandom`, `mintSeed`, `nextRandom`, `nextInt`, `nextRange`, `nextPick`, `fingerprintOf`, `mixInt`, `mixFloat`, `FINGERPRINT_SEED`, `packBits`, `bitAt`, `quantize`, `dequantize`, `coopUrl` | The kit a deterministic simulation is written with: seeded randomness, state fingerprints, input packing, quantization, and a WebSocket URL that survives a sub-path deployment. | [determinism kit](../packages/coop/README.md#ccllccoopdeterminism), [DETERMINISM.md](DETERMINISM.md) |
 | `@ccllc/coop/replay` | `replayMatch`, `firstDivergence`, `seatStreams` | Reproduce a recorded match from its input streams, and find the first tick where two runs differ. | [replay](../packages/coop/README.md#ccllccoopreplay) |
 | `@ccllc/coop/spectate` | `createSpectator` | A read-only third client that runs the same simulation from both input streams. | [spectate](../packages/coop/README.md#ccllccoopspectate) |

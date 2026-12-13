@@ -48,6 +48,11 @@ app.Use(async (ctx, next) =>
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+// Routing after the static files, not first, where WebApplication puts it
+// unless told. First, it picks the fallback below for a folder address like
+// /editor/ before UseDefaultFiles can make it /editor/index.html, and every
+// page of a game but the home page answers with the home page.
+app.UseRouting();
 app.MapFallbackToFile("index.html");
 
 Console.WriteLine("air hockey sample: http://localhost:5123  (open two windows)");

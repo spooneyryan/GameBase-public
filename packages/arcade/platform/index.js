@@ -5,3 +5,5 @@ export { createTouchControls, defaultTouchLayout, drawTouchControls, isTouchPrim
 export { createAudio } from "./audio.js";
 export { createMusic } from "./music.js";
 export { createLifecycle } from "./lifecycle.js";
+export { createFrameCap } from "./frame-cap.js";
+export { attachCameraGestures } from "./camera-gestures.js";

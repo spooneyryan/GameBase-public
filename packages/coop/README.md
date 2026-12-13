@@ -40,6 +40,30 @@ Your game must be **deterministic**: same seed and same inputs on both
 machines, forever, bit for bit. No `Date.now`, no `Math.random`, and beware
 `Math.sin` — it is not specified to the last bit and engines differ.
 
+## Sounds and effects: `createSettledEvents`
+
+A tick can be stepped more than once under rollback, so a sound played from
+`step` is heard twice, or heard when the correction says it never happened.
+`createSettledEvents` keeps what each tick reported until the session's
+`settled` passes it, then hands it over once, oldest first:
+
+```ts
+import { createSettledEvents } from '@ccllc/coop'
+
+const heard = createSettledEvents<GameEvent>({ tps: 60 })
+// step:    heard.file(sim.tick - 1, sim.drainEvents())
+// restore: heard.undo(sim.tick)
+// start:   heard.clear()
+// a frame: session.pump(now); heard.drain(session.settled, (events) => events.forEach(play), now)
+```
+
+A frame that comes more than `backlogGapMs` (250) after the last one means a
+tab was in the background while the session kept stepping: only the last
+`backlogSeconds` (0.5) of what settled meanwhile is played. Leave `now` out
+of `drain` for no such rule. It never looks inside an event, and nothing in
+it reaches the simulation. [The integration guide](../../docs/INTEGRATION.md#sounds-and-effects-wait-for-settled)
+has the reasoning.
+
 ## `@ccllc/coop/determinism`
 
 A second entry point holding the parts every consumer used to copy out of the

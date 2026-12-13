@@ -150,6 +150,48 @@ export function createTileLayer(options: {
   createCanvas?: (width: number, height: number) => LayerCanvas;
 }): TileLayer;
 
+export interface ChunkedLayer {
+  readonly repaints: number;
+  /** Chunks painted and kept now. */
+  readonly size: number;
+  readonly cols: number;
+  readonly rows: number;
+  /**
+   * Draw the chunks covering a world rectangle into `ctx`, already in world
+   * coordinates. `budget` is how many chunks this call may paint: a number,
+   * or an object whose `paints` it spends, shared by the views of one frame.
+   * Returns how many it painted.
+   */
+  draw(ctx: LayerContext, left: number, top: number, right: number, bottom: number, budget?: number | { paints: number }): number;
+  /** Paint the chunks covering a world rectangle now, with no budget. */
+  warm(left: number, top: number, right: number, bottom: number): void;
+  /** Let go of the chunks covering a world rectangle, or of all of them. */
+  invalidate(left?: number, top?: number, right?: number, bottom?: number): void;
+}
+
+/**
+ * A big picture as square chunks, painted when the view first reaches them,
+ * the least recently drawn let go past `maxChunks`, a per-frame budget so a
+ * zoom-out spreads its painting over frames. The tile cache for a camera
+ * that zooms, where `createTileLayer`'s one view-sized window cannot be.
+ */
+export function createChunkedLayer(options: {
+  /** World size, in world units. */
+  width: number;
+  height: number;
+  /** World units on a side of one chunk. */
+  chunkSize: number;
+  /** Paints one chunk, in WORLD coordinates: the translation is on `ctx`. */
+  paintChunk: (ctx: LayerContext, x: number, y: number, size: number) => void;
+  /** Drawn on the destination, in world coordinates, for a chunk not painted yet. */
+  placeholder?: (ctx: LayerContext, x: number, y: number, size: number) => void;
+  /** Chunks kept. Default 64. */
+  maxChunks?: number;
+  /** Backing pixels per world unit. Default 1. */
+  resolution?: number;
+  createCanvas?: (width: number, height: number) => LayerCanvas;
+}): ChunkedLayer;
+
 export interface SpriteRegion {
   /** The page holding it. */
   canvas: LayerCanvas;
@@ -224,3 +266,89 @@ export function createMotionInterpolator(options?: {
    *  declare it at the scale of your world's teleports. */
   snapDistance?: number;
 }): MotionInterpolator;
+
+// -- view camera --
+
+/** Where to look this frame. A lead (velocity times a look-ahead) is the caller's to add. */
+export interface ViewCameraTarget {
+  x: number;
+  y: number;
+  /** How fast the view eases there, per second. Default 5; `Infinity` for at once. */
+  rate?: number;
+  /** A share of the half-view the target may wander in without moving the view. Default 0. */
+  deadZone?: number;
+}
+
+export interface ViewCamera {
+  readonly zoom: number;
+  /** Where the zoom is easing to. */
+  readonly zoomTarget: number;
+  readonly minZoom: number;
+  readonly maxZoom: number;
+  readonly centreX: number;
+  readonly centreY: number;
+  readonly viewWidth: number;
+  readonly viewHeight: number;
+  /** The world rectangle in view, shake included: for culling. */
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  /** Whether a target handed to `update` would be followed now. */
+  readonly following: boolean;
+  readonly shake: number;
+  setView(width: number, height: number): void;
+  setWorld(width?: number, height?: number): void;
+  /** Ease toward a zoom; about a view point (held still, following paused) or the centre. */
+  zoomTo(zoom: number, viewX?: number, viewY?: number): void;
+  zoomBy(factor: number, viewX?: number, viewY?: number): void;
+  /** Zoom by `factor` at once, keeping the world under view point `from` under `to`. */
+  pinch(fromX: number, fromY: number, toX: number, toY: number, factor: number): void;
+  /** A drag of (dx, dy) view units: the world moves with the pointer. */
+  panBy(dx: number, dy: number): void;
+  /** A pointer is holding the view: no following until it lets go. */
+  hold(holding: boolean): void;
+  /** Look at (x, y) now, with no ease, and at `zoom` if given. */
+  snapTo(x: number, y: number, zoom?: number): void;
+  /** Ease back to `minZoom` about the centre, and follow again at once. */
+  reset(): void;
+  /** Shake by up to `amount` world units; a bigger shake wins. */
+  kick(amount: number): void;
+  /** Once a frame, before drawing: ease, follow, decay the shake, keep inside the world. */
+  update(dt: number, target?: ViewCameraTarget | null): void;
+  /**
+   * Draw through the camera. `ctx` is in view units with the view's top-left
+   * at its origin; `pixelRatio`, device pixels per view unit, snaps the edges
+   * to whole device pixels.
+   */
+  apply(ctx: { scale(x: number, y: number): void; translate(x: number, y: number): void }, pixelRatio?: number): void;
+  toWorld(viewX: number, viewY: number, out?: { x: number; y: number }): { x: number; y: number };
+  toView(worldX: number, worldY: number, out?: { x: number; y: number }): { x: number; y: number };
+}
+
+/**
+ * A presentation camera: centre and zoom over a world, kept inside its
+ * edges, following a target with a dead zone, zooming in log space about a
+ * point, panned and pinched by hand, shaken, and applied with pixel-snapped
+ * edges. Never part of the simulation.
+ */
+export function createViewCamera(options: {
+  viewWidth: number;
+  viewHeight: number;
+  /** Leave both out for a world with no edges. */
+  worldWidth?: number;
+  worldHeight?: number;
+  /** Default 1. */
+  minZoom?: number;
+  /** Default 4. */
+  maxZoom?: number;
+  /** The starting zoom. Default `minZoom`. */
+  zoom?: number;
+  /** Zoom ease per second, in log space. Default 16; `Infinity` for none. */
+  zoomRate?: number;
+  /** Seconds after a pan or a pointer zoom before following resumes. Default 3. */
+  followPause?: number;
+  /** Shake lost per second. Default 40. */
+  shakeDecay?: number;
+  random?: () => number;
+}): ViewCamera;

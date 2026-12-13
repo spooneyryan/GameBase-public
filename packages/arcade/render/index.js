@@ -7,7 +7,7 @@
 // drawing, which is identical in all of them and wrong in all of them in the
 // same way: repainting a picture that did not change.
 //
-// Four modules, in the order they pay off:
+// Five modules, in the order they pay off:
 //
 //   layers  — a picture cached on its own canvas, repainted only on a key
 //             change, plus the scrolling-tilemap case built on it. This is
@@ -21,6 +21,8 @@
 //   motion  — poses interpolated between fixed steps by the `alpha` the loop
 //             already hands out, so motion is as smooth as the display
 //             instead of as coarse as the simulation.
+//   view-camera — what a view shows: follow, zoom about a point, pan, pinch,
+//             shake, kept inside the world, applied pixel-snapped.
 //
 // Everything here is presentation, which means the rules that bind the
 // simulation do not apply: this code may use the wall clock, floating point and
@@ -31,3 +33,4 @@ export * from "./layers.js";
 export * from "./sprites.js";
 export * from "./presenter.js";
 export * from "./motion.js";
+export * from "./view-camera.js";

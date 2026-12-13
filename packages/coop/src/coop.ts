@@ -1966,3 +1966,9 @@ export function createCoop<TInput>(opts: CoopOptions<TInput>): CoopSession {
 // mails the report to somebody should not pull a replay engine into its bundle.
 export type { DesyncReport, MatchRecording, RecordedInput } from './replay.js'
 export { DESYNC_REPORT_FORMAT, MATCH_RECORDING_FORMAT, RECORDING_VERSION } from './replay.js'
+
+// Events that wait for `settled`: what `step` reports, played once a tick can
+// no longer be re-simulated. On the main entry point because it is only ever
+// used beside a session.
+export type { SettledEvents, SettledEventsOptions } from './settled.js'
+export { createSettledEvents } from './settled.js'
