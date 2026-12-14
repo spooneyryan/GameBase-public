@@ -25,7 +25,7 @@ ones below it.
 | Layer | Modules | Lifted from |
 |---|---|---|
 | `core` | `settings` `document` `library` `session` `scores` `storage` `idb-storage` `loop` `perf` `pacing` `history` `fields` `validate` `report` `trig` `stick` | SpeegeBall's settings model, Pinball's document format, frame sampler and saved-table shelf, Starline's undo stack. `trig`, `stick` and the `scores` board are new |
-| `platform` | `display` `presentation` `input` `touch` `audio` `music` `lifecycle` `frame-cap` `camera-gestures` | Starline's gamepad and letterboxing, Pinball's audio and blur handling, SpeegeBall's pause-on-hide. `touch` and `music` are new; `frame-cap` is the one Burrow Brawl and Carnage each wrote, and `camera-gestures` is Burrow Brawl's |
+| `platform` | `display` `presentation` `input` `pad-seats` `pad-nav` `touch` `audio` `music` `lifecycle` `frame-cap` `camera-gestures` | Starline's gamepad and letterboxing, Pinball's audio and blur handling, SpeegeBall's pause-on-hide. `touch` and `music` are new; `frame-cap` is the one Burrow Brawl and Carnage each wrote, `camera-gestures` is Burrow Brawl's, `pad-seats` is Pang's (Carnage copied it) and `pad-nav` is Carnage's |
 | `render` | `layers` `sprites` `presenter` `motion` `view-camera` | Shared render caches (the chunked one Carnage's) and the view camera Burrow Brawl and Carnage each wrote, plus Abuse's source/display scanline distinction, generalized into a true-colour final pass with modern overlays and a Canvas2D fallback, and its original tube shader as the opt-in `crt` filter |
 | `skin` | `contract` `skin` `skins` `document` | The Game Skin Lab's token contract and validator, extended to reach the canvas |
 | `hud` | `contract` `format` `css` `view` `presets` `document` | The HUD designer: readouts in seven slots, style tokens as `--hud-*` variables, the author's own CSS over published hooks, mounted in a shadow root and fed values outside the step. New |
@@ -786,6 +786,77 @@ pass `display.toWorld`. Input cannot know about the canvas or its
 letterboxing, and guessing would be wrong in exactly the games that letterbox.
 Its position deliberately survives blur: an aim that snaps to the origin on
 alt-tab is worse than the stuck flipper `releaseAll` exists to prevent.
+
+#### Pad seats
+
+`input` reads the first connected pad. With two players, which pad is whose
+is `createPadSeats` (`platform/pad-seats`), and each player's input reads
+only its own seat:
+
+```js
+import { createInput, createPadSeats } from "@ccllc/arcade/platform";
+
+const seats = createPadSeats(2);
+const players = [0, 1].map((seat) => createInput({ actions, getGamepads: seats.forSeat(seat) }));
+hud.text("pads", seats.names().map((name, seat) => `P${seat + 1} ${name || "keys"}`).join("  "));
+```
+
+Never `getGamepads()[seat]`. That array is indexed by connection slot, and
+a lone controller commonly sits in slot 1 with nothing in slot 0: player one
+reads an empty slot and the only pad drives player two. Counting connected
+pads instead promotes player two into player one's seat the moment player
+one's controller is unplugged. So a seat **claims** a pad, by its id and its
+slot together, and keeps it: through the other pad leaving, and through its
+own pad sleeping and coming back in a different slot. Two controllers of the
+same model keep their own seats. A pad nobody has claimed goes to the lowest
+empty seat. `forSeat(seat)` is a `getGamepads` returning that seat's pad or
+nothing, `pads()` every seat's pad and `names()` their ids for a readout.
+The second argument is where pads come from, `navigator.getGamepads` by
+default, which is how the tests run without a controller. Pang wrote this
+(JOURNAL.md, 2026-09-10, has the bug it replaced) and Carnage copied it.
+
+#### Menus by pad
+
+`createPadNav` (`platform/pad-nav`) moves round the game's own DOM screens
+with any pad, so the title, the options and the pause menu need no pad code
+of their own:
+
+```js
+import { createPadNav } from "@ccllc/arcade/platform";
+
+const nav = createPadNav({
+  screen: () => document.querySelector(".screen:not([hidden])"),   // null while playing
+  ownKeys: (screen) => screen.id === "title",                       // screens that answer arrows themselves
+});
+nav.start();
+```
+
+The d-pad or the left stick moves focus to the nearest control **wholly**
+that way, past the near edge and not merely a centre a little further over,
+scored by the distance along the direction plus twice the distance aside.
+Controls inside one `[data-pad-group]` element count as that element's box,
+so a `◀ label ▶` bar is one stop. Left and right on a range input or a select
+step its value and fire `input` and `change`. A clicks the focused control, B
+sends Escape, and Start sends Escape (pause, back) everywhere except a screen
+that `ownKeys`, where it is Enter. A held direction repeats after 380 ms and
+then every 130 ms.
+
+Pads are polled for edges every frame, play included, so a button held for
+gas when the results screen opens is not a press; and presses in the first
+350 ms of a new screen are dropped, so A held through the finish line does not
+press Again. A screen that opens while a pad is connected starts with focus on
+its first control. A screen that `ownKeys` is sent synthetic `keydown`s for
+the arrows and Enter instead, and focus moves only when nothing took the
+arrow, because in play the arrows are driving keys and the game's input
+claims them.
+
+It is DOM by nature, focus, clicks and synthetic keys, which is why it is in
+`platform` and not `core`. Everything it touches is an argument: `document`,
+`getGamepads`, `now`, and `requestFrame` with `cancelFrame`, so its tests
+run in Node over a fake document. `start()` polls every frame while any pad
+is connected and sleeps on `gamepadconnected` while none is; a game with its
+own frame loop may call `poll()` from it instead. `stop()` ends both. Carnage
+wrote it.
 
 ### `platform/touch`
 

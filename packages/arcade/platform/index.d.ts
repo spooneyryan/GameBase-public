@@ -130,6 +130,74 @@ export function createInput(options?: {
   mapPointer?: (clientX: number, clientY: number) => { x: number; y: number };
 }): Input;
 
+// -- pad seats --
+export interface PadSeats {
+  readonly seatCount: number;
+  /**
+   * The `getGamepads` this seat's `createInput` should read: a one-element
+   * list holding the seat's pad, or `null` when the seat holds none.
+   */
+  forSeat(seat: number): () => (Gamepad | null)[];
+  /** Every seat's pad right now, `null` for an empty hand. */
+  pads(): (Gamepad | null)[];
+  /** What each seat holds right now, for a readout. Empty string for none. */
+  names(): string[];
+}
+
+/**
+ * Which controller belongs to which player. A seat claims a pad by id and
+ * slot and keeps it: through the other pad leaving, and through its own
+ * leaving and returning in another slot. Never `getGamepads()[seat]`, which
+ * is indexed by connection slot.
+ *
+ * @param read Where pads come from; `navigator.getGamepads` by default.
+ */
+export function createPadSeats(seatCount: number, read?: () => ArrayLike<Gamepad | null>): PadSeats;
+
+// -- pad nav --
+export type PadNavDirection = "up" | "down" | "left" | "right";
+
+export interface PadNav {
+  /** Read every pad once and act on presses since the last poll. Returns how many pads are connected. */
+  poll(): number;
+  /** Poll every frame while a pad is connected; sleep while none is, until `gamepadconnected`. */
+  start(): void;
+  /** Stop polling and listening. `start` again resumes. */
+  stop(): void;
+  /** Whether a frame loop is running now. */
+  readonly running: boolean;
+}
+
+/**
+ * Menus by gamepad, over the DOM the game already has. The d-pad or left
+ * stick moves focus to the nearest control wholly that way (`[data-pad-group]`
+ * counts as one box) and steps a range or select left and right; A clicks,
+ * B sends Escape, Start sends Escape (or Enter on an `ownKeys` screen).
+ * Presses are dropped for `settleMs` after the screen changes.
+ */
+export function createPadNav(options: {
+  /** The screen up now, or null while the game is played. */
+  screen: () => Element | null;
+  /** Screens that answer arrow keys and Enter themselves: the pad sends them keys. */
+  ownKeys?: (screen: Element) => boolean;
+  getGamepads?: () => ArrayLike<Gamepad | null>;
+  /** Milliseconds; `performance.now` by default. */
+  now?: () => number;
+  document?: Document;
+  /** Where `gamepadconnected` is heard. The window by default. */
+  target?: EventTarget;
+  requestFrame?: (callback: (timestamp: number) => void) => number;
+  cancelFrame?: (handle: number) => void;
+  /** Presses dropped after a screen changes. 350. */
+  settleMs?: number;
+  /** Left-stick deflection that counts as a direction. 0.55. */
+  stick?: number;
+  /** A held direction repeats after this. 380. */
+  firstRepeatMs?: number;
+  /** And then this often. 130. */
+  repeatMs?: number;
+}): PadNav;
+
 // -- audio --
 export type SoundLayer =
   | { type?: "tone"; frequency?: number; endFrequency?: number; duration?: number; volume?: number; wave?: OscillatorType; delay?: number }
