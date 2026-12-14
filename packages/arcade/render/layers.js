@@ -326,6 +326,12 @@ export function createChunkedLayer({
      * whose `paints` it spends, so two views of a split screen share one
      * frame's budget. Returns how many it painted.
      *
+     * Where `ctx` is only scaled and shifted (no rotation or skew), each
+     * chunk's edges are snapped to whole device pixels, worked out the same way
+     * for both chunks that share an edge. Drawn where they fall, at any zoom
+     * whose edges land part-way through a pixel, both neighbours cover that
+     * pixel partly and the background shows through: a hairline at every seam.
+     *
      * @param {any} ctx
      * @param {number} left
      * @param {number} top
@@ -338,6 +344,14 @@ export function createChunkedLayer({
       let allowance = shared ? shared.paints : Number(budget);
       let painted = 0;
       const [c0, r0, c1, r1] = span(left, top, right, bottom);
+      const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+      const snap = m !== null && m.b === 0 && m.c === 0 && m.a > 0 && m.d > 0;
+      if (snap) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      const px = (x) => Math.round(m.a * x + m.e);
+      const py = (y) => Math.round(m.d * y + m.f);
       for (let row = r0; row <= r1; row += 1) {
         for (let col = c0; col <= c1; col += 1) {
           const index = row * cols + col;
@@ -351,10 +365,23 @@ export function createChunkedLayer({
             painted += 1;
             canvas = paint(index);
           }
-          if (canvas) ctx.drawImage(canvas, 0, 0, backing, backing, col * size, row * size, size, size);
-          else placeholder?.(ctx, col * size, row * size, size);
+          const x = col * size;
+          const y = row * size;
+          if (canvas && snap) {
+            const dx = px(x);
+            const dy = py(y);
+            ctx.drawImage(canvas, 0, 0, backing, backing, dx, dy, px(x + size) - dx, py(y + size) - dy);
+          } else if (canvas) {
+            ctx.drawImage(canvas, 0, 0, backing, backing, x, y, size, size);
+          } else if (placeholder) {
+            // The placeholder draws in world coordinates.
+            if (snap) ctx.setTransform(m);
+            placeholder(ctx, x, y, size);
+            if (snap) ctx.setTransform(1, 0, 0, 1, 0, 0);
+          }
         }
       }
+      if (snap) ctx.restore();
       if (shared) shared.paints = allowance;
       return painted;
     },

@@ -307,6 +307,39 @@ test("chunks are painted once, in world coordinates, as the view reaches them", 
   assert.equal(layer.draw(ctx, -500, -500, -1, -1), 0);
 });
 
+test("under a scale-and-shift transform, chunk edges land on whole device pixels and neighbours meet", () => {
+  const layer = createChunkedLayer({ width: 1000, height: 600, chunkSize: 256, paintChunk() {}, createCanvas: chunkCanvas });
+  const blits = [];
+  const transforms = [];
+  // A zoom and an offset that put every chunk edge part-way through a pixel.
+  const m = { a: 1.37, b: 0, c: 0, d: 1.37, e: 10.3, f: -4.6 };
+  const ctx = {
+    drawImage: (...a) => blits.push(a.slice(5)),
+    getTransform: () => m,
+    save() {},
+    restore() {},
+    setTransform: (...a) => transforms.push(a),
+  };
+  layer.draw(ctx, 0, 0, 1000, 600);
+  assert.deepEqual(transforms[0], [1, 0, 0, 1, 0, 0], "blits go in device pixels");
+  for (const [x, y, w, h] of blits) {
+    assert.ok([x, y, w, h].every(Number.isInteger), `whole pixels: ${[x, y, w, h]}`);
+  }
+  // Row 0: each chunk starts where the one before it ends, no gap and no overlap.
+  for (let i = 1; i < 4; i += 1) assert.equal(blits[i][0], blits[i - 1][0] + blits[i - 1][2]);
+  // Column 0: the same down the rows.
+  assert.equal(blits[4][1], blits[0][1] + blits[0][3]);
+  assert.equal(blits[0][0], Math.round(10.3), "the first edge is the world's origin, rounded");
+});
+
+test("a rotated transform is drawn in world units, as before", () => {
+  const layer = createChunkedLayer({ width: 512, height: 256, chunkSize: 256, paintChunk() {}, createCanvas: chunkCanvas });
+  const blits = [];
+  const ctx = { drawImage: (...a) => blits.push(a.slice(5)), getTransform: () => ({ a: 0.9, b: 0.4, c: -0.4, d: 0.9, e: 0, f: 0 }) };
+  layer.draw(ctx, 0, 0, 512, 256);
+  assert.deepEqual(blits, [[0, 0, 256, 256], [256, 0, 256, 256]]);
+});
+
 test("a zoomed-out view is painted over a few frames, within the budget, with a placeholder meanwhile", () => {
   const stand = [];
   const layer = createChunkedLayer({
