@@ -561,5 +561,73 @@ footer a:hover { color: var(--game-action-primary); }
 }
 .games-menu .nav-menu-panel a:hover { background: var(--game-surface-raised); }
 .games-menu .nav-menu-panel a:hover em { color: var(--game-text-secondary, var(--game-text-muted)); }
-/* They open in a new tab, and saying so is cheaper than surprising somebody. */
-.games-menu .nav-menu-panel a strong::after { content: " ↗"; opacity: .45; font-weight: 400; }
+/* The games are pages of this site now; the index of them all leads the list. */
+.games-menu .nav-menu-panel a.games-all { border-bottom: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel) var(--game-radius-panel) 0 0; margin-bottom: 4px; padding-bottom: 9px; }
+.games-menu .nav-menu-panel a[aria-current="page"] strong { color: var(--game-action-primary); }
+
+/* ------------------------------------------------------------ game pages -- */
+/* site/games.html and site/game-*.html, written by scripts/site-games.mjs.
+   Each GameBase package has a colour, and it is a skin token like every other
+   colour here, so the diagrams recolour with the skin picker. */
+.pkg-arcade { --pkg: var(--game-action-primary); }
+.pkg-coop { --pkg: var(--game-canvas-alt); }
+.pkg-studio { --pkg: var(--game-status-warning); }
+.pkg-relay { --pkg: var(--game-canvas-accentBright); }
+.pkg-testkit { --pkg: var(--game-status-success); }
+
+.game-hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(24px, 4vw, 48px); align-items: center; }
+.game-hero h1 { font-size: clamp(2.1rem, 5vw, 3.4rem); margin-bottom: .3em; }
+.game-hero .lede { font-size: 1.22rem; color: var(--game-text-primary); }
+.game-hero p:not(.lede):not(.eyebrow) { color: var(--game-text-muted); max-width: 60ch; }
+.game-hero .chips { margin-top: 24px; }
+.chips li.offline { color: var(--game-status-warning); border-color: color-mix(in srgb, var(--game-status-warning) 45%, transparent); }
+@media (max-width: 880px) { .game-hero-grid { grid-template-columns: 1fr; } }
+
+.shot { margin: 0; }
+.shot img {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+  border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel);
+  box-shadow: var(--game-shadow-panel); background: var(--game-surface-sunken, var(--game-surface-panel));
+}
+.shot-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--gap); margin-top: 32px; }
+.shot-row:has(> :only-child) { max-width: 760px; margin-left: auto; margin-right: auto; }
+
+.feature-table th[scope="row"] { white-space: nowrap; }
+.feature-table td:nth-child(2) { white-space: nowrap; }
+.feature-table td:nth-child(3) code { white-space: normal; word-break: break-word; }
+.pkg-dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; background: var(--pkg); margin-right: .5em; vertical-align: .05em; }
+.feature-table tr > td:nth-child(2) code { color: var(--pkg); }
+
+.arch-figure { margin: 24px 0 0; padding: clamp(14px, 2.4vw, 26px); background: var(--game-surface-panel); border: 1px solid var(--game-border-default); border-radius: var(--game-radius-panel); overflow-x: auto; }
+.arch { display: block; width: 100%; min-width: 640px; height: auto; }
+.arch-box { fill: var(--game-surface-raised); stroke: var(--game-border-default); }
+.arch-name { fill: var(--game-text-primary); font: 600 17px var(--game-font-body); }
+.arch-path { fill: var(--game-text-muted); font: 12.5px var(--mono); }
+.arch-does { fill: var(--game-text-muted); font: 13px var(--game-font-body); }
+.arch-link { fill: none; stroke: var(--pkg); stroke-width: 1.6; opacity: .65; }
+.arch-chip { fill: color-mix(in srgb, var(--pkg) 12%, var(--game-surface-panel)); stroke: color-mix(in srgb, var(--pkg) 55%, transparent); }
+.arch-pkg { fill: var(--pkg); font: 600 12.5px var(--mono); }
+.arch-fns { fill: var(--game-text-primary); font: 12.5px var(--mono); }
+.pkg-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 0; margin: 0 0 18px; font-size: .9rem; color: var(--game-text-muted); }
+.pkg-legend li::before { content: ""; display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: var(--pkg); margin-right: .5em; vertical-align: .02em; }
+.pkg-legend code { color: var(--pkg); }
+
+.usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: var(--gap); margin-bottom: 28px; }
+.usage-item { min-width: 0; }
+.usage-item h3 { margin-top: 0; }
+.usage-item pre { font-size: .82rem; }
+
+.games-grid .game-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.game-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--game-border-default); }
+.game-card-body { padding: 18px 20px 20px; display: flex; flex-direction: column; flex: 1; }
+.game-card-body h3 { font-family: var(--game-font-body); font-size: 1.15rem; }
+.game-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.game-tags .tag { margin: 0; }
+.game-card .more { margin-top: auto; }
+
+.glance-table td.yes, .glance-table td.no { text-align: center; }
+.glance-table td.yes { color: var(--game-status-success); }
+.glance-table td.no { color: var(--game-text-muted); opacity: .6; }
+.glance-table th a { text-decoration: none; }
+.glance-table thead th { letter-spacing: .03em; white-space: normal; vertical-align: bottom; }
+.glance-table th[scope="row"] { white-space: nowrap; }

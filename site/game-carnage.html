@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carnage — built on GameBase</title>
+<meta name="description" content="Two armed cars, one huge arena, never enough gas. Carnage is built on GameBase: see the features it uses and how.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+</head>
+<body>
+<!-- Written by scripts/site-games.mjs from scripts/site-games-data.mjs. Edit those, not this. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu" data-current="">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a class="games-all" href="games.html"><strong>All games</strong><em>Every game built on GameBase, and what each one uses</em></a>
+        <a href="game-burrow-brawl.html"><strong>Burrow Brawl</strong><em>Mole clans, a crumbling hill, online play</em></a>
+        <a href="game-carnage.html" aria-current="page"><strong>Carnage</strong><em>Armed cars on a huge arena, online or split screen</em></a>
+        <a href="game-rustipede.html"><strong>Rustipede</strong><em>A Centipede port with internet co-op and editors</em></a>
+        <a href="game-starline.html"><strong>STARLINE Foundry</strong><em>Shooter construction set</em></a>
+        <a href="game-pinball.html"><strong>Pinball Construction Set</strong><em>Build a pinball table, then play it</em></a>
+        <a href="game-voidcut.html"><strong>Voidcut</strong><em>A tiny territory-cutting puzzle</em></a>
+        <a href="game-platformer.html"><strong>Platformer Construction Set</strong><em>Paint a level, press Play, share it</em></a>
+        <a href="game-racer.html"><strong>Racer Construction Set</strong><em>Draw a track, race it, share the link</em></a>
+        <a href="game-circle-panic.html"><strong>Circle Panic</strong><em>Two-player bubble splitting, online or on one keyboard</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="games">
+
+  <section class="hero game-hero">
+    <div class="wrap game-hero-grid">
+      <div>
+        <p class="eyebrow">Top-down car combat · built on GameBase</p>
+        <h1>Carnage</h1>
+        <p class="lede">Two armed cars, one huge arena, never enough gas.</p>
+        <p>Two armed cars fight across a very large open arena of rock, concrete, mud and ice, with the best weapons hidden up a crooked way into a hill. Win by wrecks, tokens, hauled crates, captured flags or held bases. Play split screen on one keyboard, against the computer, or online.</p>
+        <p>Every car is GameBase's racing rig, so each surface changes the handling. The game adds the weapons, gas, wrecks and ramming on top, and ships an arena editor and a workshop for car art, sounds and explosions.</p>
+        <div class="cta">
+          <a class="btn" href="https://carnage.azurewebsites.net/" target="_blank" rel="noopener">Play Carnage &rarr;</a>
+          <a class="btn ghost" href="https://github.com/spooneyryan/Carnage">Source on GitHub &rarr;</a>
+          <a class="btn ghost" href="#gamebase">What it uses &darr;</a>
+        </div>
+        <ul class="chips">
+          <li>1 or 2 players: split screen, against the computer, or online</li>
+          <li>Racing genre pack</li>
+          <li>Online co-op</li>
+          <li>Made with GameMaker</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="assets/games/carnage-1.webp" alt="Carnage's menu: two players, against the computer, host or join online, with a map of The Quarry arena" width="1280" height="720" fetchpriority="high">
+      </figure>
+    </div>
+  </section>
+
+  <section id="highlights">
+    <div class="wrap">
+      <p class="eyebrow">Why play it</p>
+      <h2>What Carnage does</h2>
+      <div class="grid three">
+        <div class="card">
+          <h3>Five ways to win</h3>
+          <p>Deathmatch, collect, haul it home, capture the flag and control the bases, with every number editable.</p>
+        </div>
+        <div class="card">
+          <h3>Gas is a weapon too</h3>
+          <p>The tank empties as you drive. At empty the engine runs on fumes for a few seconds, then dies.</p>
+        </div>
+        <div class="card">
+          <h3>Online with rollback</h3>
+          <p>Each machine runs the whole match; a wrong guess about the other player's keys is rewound and replayed unseen.</p>
+        </div>
+        <div class="card">
+          <h3>Split screen or gamepad</h3>
+          <p>Two people share a keyboard, or each keeps their own pad from match to match. The pad works the menus too.</p>
+        </div>
+        <div class="card">
+          <h3>Paint your own arena</h3>
+          <p>An arena editor with ten ground kinds, mirror tools, undo, test drive, files and share links.</p>
+        </div>
+        <div class="card">
+          <h3>A workshop for art and sound</h3>
+          <p>Redraw the cars and pickups and redesign every sound and explosion. The host's car art travels with an online match.</p>
+        </div>
+      </div>
+      <div class="shot-row">
+        <figure class="shot"><img src="assets/games/carnage-2.webp" alt="A Carnage match: a red car on dirt and grass, with armour and fuel bars, the clock, the kill count and a minimap" width="1280" height="720" loading="lazy"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="gamebase">
+    <div class="wrap">
+      <p class="eyebrow">GameBase inside</p>
+      <h2>18 GameBase features, from 5 packages</h2>
+      <p class="lede">
+        Carnage uses <code>@ccllc/arcade</code>, <code>@ccllc/coop</code>, <code>@ccllc/studio</code>, <code>CCLLC.Coop.Relay</code> and <code>@ccllc/coop-testkit</code>, drawing on 6 of the arcade engine's layers.
+        GameMaker generated the project, and it links the GameBase packages and the .NET relay by path from a GameBase clone.
+      </p>
+      <div class="tablewrap">
+        <table class="feature-table">
+          <thead><tr><th>Feature</th><th>Package</th><th>Called</th><th>What it does in Carnage</th></tr></thead>
+          <tbody>
+            <tr class="pkg-arcade"><th scope="row">Fixed-timestep loop</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createLoop</code></td><td>Runs the match at a fixed tick rate with interpolation for drawing.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Racing car rig</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/racing</code></td><td><code>stepRacingCar, seatRacingCar, racingTune</code></td><td>Each car is the racing pack's body-on-two-axles rig, with grip, drag, ice, mud and oil.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Track from arena tiles</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/racing</code></td><td><code>normalizeRacingTrack, buildRacingTrack</code></td><td>Turns the tile arena's ground into a track, so surfaces change the handling.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Deterministic maths</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>sin, cos, atan2, hypot, normalizeAngle</code></td><td>Identical trigonometry on every machine, in place of Math.sin and friends.</td></tr>
+            <tr class="pkg-coop"><th scope="row">Determinism kit</th><td><span class="pkg-dot"></span><code>@ccllc/coop/determinism</code></td><td><code>nextRandom, nextInt, mixInt, mixFloat, packBits, bitAt</code></td><td>Seeded pickups and effects, the state fingerprint, and seven controls packed into one integer.</td></tr>
+            <tr class="pkg-coop"><th scope="row">Online session with rollback</th><td><span class="pkg-dot"></span><code>@ccllc/coop</code></td><td><code>createCoop</code></td><td>Lobby list, private codes, desync and pause events; only identical builds pair.</td></tr>
+            <tr class="pkg-coop"><th scope="row">Settled events</th><td><span class="pkg-dot"></span><code>@ccllc/coop</code></td><td><code>createSettledEvents</code></td><td>Holds explosions and sounds until their tick can never be re-simulated.</td></tr>
+            <tr class="pkg-relay"><th scope="row">Relay</th><td><span class="pkg-dot"></span><code>CCLLC.Coop.Relay</code></td><td><code>Relay.Run, Relay.Log, Relay.Stats</code></td><td>A small ASP.NET host for the relay and the static game.</td></tr>
+            <tr class="pkg-testkit"><th scope="row">Co-op test kit</th><td><span class="pkg-dot"></span><code>@ccllc/coop-testkit</code></td><td><code>createMatch, expectHealthy</code></td><td>Two simulated clients over a laggy, lossy link, checked tick by tick.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Display and frame cap</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createDisplay, createFrameCap, createPresentation</code></td><td>Canvas sizing, a player-chosen frame cap, and full screen.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Input and pads</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createInput, createPadSeats, createPadNav</code></td><td>Rebindable keys and pads per seat; pads keep their player and drive the menus.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Settings and storage</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>defineSettings, resolveStorage, createIndexedDbStorage</code></td><td>Player preferences, plus an IndexedDB store for workshop art and sound.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Documents and history</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>defineFormat, defineLibrary, createDocumentSession, createHistory</code></td><td>The arena editor's shelf, drafts, files, share links and undo.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">HUD</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/hud</code></td><td><code>mountHud, normalizeHud</code></td><td>An eight-field HUD per player view in the player's colour.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Chunked terrain</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/render</code></td><td><code>createChunkedLayer</code></td><td>Paints the huge arena in cached chunks, with a placeholder while a chunk paints.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">View camera</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/render</code></td><td><code>createViewCamera</code></td><td>A follow camera per view with zoom limits, drag to look and shake.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Sound and explosions</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/sfx</code></td><td><code>createSfxPlayer; burst: createBurstRuntime, drawBurst</code></td><td>Every sound slot and the four explosion designs, played from data.</td></tr>
+            <tr class="pkg-studio"><th scope="row">Studio editors</th><td><span class="pkg-dot"></span><code>@ccllc/studio</code></td><td><code>SpriteStudio, SfxStudio, BurstStudio, drawSpriteAsset</code></td><td>The workshop page embeds GameBase's sprite, sound and explosion editors.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="wrap">
+      <p class="eyebrow">Architecture</p>
+      <h2>Where each piece plugs in</h2>
+      <p class="lede">
+        Each row is one part of Carnage, with the GameBase calls it makes,
+        coloured by the package they come from.
+      </p>
+      <figure class="arch-figure">
+        <ul class="pkg-legend">
+          <li class="pkg-arcade"><code>@ccllc/arcade</code> the arcade engine</li>
+          <li class="pkg-coop"><code>@ccllc/coop</code> two-player online play</li>
+          <li class="pkg-studio"><code>@ccllc/studio</code> the creative tools</li>
+          <li class="pkg-relay"><code>CCLLC.Coop.Relay</code> the .NET relay</li>
+          <li class="pkg-testkit"><code>@ccllc/coop-testkit</code> network tests</li>
+        </ul>
+        <svg class="arch" viewBox="0 0 960 730" role="img" aria-labelledby="arch-title-carnage">
+          <title id="arch-title-carnage">Carnage's parts and the GameBase calls each one makes</title>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="15" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="42">Simulation</text>
+            <text class="arch-path" x="16" y="62">src/sim/</text>
+            <text class="arch-does" x="16" y="80">Deterministic match rules</text>
+            <path class="arch-link pkg-arcade" d="M 300 53 C 340 53, 340 15, 380 15"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="0" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="20">@ccllc/arcade/racing</text>
+            <text class="arch-fns" x="580" y="20">stepRacingCar, buildRacingTrack</text>
+            <path class="arch-link pkg-arcade" d="M 300 53 C 340 53, 340 53, 380 53"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="38" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="58">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="58">sin, cos, atan2, hypot</text>
+            <path class="arch-link pkg-coop" d="M 300 53 C 340 53, 340 91, 380 91"/>
+            <rect class="arch-chip pkg-coop" x="380" y="76" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="96">@ccllc/coop/determinism</text>
+            <text class="arch-fns" x="580" y="96">nextRandom, mixInt, packBits</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="124" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="151">Online session</text>
+            <text class="arch-path" x="16" y="171">src/net/</text>
+            <text class="arch-does" x="16" y="189">Rollback match over the relay</text>
+            <path class="arch-link pkg-coop" d="M 300 162 C 340 162, 340 143, 380 143"/>
+            <rect class="arch-chip pkg-coop" x="380" y="128" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="148">@ccllc/coop</text>
+            <text class="arch-fns" x="580" y="148">createCoop, createSettledEvents</text>
+            <path class="arch-link pkg-coop" d="M 300 162 C 340 162, 340 181, 380 181"/>
+            <rect class="arch-chip pkg-coop" x="380" y="166" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="186">@ccllc/coop/determinism</text>
+            <text class="arch-fns" x="580" y="186">coopUrl, mintSeed</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="233" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="260">Game shell</text>
+            <text class="arch-path" x="16" y="280">src/main.ts</text>
+            <text class="arch-does" x="16" y="298">Loop, display, pad menus</text>
+            <path class="arch-link pkg-arcade" d="M 300 271 C 340 271, 340 233, 380 233"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="218" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="238">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="238">createLoop</text>
+            <path class="arch-link pkg-arcade" d="M 300 271 C 340 271, 340 271, 380 271"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="256" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="276">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="276">createDisplay, createFrameCap</text>
+            <path class="arch-link pkg-arcade" d="M 300 271 C 340 271, 340 309, 380 309"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="294" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="314">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="314">createPadNav, createInput</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="357" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="384">Renderer</text>
+            <text class="arch-path" x="16" y="404">src/render/</text>
+            <text class="arch-does" x="16" y="422">Terrain, cars, effects, sound</text>
+            <path class="arch-link pkg-arcade" d="M 300 395 C 340 395, 340 357, 380 357"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="342" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="362">@ccllc/arcade/render</text>
+            <text class="arch-fns" x="580" y="362">createChunkedLayer, createViewCamera</text>
+            <path class="arch-link pkg-arcade" d="M 300 395 C 340 395, 340 395, 380 395"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="380" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="400">@ccllc/arcade/burst</text>
+            <text class="arch-fns" x="580" y="400">drawBurst</text>
+            <path class="arch-link pkg-arcade" d="M 300 395 C 340 395, 340 433, 380 433"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="418" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="438">@ccllc/arcade/sfx</text>
+            <text class="arch-fns" x="580" y="438">createSfxPlayer</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="466" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="493">HUD and storage</text>
+            <text class="arch-path" x="16" y="513">src/hud.ts, src/store.ts</text>
+            <text class="arch-does" x="16" y="531">Player HUD, settings, saves</text>
+            <path class="arch-link pkg-arcade" d="M 300 504 C 340 504, 340 485, 380 485"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="470" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="490">@ccllc/arcade/hud</text>
+            <text class="arch-fns" x="580" y="490">mountHud</text>
+            <path class="arch-link pkg-arcade" d="M 300 504 C 340 504, 340 523, 380 523"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="508" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="528">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="528">defineSettings, defineLibrary</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="560" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="587">Editor and workshop</text>
+            <text class="arch-path" x="16" y="607">src/editor/, src/workshop/</text>
+            <text class="arch-does" x="16" y="625">Arena editor, art and sound</text>
+            <path class="arch-link pkg-arcade" d="M 300 598 C 340 598, 340 579, 380 579"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="564" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="584">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="584">createDocumentSession, createHistory</text>
+            <path class="arch-link pkg-studio" d="M 300 598 C 340 598, 340 617, 380 617"/>
+            <rect class="arch-chip pkg-studio" x="380" y="602" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="622">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="622">SpriteStudio, SfxStudio, BurstStudio</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="654" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="681">Relay host</text>
+            <text class="arch-path" x="16" y="701">host/Program.cs</text>
+            <text class="arch-does" x="16" y="719">Serves the game and the relay</text>
+            <path class="arch-link pkg-relay" d="M 300 692 C 340 692, 340 692, 380 692"/>
+            <rect class="arch-chip pkg-relay" x="380" y="677" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-relay" x="392" y="697">CCLLC.Coop.Relay</text>
+            <text class="arch-fns" x="580" y="697">Relay.Run, Relay.Stats</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <section id="usage">
+    <div class="wrap">
+      <p class="eyebrow">How it is used</p>
+      <h2>A closer look</h2>
+      <div class="usage">
+        <div class="usage-item">
+          <h3>Cars on the racing rig</h3>
+          <p>Each tick, every car is stepped in substeps by the racing pack against a track built from the arena's tiles, so tarmac, grass, sand, ice, mud and oil each handle differently.</p>
+          <pre><code>const report = stepRacingCar(rig, tune, world.track, feel, CONTROL, h)</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>Seven controls in one integer</h3>
+          <p>A player's whole input for a tick is seven bits packed into one number, which is all that crosses the network.</p>
+          <pre><code>export const pack = (c: Controls): Input =&gt;
+  packBits([c.left, c.right, c.gas, c.brake, c.fire, c.special, c.handbrake])</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>A bang is never heard twice</h3>
+          <p>Sounds and explosions are filed against their tick and released only once that tick has settled, so a rolled-back guess never plays twice, or at all if it did not happen.</p>
+          <pre><code>const heard = createSettledEvents&lt;GameEvent&gt;({ tps: TPS })</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>A huge arena in chunks</h3>
+          <p>The ground is painted into cached canvas chunks on demand, with the minimap's colours standing in until a chunk is ready. Each player view gets its own camera.</p>
+          <pre><code>const layer = createChunkedLayer({
+  width: world.cols * TILE,
+  height: world.rows * TILE,
+  chunkSize: CHUNK,
+  maxChunks: MAX_CHUNKS,
+  paintChunk,
+})</code></pre>
+        </div>
+      </div>
+      <div class="note">
+        <strong>What it leaves out.</strong> No genre pack besides racing, no editor-shell module, and no tile-map or sprite-sheet runtime. The computer driver, weapons, gas, game modes and arena painter are the game's own code.
+        GameBase is modular: a game takes the pieces it needs and nothing else.
+      </div>
+    </div>
+  </section>
+
+  <section class="final-cta">
+    <div class="wrap">
+      <h2>Make a game like this</h2>
+      <p class="lede">
+        Start from a running project with the same pieces Carnage uses,
+        or add one of them to a game you already have.
+      </p>
+      <div class="cta">
+        <a class="btn" href="gamemaker.html">Start with GameMaker &rarr;</a>
+        <a class="btn ghost" href="games.html">More games &rarr;</a>
+        <a class="btn ghost" href="arcade.html">All the features &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+</body>
+</html>

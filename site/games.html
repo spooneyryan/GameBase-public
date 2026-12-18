@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games built on GameBase</title>
+<meta name="description" content="Games built on GameBase: play them, and see which GameBase features each one uses and how.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+</head>
+<body>
+<!-- Written by scripts/site-games.mjs from scripts/site-games-data.mjs. Edit those, not this. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu" data-current="">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a class="games-all" href="games.html" aria-current="page"><strong>All games</strong><em>Every game built on GameBase, and what each one uses</em></a>
+        <a href="game-burrow-brawl.html"><strong>Burrow Brawl</strong><em>Mole clans, a crumbling hill, online play</em></a>
+        <a href="game-carnage.html"><strong>Carnage</strong><em>Armed cars on a huge arena, online or split screen</em></a>
+        <a href="game-rustipede.html"><strong>Rustipede</strong><em>A Centipede port with internet co-op and editors</em></a>
+        <a href="game-starline.html"><strong>STARLINE Foundry</strong><em>Shooter construction set</em></a>
+        <a href="game-pinball.html"><strong>Pinball Construction Set</strong><em>Build a pinball table, then play it</em></a>
+        <a href="game-voidcut.html"><strong>Voidcut</strong><em>A tiny territory-cutting puzzle</em></a>
+        <a href="game-platformer.html"><strong>Platformer Construction Set</strong><em>Paint a level, press Play, share it</em></a>
+        <a href="game-racer.html"><strong>Racer Construction Set</strong><em>Draw a track, race it, share the link</em></a>
+        <a href="game-circle-panic.html"><strong>Circle Panic</strong><em>Two-player bubble splitting, online or on one keyboard</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="games">
+
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Built with GameBase</p>
+      <h1>Games built on GameBase.<br><span class="split">Play them, then see how they work.</span></h1>
+      <p class="lede">
+        Shooters, racers, artillery, pinball, platformers and puzzles, all made
+        on the same foundation. Each page shows the game, what it lets you do,
+        and exactly which GameBase features it uses and where.
+      </p>
+      <div class="cta">
+        <a class="btn" href="#all-games">See the games &darr;</a>
+        <a class="btn ghost" href="#at-a-glance">Compare what they use &darr;</a>
+        <a class="btn ghost" href="gamemaker.html">Start your own &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="all-games">
+    <div class="wrap">
+      <p class="eyebrow">The games</p>
+      <h2>9 games, one foundation</h2>
+      <div class="grid three games-grid">
+        <a class="card link game-card" href="game-burrow-brawl.html">
+          <img src="assets/games/burrow-brawl-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>Burrow Brawl</h3>
+            <p>Two mole clans, one crumbling hill.</p>
+            <p class="game-tags"><span class="tag ghost">Artillery</span> <span class="tag ghost">Online co-op</span></p>
+            <span class="more">13 GameBase features &rarr;</span>
+          </div>
+        </a>
+        <a class="card link game-card" href="game-carnage.html">
+          <img src="assets/games/carnage-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>Carnage</h3>
+            <p>Two armed cars, one huge arena, never enough gas.</p>
+            <p class="game-tags"><span class="tag ghost">Top-down car combat</span> <span class="tag ghost">Online co-op</span></p>
+            <span class="more">18 GameBase features &rarr;</span>
+          </div>
+        </a>
+        <a class="card link game-card" href="game-rustipede.html">
+          <img src="assets/games/rustipede-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>Rustipede</h3>
+            <p>The 1981 arcade classic, with internet co-op, editors and replays.</p>
+            <p class="game-tags"><span class="tag ghost">Fixed shooter</span> <span class="tag ghost">Online co-op</span></p>
+            <span class="more">14 GameBase features &rarr;</span>
+          </div>
+        </a>
+        <a class="card link game-card" href="game-starline.html">
+          <img src="assets/games/starline-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>STARLINE Foundry</h3>
+            <p>Build, tune and fly your own shooter levels, in one page.</p>
+            <p class="game-tags"><span class="tag ghost">Shooter construction set</span></p>
+            <span class="more">14 GameBase features &rarr;</span>
+          </div>
+        </a>
+        <a class="card link game-card" href="game-pinball.html">
+          <img src="assets/games/pinball-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>Pinball Construction Set</h3>
+            <p>Build a table from parts, tune it, then play it.</p>
+            <p class="game-tags"><span class="tag ghost">Pinball construction set</span></p>
+            <span class="more">10 GameBase features &rarr;</span>
+          </div>
+        </a>
+        <a class="card link game-card" href="game-voidcut.html">
+          <img src="assets/games/voidcut-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>Voidcut</h3>
+            <p>Divide the noise, claim the void.</p>
+            <p class="game-tags"><span class="tag ghost">Arcade puzzle</span></p>
+            <span class="more">9 GameBase features &rarr;</span>
+          </div>
+        </a>
+        <a class="card link game-card" href="game-platformer.html">
+          <img src="assets/games/platformer-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>Platformer Construction Set</h3>
+            <p>Paint a level, press Play, share the game as a link.</p>
+            <p class="game-tags"><span class="tag ghost">Platformer construction set</span> <span class="tag ghost">Online co-op</span></p>
+            <span class="more">16 GameBase features &rarr;</span>
+          </div>
+        </a>
+        <a class="card link game-card" href="game-racer.html">
+          <img src="assets/games/racer-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>Racer Construction Set</h3>
+            <p>Draw a track, tune the cars, race it, share the link.</p>
+            <p class="game-tags"><span class="tag ghost">Racing construction set</span> <span class="tag ghost">Online co-op</span> <span class="tag ghost">Not online yet</span></p>
+            <span class="more">16 GameBase features &rarr;</span>
+          </div>
+        </a>
+        <a class="card link game-card" href="game-circle-panic.html">
+          <img src="assets/games/circle-panic-1.webp" alt="" width="1280" height="720" loading="lazy">
+          <div class="game-card-body">
+            <h3>Circle Panic</h3>
+            <p>Pop the big ones, dodge the little ones, clear every room together.</p>
+            <p class="game-tags"><span class="tag ghost">Arcade shooter</span> <span class="tag ghost">Online co-op</span> <span class="tag ghost">Not online yet</span></p>
+            <span class="more">14 GameBase features &rarr;</span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="at-a-glance">
+    <div class="wrap">
+      <p class="eyebrow">At a glance</p>
+      <h2>What each game takes from GameBase</h2>
+      <p class="lede">
+        No two games use the same set. A small puzzle takes the loop, settings
+        and skins; a construction set takes the editor shell and the studios; the
+        two-player games add the online session, the relay and the network tests.
+      </p>
+      <div class="tablewrap">
+        <table class="glance-table">
+          <thead><tr><th>Game</th><th>Engine core</th><th>Genre pack</th><th>Creative tools</th><th>Online co-op</th><th>Relay</th><th>Network tests</th><th>GameMaker</th><th>Features</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="game-burrow-brawl.html">Burrow Brawl</a></th><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="num">13</td></tr>
+            <tr><th scope="row"><a href="game-carnage.html">Carnage</a></th><td class="yes">✓</td><td class="yes">Racing</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="num">18</td></tr>
+            <tr><th scope="row"><a href="game-rustipede.html">Rustipede</a></th><td class="yes">✓</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="num">14</td></tr>
+            <tr><th scope="row"><a href="game-starline.html">STARLINE Foundry</a></th><td class="yes">✓</td><td class="yes">Shooter</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="num">14</td></tr>
+            <tr><th scope="row"><a href="game-pinball.html">Pinball Construction Set</a></th><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="num">10</td></tr>
+            <tr><th scope="row"><a href="game-voidcut.html">Voidcut</a></th><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="num">9</td></tr>
+            <tr><th scope="row"><a href="game-platformer.html">Platformer Construction Set</a></th><td class="yes">✓</td><td class="yes">2DRunNJump</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td><td class="num">16</td></tr>
+            <tr><th scope="row"><a href="game-racer.html">Racer Construction Set</a></th><td class="yes">✓</td><td class="yes">Racing</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="num">16</td></tr>
+            <tr><th scope="row"><a href="game-circle-panic.html">Circle Panic</a></th><td class="yes">✓</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="num">14</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="final-cta">
+    <div class="wrap">
+      <h2>Your game could be next</h2>
+      <p class="lede">
+        GameMaker generates a running project with the pieces you choose, the
+        same way several of these games started.
+      </p>
+      <div class="cta">
+        <a class="btn" href="gamemaker.html">Start with GameMaker &rarr;</a>
+        <a class="btn ghost" href="arcade.html">See every feature &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+</body>
+</html>

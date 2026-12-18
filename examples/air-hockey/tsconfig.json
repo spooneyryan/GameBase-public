@@ -10,7 +10,10 @@
     "noUnusedParameters": true,
     "noEmit": true,
     "types": ["vite/client", "node"],
-    "paths": { "@ccllc/coop": ["../../packages/coop/src/coop.ts"] }
+    "paths": {
+      "@ccllc/coop": ["../../packages/coop/src/coop.ts"],
+      "@ccllc/coop/direct": ["../../packages/coop/src/direct.ts"]
+    }
   },
   "include": ["game.ts", "vite.config.ts"]
 }

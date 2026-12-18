@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circle Panic — built on GameBase</title>
+<meta name="description" content="Pop the big ones, dodge the little ones, clear every room together. Circle Panic is built on GameBase: see the features it uses and how.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+</head>
+<body>
+<!-- Written by scripts/site-games.mjs from scripts/site-games-data.mjs. Edit those, not this. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu" data-current="">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a class="games-all" href="games.html"><strong>All games</strong><em>Every game built on GameBase, and what each one uses</em></a>
+        <a href="game-burrow-brawl.html"><strong>Burrow Brawl</strong><em>Mole clans, a crumbling hill, online play</em></a>
+        <a href="game-carnage.html"><strong>Carnage</strong><em>Armed cars on a huge arena, online or split screen</em></a>
+        <a href="game-rustipede.html"><strong>Rustipede</strong><em>A Centipede port with internet co-op and editors</em></a>
+        <a href="game-starline.html"><strong>STARLINE Foundry</strong><em>Shooter construction set</em></a>
+        <a href="game-pinball.html"><strong>Pinball Construction Set</strong><em>Build a pinball table, then play it</em></a>
+        <a href="game-voidcut.html"><strong>Voidcut</strong><em>A tiny territory-cutting puzzle</em></a>
+        <a href="game-platformer.html"><strong>Platformer Construction Set</strong><em>Paint a level, press Play, share it</em></a>
+        <a href="game-racer.html"><strong>Racer Construction Set</strong><em>Draw a track, race it, share the link</em></a>
+        <a href="game-circle-panic.html" aria-current="page"><strong>Circle Panic</strong><em>Two-player bubble splitting, online or on one keyboard</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="games">
+
+  <section class="hero game-hero">
+    <div class="wrap game-hero-grid">
+      <div>
+        <p class="eyebrow">Arcade shooter · built on GameBase</p>
+        <h1>Circle Panic</h1>
+        <p class="lede">Pop the big ones, dodge the little ones, clear every room together.</p>
+        <p>Circle Panic is a two-player arcade game drawn only with squares, circles and lines, with generated music and sound. Fire a harpoon straight up to split bouncing bubbles into smaller ones, across six areas with platforms, timers, shared scoring, lives and respawns.</p>
+        <p>Play solo, on one keyboard or two controllers, or online through a room list or a four-letter private code.</p>
+        <div class="cta">
+          <a class="btn ghost" href="#gamebase">What it uses &darr;</a>
+        </div>
+        <ul class="chips">
+          <li>1 or 2 players: one keyboard, two pads, or online</li>
+          <li>Online co-op</li>
+          <li>Made with GameMaker</li>
+          <li class="offline">Not online yet</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="assets/games/circle-panic-1.webp" alt="Circle Panic in play: the player's harpoon rising toward bouncing bubbles, with the score, the area name and the timer" width="1280" height="720" fetchpriority="high">
+      </figure>
+    </div>
+  </section>
+
+  <section id="highlights">
+    <div class="wrap">
+      <p class="eyebrow">Why play it</p>
+      <h2>What Circle Panic does</h2>
+      <div class="grid three">
+        <div class="card">
+          <h3>Rollback network co-op</h3>
+          <p>Two players online with rollback, reconnect, desync fingerprints and an optional replay download.</p>
+        </div>
+        <div class="card">
+          <h3>Rooms and private codes</h3>
+          <p>Host a public room or a private four-letter code; the other player joins from the list or by code.</p>
+        </div>
+        <div class="card">
+          <h3>A deterministic simulation</h3>
+          <p>Fixed-step rules, seeded choices and GameBase trigonometry, with no wall clock or native trig inside.</p>
+        </div>
+        <div class="card">
+          <h3>Keyboard, pads, touch</h3>
+          <p>Two keyboard layouts, two gamepad seats and touch buttons all feed one input API.</p>
+        </div>
+        <div class="card">
+          <h3>Editable in-game art</h3>
+          <p>Creator tools open GameBase's sprite editor on the ship, the harpoon, the bubbles or the backdrop.</p>
+        </div>
+        <div class="card">
+          <h3>Tested over a bad link</h3>
+          <p>Two simulated clients over latency and jitter, plus a deliberately broken client that must trip the desync alarm.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="gamebase">
+    <div class="wrap">
+      <p class="eyebrow">GameBase inside</p>
+      <h2>14 GameBase features, from 5 packages</h2>
+      <p class="lede">
+        Circle Panic uses <code>@ccllc/arcade</code>, <code>@ccllc/coop</code>, <code>@ccllc/studio</code>, <code>CCLLC.Coop.Relay</code> and <code>@ccllc/coop-testkit</code>, drawing on 3 of the arcade engine's layers.
+        GameMaker generated the project. It installs the arcade, coop and studio packages from the GameBase package feed, and its host uses the relay's NuGet package.
+      </p>
+      <div class="tablewrap">
+        <table class="feature-table">
+          <thead><tr><th>Feature</th><th>Package</th><th>Called</th><th>What it does in Circle Panic</th></tr></thead>
+          <tbody>
+            <tr class="pkg-arcade"><th scope="row">Fixed-step loop</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createLoop</code></td><td>Solo and local play at a fixed rate; online, it pumps the co-op session.</td></tr>
+            <tr class="pkg-coop"><th scope="row">Online session with rollback</th><td><span class="pkg-dot"></span><code>@ccllc/coop</code></td><td><code>createCoop</code></td><td>Seven hooks, recording on, status, lobbies, round-trip time and rollback count.</td></tr>
+            <tr class="pkg-relay"><th scope="row">Relay</th><td><span class="pkg-dot"></span><code>CCLLC.Coop.Relay</code></td><td><code>Relay.Run, Relay.Stats, Relay.Log</code></td><td>A WebSocket endpoint and a health report, from the same host as the game.</td></tr>
+            <tr class="pkg-coop"><th scope="row">Determinism kit</th><td><span class="pkg-dot"></span><code>@ccllc/coop/determinism</code></td><td><code>nextInt, mixInt, mixFloat, packBits, mintSeed, coopUrl</code></td><td>Seeded choices, the state fingerprint, three packed input bits, the seed and the relay address.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Deterministic maths</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>PI, TAU, cos, sin</code></td><td>All the simulation's angle maths.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Input</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createInput</code></td><td>Two instances map keys and pads to left, right and fire; touch buttons drive the same actions.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Display and presentation</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createDisplay, createPresentation</code></td><td>A scaled canvas and the presentation-mode button.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Sound and music</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createAudio, createMusic</code></td><td>Synthesized effects and three generated music loops mapped to the levels.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Settings</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>defineSettings</code></td><td>Name, difficulty, volumes, effects, telemetry and skin hue.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Skins</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/skin</code></td><td><code>deriveSkinFromHue, useSkin</code></td><td>A skin from a hue setting for the page and the canvas colours.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Performance and telemetry</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createPerformanceMonitor; telemetry: createTelemetry</code></td><td>Telemetry is off by default and stays in the browser session.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Sprite documents</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>defineFormat, defineLibrary; sprite: normalizeAssets</code></td><td>Saves the player's art overrides for each sprite slot.</td></tr>
+            <tr class="pkg-studio"><th scope="row">Sprite editor</th><td><span class="pkg-dot"></span><code>@ccllc/studio</code></td><td><code>SpriteStudio, drawSpriteAsset</code></td><td>A React editor in a dialog, and drawing the edited art in game.</td></tr>
+            <tr class="pkg-testkit"><th scope="row">Co-op test kit</th><td><span class="pkg-dot"></span><code>@ccllc/coop-testkit</code></td><td><code>createMatch, expectHealthy</code></td><td>Two seats run the real simulation over a desk link, latency and jitter.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="wrap">
+      <p class="eyebrow">Architecture</p>
+      <h2>Where each piece plugs in</h2>
+      <p class="lede">
+        Each row is one part of Circle Panic, with the GameBase calls it makes,
+        coloured by the package they come from.
+      </p>
+      <figure class="arch-figure">
+        <ul class="pkg-legend">
+          <li class="pkg-arcade"><code>@ccllc/arcade</code> the arcade engine</li>
+          <li class="pkg-coop"><code>@ccllc/coop</code> two-player online play</li>
+          <li class="pkg-studio"><code>@ccllc/studio</code> the creative tools</li>
+          <li class="pkg-relay"><code>CCLLC.Coop.Relay</code> the .NET relay</li>
+          <li class="pkg-testkit"><code>@ccllc/coop-testkit</code> network tests</li>
+        </ul>
+        <svg class="arch" viewBox="0 0 960 708" role="img" aria-labelledby="arch-title-circle-panic">
+          <title id="arch-title-circle-panic">Circle Panic's parts and the GameBase calls each one makes</title>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="0" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="27">Simulation</text>
+            <text class="arch-path" x="16" y="47">src/sim.ts</text>
+            <text class="arch-does" x="16" y="65">Rules, levels, rollback state</text>
+            <path class="arch-link pkg-arcade" d="M 300 38 C 340 38, 340 19, 380 19"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="4" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="24">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="24">PI, TAU, cos, sin</text>
+            <path class="arch-link pkg-coop" d="M 300 38 C 340 38, 340 57, 380 57"/>
+            <rect class="arch-chip pkg-coop" x="380" y="42" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="62">@ccllc/coop/determinism</text>
+            <text class="arch-fns" x="580" y="62">nextInt, mixInt, mixFloat</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="94" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="121">Input bits</text>
+            <text class="arch-path" x="16" y="141">src/input.ts</text>
+            <text class="arch-does" x="16" y="159">Three bits for the wire</text>
+            <path class="arch-link pkg-coop" d="M 300 132 C 340 132, 340 132, 380 132"/>
+            <rect class="arch-chip pkg-coop" x="380" y="117" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="137">@ccllc/coop/determinism</text>
+            <text class="arch-fns" x="580" y="137">packBits, bitAt</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="222" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="249">Game shell</text>
+            <text class="arch-path" x="16" y="269">src/main.ts</text>
+            <text class="arch-does" x="16" y="287">Modes, lobby, loop, audio</text>
+            <path class="arch-link pkg-arcade" d="M 300 260 C 340 260, 340 203, 380 203"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="188" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="208">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="208">createLoop, defineSettings</text>
+            <path class="arch-link pkg-arcade" d="M 300 260 C 340 260, 340 241, 380 241"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="226" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="246">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="246">createInput, createDisplay, createAudio</text>
+            <path class="arch-link pkg-coop" d="M 300 260 C 340 260, 340 279, 380 279"/>
+            <rect class="arch-chip pkg-coop" x="380" y="264" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="284">@ccllc/coop</text>
+            <text class="arch-fns" x="580" y="284">createCoop</text>
+            <path class="arch-link pkg-arcade" d="M 300 260 C 340 260, 340 317, 380 317"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="302" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="322">@ccllc/arcade/skin</text>
+            <text class="arch-fns" x="580" y="322">deriveSkinFromHue, useSkin</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="350" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="377">Music</text>
+            <text class="arch-path" x="16" y="397">src/music.ts</text>
+            <text class="arch-does" x="16" y="415">Generated loops per level</text>
+            <path class="arch-link pkg-arcade" d="M 300 388 C 340 388, 340 388, 380 388"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="373" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="393">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="393">createMusic</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="444" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="471">Sprites</text>
+            <text class="arch-path" x="16" y="491">src/sprites.ts, src/render.ts</text>
+            <text class="arch-does" x="16" y="509">Art overrides and drawing</text>
+            <path class="arch-link pkg-arcade" d="M 300 482 C 340 482, 340 463, 380 463"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="448" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="468">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="468">defineFormat, defineLibrary</text>
+            <path class="arch-link pkg-studio" d="M 300 482 C 340 482, 340 501, 380 501"/>
+            <rect class="arch-chip pkg-studio" x="380" y="486" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="506">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="506">SpriteStudio, drawSpriteAsset</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="538" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="565">Relay host</text>
+            <text class="arch-path" x="16" y="585">host/Program.cs</text>
+            <text class="arch-does" x="16" y="603">Static files and the relay</text>
+            <path class="arch-link pkg-relay" d="M 300 576 C 340 576, 340 576, 380 576"/>
+            <rect class="arch-chip pkg-relay" x="380" y="561" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-relay" x="392" y="581">CCLLC.Coop.Relay</text>
+            <text class="arch-fns" x="580" y="581">Relay.Run, Relay.Stats</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="632" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="659">Tests</text>
+            <text class="arch-path" x="16" y="679">tests/match.test.mjs</text>
+            <text class="arch-does" x="16" y="697">Two clients over a bad link</text>
+            <path class="arch-link pkg-testkit" d="M 300 670 C 340 670, 340 670, 380 670"/>
+            <rect class="arch-chip pkg-testkit" x="380" y="655" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-testkit" x="392" y="675">@ccllc/coop-testkit</text>
+            <text class="arch-fns" x="580" y="675">createMatch, expectHealthy</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <section id="usage">
+    <div class="wrap">
+      <p class="eyebrow">How it is used</p>
+      <h2>A closer look</h2>
+      <div class="usage">
+        <div class="usage-item">
+          <h3>A rollback session in one call</h3>
+          <p>The network game is one createCoop call. The game hands it hooks to step, snapshot, restore and fingerprint its simulation, and a predictor that repeats the last input. Recording is on, so a finished match can be downloaded as a replay.</p>
+          <pre><code>session = createCoop&lt;number&gt;({
+  url: coopUrl(),
+  tps: TPS,
+  record: true,
+  hooks: {
+    localInput: readPlayerOne,
+    step: (inputs) =&gt; step(state, inputs),
+    snapshot: (reuse) =&gt; snapshot(state, reuse as State | undefined),
+    restore: (saved) =&gt; restore(state, saved as State),
+    fingerprint: () =&gt; fingerprint(state),</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>A deterministic simulation</h3>
+          <p>The simulation takes its trigonometry and seeded numbers from GameBase and hashes its state into a fingerprint, so both players can compare their worlds tick by tick. Input crosses the network as three packed bits.</p>
+          <pre><code>import { PI, TAU, cos, sin } from '@ccllc/arcade/core'
+import { FINGERPRINT_SEED, mixFloat, mixInt, nextInt } from '@ccllc/coop/determinism'
+// input.ts
+packBits([left, right, fire])</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>One input API for every device</h3>
+          <p>Each player is a createInput with named actions bound to keys and to a pad's stick and buttons.</p>
+          <pre><code>const playerOneInput = createInput({
+  target: window,
+  getGamepads: padSeats.forSeat(0),
+  actions: {
+    left: { keys: ['KeyA'], pad: { axis: { index: 0, dir: -1 }, buttons: [14] } },
+    fire: { keys: ['KeyW', 'Space'], pad: { buttons: [0, 2] } },
+  },
+})</code></pre>
+        </div>
+      </div>
+      <div class="note">
+        <strong>What it leaves out.</strong> No genre pack and no physics. It records matches for download but does not use the coop replay or spectator modules.
+        GameBase is modular: a game takes the pieces it needs and nothing else.
+      </div>
+    </div>
+  </section>
+
+  <section class="final-cta">
+    <div class="wrap">
+      <h2>Make a game like this</h2>
+      <p class="lede">
+        Start from a running project with the same pieces Circle Panic uses,
+        or add one of them to a game you already have.
+      </p>
+      <div class="cta">
+        <a class="btn" href="gamemaker.html">Start with GameMaker &rarr;</a>
+        <a class="btn ghost" href="games.html">More games &rarr;</a>
+        <a class="btn ghost" href="arcade.html">All the features &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+</body>
+</html>

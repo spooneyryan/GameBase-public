@@ -9,7 +9,11 @@ export default defineConfig({
   root: __dirname,
   base: './',
   resolve: {
-    alias: { '@ccllc/coop': resolve(__dirname, '../../packages/coop/src/coop.ts') },
+    // Exact matches, so the first does not swallow the second as a prefix.
+    alias: [
+      { find: /^@ccllc\/coop$/, replacement: resolve(__dirname, '../../packages/coop/src/coop.ts') },
+      { find: /^@ccllc\/coop\/direct$/, replacement: resolve(__dirname, '../../packages/coop/src/direct.ts') },
+    ],
   },
   build: {
     outDir: resolve(__dirname, '../host/wwwroot'),

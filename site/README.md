@@ -47,6 +47,8 @@ The pages:
 | `hud.html` | the HUD designer, live — five presets, readouts you add and place, the style tokens, a CSS box over the published hooks, and a small game feeding it |
 | `rollback.html` | two complete co-op clients on one page, live, over a link you can ruin |
 | `skins.html` | the skin system, live — the roster, the hue slider, both halves of the contract on one cabinet, and a hostile skin file taken apart |
+| `games.html` | the games built on GameBase — a card for each, and a table of what each one takes from GameBase. Written by `scripts/site-games.mjs` |
+| `game-*.html` | one promo page per game: screenshot, what it does, the GameBase features it uses and where, a diagram of its parts and their GameBase calls, and code from the game. Written by `scripts/site-games.mjs` |
 
 What they load:
 
@@ -56,6 +58,7 @@ What they load:
 | `assets/site.js` | syntax colour, heading anchors, copy buttons, sidebar position. Classic script, works off the disk |
 | `assets/skins.js` | the skin picker. ES module, needs a server |
 | `assets/logo.svg` | the mark |
+| `assets/games/` | the game pages' screenshots, 1280 by 720 WebP, taken from each running game |
 | `assets/logo-lockup.svg` | mark plus wordmark |
 | `assets/playground.js` | the playground. ES module, needs a server, no build — it imports the package directly, like `skins.js` |
 | `assets/runnjump-demo.js`, `cannon-demo.js`, `maze-demo.js`, `topdown-demo.js`, `wheels-demo.js`, `racing-demo.js` | the playable demos on the genre pages. Same shape as `playground.js`: each imports its genre module out of `packages/arcade` and owns only input, drawing and answering events |
@@ -113,6 +116,25 @@ script builds only a missing `packages/studio/dist` for itself. The blast
 radius is those five pages: every other page still opens straight off the
 disk, and Ryan asked for live demos knowing the cost (2026-08-17). Nothing
 else on the site may quietly grow a dependency on the bundle step.
+
+## The game pages
+
+`games.html` and every `game-<slug>.html` are written, not hand-edited. The
+words, the feature lists and the diagrams' rows are one entry per game in
+`scripts/site-games-data.mjs`; `scripts/site-games.mjs` turns them into
+pages, and `scripts/site-nav.mjs` reads the same entries for the Games menu.
+
+```bash
+node scripts/site-games.mjs           # rewrite the pages
+node scripts/site-games.mjs --check   # fail if a page is stale
+```
+
+To add a game: trace what it imports from GameBase (a feature goes on the
+page only where the game calls it), add an entry, put its screenshots in
+`assets/games/`, and run the command. `npm run test:site` fails when a page
+differs from what the script writes or shows a screenshot that is not there.
+These pages are public: a source link only for a public repository, and no
+local paths, feed names or people's names.
 
 ## Adding a page
 

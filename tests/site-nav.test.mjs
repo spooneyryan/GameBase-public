@@ -15,7 +15,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { isPrivate } from "../scripts/public-copy.mjs";
 import { renderDocs } from "../scripts/render-docs.mjs";
-import { EXAMPLES, REPOSITORY, footerNav, repositoryUrl, sitePages, topNav } from "../scripts/site-nav.mjs";
+import { GAME_PAGES, gamePages } from "../scripts/site-games.mjs";
+import { EXAMPLES, GAMES, GAMES_INDEX, REPOSITORY, footerNav, repositoryUrl, sitePages, topNav } from "../scripts/site-nav.mjs";
 import { TEST_COUNT, unwrappedVersion } from "../scripts/site-stamp.mjs";
 
 const count = (text, needle) => text.split(needle).length - 1;
@@ -30,8 +31,40 @@ test("every hand-written page carries the menu scripts/site-nav.mjs describes", 
 test("every example in the menu is a page that exists, and every page is on the menu", async () => {
   const names = new Set((await sitePages()).map((page) => page.name));
   for (const [href] of EXAMPLES) assert.ok(names.has(href), `the Examples menu lists ${href}, which is not a page`);
-  const linked = new Set([...EXAMPLES.map(([href]) => href), "index.html", "gamemaker.html", "arcade.html", "coop.html"]);
+  for (const [href] of GAMES) assert.ok(names.has(href), `the Games menu lists ${href}, which is not a page: run \`node scripts/site-games.mjs\``);
+  const linked = new Set([...EXAMPLES.map(([href]) => href), ...GAMES.map(([href]) => href), GAMES_INDEX, "index.html", "gamemaker.html", "arcade.html", "coop.html"]);
   for (const name of names) assert.ok(linked.has(name), `site/${name} is on no menu: add it to EXAMPLES in scripts/site-nav.mjs`);
+});
+
+test("the game pages are what scripts/site-games.mjs writes from its data", async () => {
+  const stale = [];
+  for (const [name, html] of gamePages()) {
+    let current = null;
+    try { current = (await readFile(new URL(`../site/${name}`, import.meta.url), "utf8")).replaceAll("\r\n", "\n"); } catch { /* missing */ }
+    if (current !== html) stale.push(name);
+  }
+  assert.deepEqual(stale, [], "run `node scripts/site-games.mjs` to rewrite these pages");
+  assert.deepEqual(GAME_PAGES, [GAMES_INDEX, ...GAMES.map(([href]) => href)]);
+});
+
+test("every screenshot a game page shows is in site/assets/games", async () => {
+  const missing = [];
+  for (const [name, html] of gamePages()) {
+    for (const [, src] of html.matchAll(/<img src="(assets\/games\/[^"]+)"/g)) {
+      if (!existsSync(new URL(`../site/${src}`, import.meta.url))) missing.push(`${name}: ${src}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("the Games menu lights on a game page and on the index of them", () => {
+  for (const current of [GAMES_INDEX, GAMES[0][0]]) {
+    const nav = topNav({ current });
+    assert.ok(nav.includes('<details class="nav-menu games-menu" data-current="">'), `${current} should light the Games menu`);
+    assert.equal(count(nav, 'aria-current="page"'), 1);
+  }
+  assert.ok(!topNav({ current: "cannon.html" }).includes('games-menu" data-current'));
+  assert.ok(topNav({ prefix: "../", current: "docs" }).includes(`href="../${GAMES_INDEX}"`), "the guides link up to the games");
 });
 
 test("a page marks itself, and only itself, as the current one", () => {

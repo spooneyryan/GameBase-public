@@ -179,3 +179,57 @@ which is indistinguishable from a frozen game. Offer the next match instead.
 
 `session.watchers` tells the players how many people are watching. Nobody
 plays to an audience they cannot see.
+
+## `@ccllc/coop/direct`
+
+Once the relay has paired two players, their frames can also travel straight
+between the two browsers over a WebRTC data channel. The relay keeps the
+lobby, the pairing, the seat hold and the signalling, and it stays the path
+a match plays on whenever no direct link forms. The design, and the seven
+decisions it rests on, are in [docs/COOP-DIRECT.md](../../docs/COOP-DIRECT.md).
+
+```ts
+import { createCoop } from '@ccllc/coop'
+import { coopUrl } from '@ccllc/coop/determinism'
+import { createDirectConnect } from '@ccllc/coop/direct'
+
+const direct = createDirectConnect({
+  iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+  consent: () => settings.allowDirect,   // asked at every start and resume
+})
+
+const coop = createCoop({ url: coopUrl('ws/mp'), token, hooks, connect: direct })
+// direct.state: { path: 'relay' | 'direct', reason, delivered: { relay, direct } }
+```
+
+- **Nothing about the session changes.** `createDirectConnect` returns the
+  `connect` function the session already takes. Use one per session.
+- **Every frame for the partner goes on both paths**, and the first copy to
+  arrive is the one played; each is delivered once and in order. If the
+  channel dies, the relay's copies are already on their way, so play never
+  stops, and seat 0 tries once more three seconds later. Watchers see every
+  frame, as they always have.
+- **It shows each player's IP address to the other**, and to the STUN server
+  named. That is what "direct" means. Nothing that reveals an address is
+  made until both players' `consent` said yes, so turn it on deliberately:
+  the docs' suggestion is private (code-joined) lobbies, with a setting for
+  each player. Put a sentence in the game's privacy text: *a direct
+  connection shares your IP address with the other player and with
+  Cloudflare's STUN server.*
+- **There is no default STUN server and no TURN.** A library that contacted
+  a third party on import would make that choice for every game. When no
+  direct path forms (both players behind strict NATs, UDP blocked, WebRTC
+  switched off), the match plays on the relay, as every match did before.
+- **`state.reason`** says why the path is the relay: `off` (this player said
+  no), `peer-off`, `no-answer` (the partner or the relay predates this),
+  `connecting`, `failed`, `lost`. `report` takes a telemetry sink for
+  `direct-up`, `direct-failed`, `direct-lost`, `direct-declined`,
+  `direct-no-answer` and `direct-error`.
+- **It needs a relay from 2.0.56 or later**, which passes the new `sig`
+  message to the partner. An older relay drops it and every match stays on
+  the relay. The protocol version did not change.
+
+Proven in the testkit (`createMatch({ direct })`) and in two browsing
+contexts on one machine. **Not yet proven across two real networks**, which
+is the test that matters for NATs; until it has run, GameMaker does not
+offer it.

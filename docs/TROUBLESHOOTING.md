@@ -111,6 +111,25 @@ takes hundreds of milliseconds that have nothing to do with the link. This is
 handled (minimum-of-recent samples, fast early sampling), but if you see it,
 watch `stats.window` and `stats.rtt` over the first few seconds.
 
+## It never goes direct
+
+With `@ccllc/coop/direct`, `state.path` stays `relay`. Read `state.reason`:
+
+- **`off`** or **`peer-off`**: a player's `consent` said no. Working as meant.
+- **`no-answer`**: the partner's build has no `./direct`, or the relay is
+  older than 2.0.56 and drops `sig`. Redeploy the host with a current
+  `CCLLC.Coop.Relay`.
+- **`failed`**: the two browsers found no path to each other within ten
+  seconds. Both behind symmetric or carrier-grade NAT, UDP blocked on the
+  network, WebRTC switched off by a setting or an extension, or no STUN
+  server in `iceServers` (then only players on the same network can meet).
+  `chrome://webrtc-internals` on either machine shows the candidates
+  gathered and the pairs tried. The match plays on the relay, which is the
+  right outcome; adding a TURN server to `iceServers` is the only way to do
+  better, and it is the game's to host.
+- **`lost`**: it was direct and the channel went twice. Something between the
+  players is dropping the path; the relay carries on.
+
 ## Tests
 
 **Two clients disagree with a single machine holding both inputs.** Did you

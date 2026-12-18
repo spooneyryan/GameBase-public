@@ -811,6 +811,19 @@ public static class Relay
                         }
                     }
                 }
+                // The signalling for a direct link between the two players
+                // (docs/COOP-DIRECT.md): offers, answers, ICE candidates and the
+                // consent hello. To the partner and to NOBODY ELSE: not copied to
+                // watchers as the frames above are, because it carries the
+                // players' addresses. Unpaired, it goes nowhere. Never read and
+                // never logged; it counts against the rate limit and the size cap
+                // like any frame, because those run before this.
+                else if (t == "sig")
+                {
+                    System.Net.WebSockets.WebSocket? peer;
+                    lock (Gate) { Peers.TryGetValue(ws, out peer); }
+                    if (peer is not null) await Send(peer, msg.DeepClone());
+                }
                 else if (t == "ping")
                 {
                     await Send(ws, new JsonObject { ["t"] = "pong", ["at"] = msg["at"]?.DeepClone() });

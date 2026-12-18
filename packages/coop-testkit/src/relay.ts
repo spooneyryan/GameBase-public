@@ -40,9 +40,12 @@
  *     pair, in the seat it left, so its watchers go on hearing both streams;
  *   - `bye` is the teardown a close does, done when it arrives and with no
  *     seat held, and it is answered by nothing and forwarded to nobody;
+ *   - `sig` goes to the partner only, never to a watcher, and nowhere when
+ *     the socket is not paired;
  *   - a lobby name is cut at 24 characters.
  */
 
+import { PEER_BOUND, SIGNAL } from '@ccllc/coop'
 import type { Link } from './link.js'
 
 /** Must equal PROTOCOL_VERSION in @ccllc/coop and ProtocolVersion in Relay.cs. */
@@ -51,7 +54,17 @@ export const TESTKIT_PROTOCOL_VERSION = 2
 /** Frames the relay forwards without looking inside them. */
 // `resume-play` rather than `resume`: taking a seat back after a drop owns
 // that name now, and it is a relay message rather than a forwarded one.
-const PASS_THROUGH = new Set(['in', 'pause', 'resume-play', 'again', 'restart', 'fp'])
+// The list itself lives in @ccllc/coop's protocol.ts, which Relay.cs is held
+// to by scripts/check-protocol.mjs.
+const PASS_THROUGH = new Set<string>(PEER_BOUND)
+
+export interface FakeRelayOptions {
+  /**
+   * Behave as a relay from before direct links: drop `sig` like any unknown
+   * type. For testing that a direct transport on an old relay plays on.
+   */
+  legacy?: boolean
+}
 
 // No vowels, and no O/0 or I/1 -- the same alphabet Relay.cs mints from, for
 // the same two reasons: a code is never a word, and never one of the pairs
@@ -101,6 +114,11 @@ interface Vacancy {
 }
 
 export interface FakeRelay {
+  /**
+   * The `kind` of every direct-link signal this relay passed on, in order.
+   * How a test proves that a player who declined sent nothing but `hello`.
+   */
+  readonly signals: readonly string[]
   /** Attach a socket. `deliver` is called with each frame, already parsed. */
   connect(handlers: { deliver(message: unknown): void; closed(): void }): {
     send(message: unknown): void
@@ -141,7 +159,9 @@ export interface FakeRelay {
  * @param resumeWindowMs How long a dropped seat is held. Zero restores the
  *   old behaviour, where any drop ended the match.
  */
-export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay {
+export function createFakeRelay(link?: Link, resumeWindowMs = 30_000, options: FakeRelayOptions = {}): FakeRelay {
+  /** The `kind` of every signal forwarded, in order. */
+  const signals: string[] = []
   let sequence = 1
   let codeSeq = 0
   const mintCode = (): string => {
@@ -560,6 +580,18 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
       return
     }
 
+    // The signalling for a direct link: to the partner and to nobody else.
+    // Never to a watcher, because it carries addresses, and never copied the
+    // way PASS_THROUGH is. Unpaired, it goes nowhere.
+    if (t === SIGNAL && !options.legacy) {
+      const peer = peers.get(connection)
+      if (peer) {
+        signals.push(String(message.kind))
+        say(peer, message)
+      }
+      return
+    }
+
     if (PASS_THROUGH.has(t)) {
       const peer = peers.get(connection)
       if (peer) say(peer, message)
@@ -578,6 +610,7 @@ export function createFakeRelay(link?: Link, resumeWindowMs = 30_000): FakeRelay
   }
 
   return {
+    signals,
     get lobbyCount() {
       return lobbies.size
     },

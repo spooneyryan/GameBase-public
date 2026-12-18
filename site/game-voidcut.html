@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voidcut — built on GameBase</title>
+<meta name="description" content="Divide the noise, claim the void. Voidcut is built on GameBase: see the features it uses and how.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+</head>
+<body>
+<!-- Written by scripts/site-games.mjs from scripts/site-games-data.mjs. Edit those, not this. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu" data-current="">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a class="games-all" href="games.html"><strong>All games</strong><em>Every game built on GameBase, and what each one uses</em></a>
+        <a href="game-burrow-brawl.html"><strong>Burrow Brawl</strong><em>Mole clans, a crumbling hill, online play</em></a>
+        <a href="game-carnage.html"><strong>Carnage</strong><em>Armed cars on a huge arena, online or split screen</em></a>
+        <a href="game-rustipede.html"><strong>Rustipede</strong><em>A Centipede port with internet co-op and editors</em></a>
+        <a href="game-starline.html"><strong>STARLINE Foundry</strong><em>Shooter construction set</em></a>
+        <a href="game-pinball.html"><strong>Pinball Construction Set</strong><em>Build a pinball table, then play it</em></a>
+        <a href="game-voidcut.html" aria-current="page"><strong>Voidcut</strong><em>A tiny territory-cutting puzzle</em></a>
+        <a href="game-platformer.html"><strong>Platformer Construction Set</strong><em>Paint a level, press Play, share it</em></a>
+        <a href="game-racer.html"><strong>Racer Construction Set</strong><em>Draw a track, race it, share the link</em></a>
+        <a href="game-circle-panic.html"><strong>Circle Panic</strong><em>Two-player bubble splitting, online or on one keyboard</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="games">
+
+  <section class="hero game-hero">
+    <div class="wrap game-hero-grid">
+      <div>
+        <p class="eyebrow">Arcade puzzle · built on GameBase</p>
+        <h1>Voidcut</h1>
+        <p class="lede">Divide the noise, claim the void.</p>
+        <p>Grow walls across a field of bouncing atoms and claim the target share of space before the timer runs out. Trap a power-up in a sealed region with no atom inside to collect it: fast walls, or an armour shot that survives one hit. Every level adds an atom.</p>
+        <p>It is a single HTML file, a tribute to the classic territory puzzle, and its settings let you tune the field, the atoms, lives, time, the capture target and the colour.</p>
+        <div class="cta">
+          <a class="btn" href="https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/speegeball/" target="_blank" rel="noopener">Play Voidcut &rarr;</a>
+          <a class="btn ghost" href="#gamebase">What it uses &darr;</a>
+        </div>
+        <ul class="chips">
+          <li>1 player: mouse, keyboard or gamepad</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="assets/games/voidcut-1.webp" alt="Voidcut in play: walls dividing the field, two atoms bouncing, two power-ups, and the space claimed meter at 39 percent" width="1280" height="720" fetchpriority="high">
+      </figure>
+    </div>
+  </section>
+
+  <section id="highlights">
+    <div class="wrap">
+      <p class="eyebrow">Why play it</p>
+      <h2>What Voidcut does</h2>
+      <div class="grid three">
+        <div class="card">
+          <h3>Wall-building puzzle</h3>
+          <p>Click to grow a wall both ways, and seal off regions with no atoms to claim them.</p>
+        </div>
+        <div class="card">
+          <h3>Power-ups worth trapping</h3>
+          <p>Seal one into an atom-free region for fast walls or an armour shot.</p>
+        </div>
+        <div class="card">
+          <h3>Tune every run</h3>
+          <p>Field size, atoms, speed, lives, time, target and power-ups, remembered between visits.</p>
+        </div>
+        <div class="card">
+          <h3>Pick your own colour</h3>
+          <p>A hue slider recolours the whole game, live as you drag it.</p>
+        </div>
+        <div class="card">
+          <h3>Play your way</h3>
+          <p>Mouse, keyboard aim, or a gamepad stick, plus full screen.</p>
+        </div>
+        <div class="card">
+          <h3>Eases off when slow</h3>
+          <p>If the frame rate drops, particles and shake switch off, and come back when it recovers.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="gamebase">
+    <div class="wrap">
+      <p class="eyebrow">GameBase inside</p>
+      <h2>9 GameBase features, from one package</h2>
+      <p class="lede">
+        Voidcut uses <code>@ccllc/arcade</code>, drawing on 4 of the arcade engine's layers.
+        One HTML file with no build. An import map points at a copy of the arcade's plain ES modules served beside it.
+      </p>
+      <div class="tablewrap">
+        <table class="feature-table">
+          <thead><tr><th>Feature</th><th>Package</th><th>Called</th><th>What it does in Voidcut</th></tr></thead>
+          <tbody>
+            <tr class="pkg-arcade"><th scope="row">Game loop</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createLoop</code></td><td>A variable-step loop on purpose, with a small frame clamp, because the collision code expects small steps.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Settings store</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>defineSettings</code></td><td>One versioned schema of eleven fields with a migration; only the field size needs a restart.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Performance monitor</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createPerformanceMonitor</code></td><td>The frame-rate readout, and switching effects off when the display cannot keep up.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Skin from one hue</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/skin</code></td><td><code>deriveSkinFromHue, useSkin</code></td><td>A full colour skin from the hue slider, for the page and the canvas.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Audio</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createAudio</code></td><td>Every sound as a synthesized tone on a shared master bus.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Input and gamepad</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createInput</code></td><td>Stick aim and buttons for build, turn and pause.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Full screen</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createPresentation</code></td><td>The full-screen button and key.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Lifecycle</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createLifecycle</code></td><td>Releases held keys on blur and unlocks audio on the first gesture.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Telemetry</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/telemetry</code></td><td><code>createTelemetry</code></td><td>Wired to the loop and settings, created switched off.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="wrap">
+      <p class="eyebrow">Architecture</p>
+      <h2>Where each piece plugs in</h2>
+      <p class="lede">
+        Each row is one part of Voidcut, with the GameBase calls it makes,
+        coloured by the package they come from.
+      </p>
+      <figure class="arch-figure">
+        <ul class="pkg-legend">
+          <li class="pkg-arcade"><code>@ccllc/arcade</code> the arcade engine</li>
+        </ul>
+        <svg class="arch" viewBox="0 0 960 452" role="img" aria-labelledby="arch-title-voidcut">
+          <title id="arch-title-voidcut">Voidcut's parts and the GameBase calls each one makes</title>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="0" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="27">Settings and theme</text>
+            <text class="arch-path" x="16" y="47">index.html</text>
+            <text class="arch-does" x="16" y="65">Saved options, live recolouring</text>
+            <path class="arch-link pkg-arcade" d="M 300 38 C 340 38, 340 19, 380 19"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="4" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="24">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="24">defineSettings</text>
+            <path class="arch-link pkg-arcade" d="M 300 38 C 340 38, 340 57, 380 57"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="42" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="62">@ccllc/arcade/skin</text>
+            <text class="arch-fns" x="580" y="62">deriveSkinFromHue, useSkin</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="94" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="121">Game loop</text>
+            <text class="arch-path" x="16" y="141">index.html</text>
+            <text class="arch-does" x="16" y="159">Update and render</text>
+            <path class="arch-link pkg-arcade" d="M 300 132 C 340 132, 340 113, 380 113"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="98" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="118">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="118">createLoop</text>
+            <path class="arch-link pkg-arcade" d="M 300 132 C 340 132, 340 151, 380 151"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="136" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="156">@ccllc/arcade/telemetry</text>
+            <text class="arch-fns" x="580" y="156">createTelemetry</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="188" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="215">Frame-rate monitor</text>
+            <text class="arch-path" x="16" y="235">index.html</text>
+            <text class="arch-does" x="16" y="253">FPS readout, auto quality</text>
+            <path class="arch-link pkg-arcade" d="M 300 226 C 340 226, 340 226, 380 226"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="211" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="231">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="231">createPerformanceMonitor</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="282" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="309">Input</text>
+            <text class="arch-path" x="16" y="329">index.html</text>
+            <text class="arch-does" x="16" y="347">Stick aim, buttons, release</text>
+            <path class="arch-link pkg-arcade" d="M 300 320 C 340 320, 340 320, 380 320"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="305" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="325">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="325">createInput, createLifecycle</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="376" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="403">Audio and screen</text>
+            <text class="arch-path" x="16" y="423">index.html</text>
+            <text class="arch-does" x="16" y="441">Tones and full screen</text>
+            <path class="arch-link pkg-arcade" d="M 300 414 C 340 414, 340 414, 380 414"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="399" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="419">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="419">createAudio, createPresentation</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <section id="usage">
+    <div class="wrap">
+      <p class="eyebrow">How it is used</p>
+      <h2>A closer look</h2>
+      <div class="usage">
+        <div class="usage-item">
+          <h3>Settings that survive and migrate</h3>
+          <p>All eleven options live in one namespaced, versioned schema. A migration upgrades older saved data, and only the field size is marked as needing a restart, so everything else applies live.</p>
+          <pre><code>const store = defineSettings({
+  namespace: &quot;voidcut&quot;,
+  version: 2,
+  fields: {
+    fieldSize: { type: &quot;enum&quot;, values: Object.keys(FIELD_SIZES), default: &quot;standard&quot;, requiresRestart: true },
+    initialBalls: { type: &quot;integer&quot;, min: 1, max: 10, default: 2 },</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>One hue, the whole look</h3>
+          <p>deriveSkinFromHue turns the slider into a complete skin and useSkin returns the canvas colours, previewed live while the slider moves.</p>
+          <pre><code>const skin = deriveSkinFromHue(hue, { id: &quot;voidcut&quot;, name: &quot;Voidcut&quot; });
+const canvasColors = useSkin(skin);</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>Quality from the frame rate</h3>
+          <p>The performance monitor samples every frame. When it reports a drop, the game clears its particles and stops screen shake, and restores them on recovery.</p>
+          <pre><code>perf.onQualityChange(({ degraded }) =&gt; {
+  effectsScale = degraded ? 0 : 1;
+  if (degraded) particles.length = 0;
+});</code></pre>
+        </div>
+      </div>
+      <div class="note">
+        <strong>What it leaves out.</strong> No co-op, studio or GameMaker. No fixed-step simulation or replays: the loop is variable-step on purpose.
+        GameBase is modular: a game takes the pieces it needs and nothing else.
+      </div>
+    </div>
+  </section>
+
+  <section class="final-cta">
+    <div class="wrap">
+      <h2>Make a game like this</h2>
+      <p class="lede">
+        Start from a running project with the same pieces Voidcut uses,
+        or add one of them to a game you already have.
+      </p>
+      <div class="cta">
+        <a class="btn" href="gamemaker.html">Start with GameMaker &rarr;</a>
+        <a class="btn ghost" href="games.html">More games &rarr;</a>
+        <a class="btn ghost" href="arcade.html">All the features &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+</body>
+</html>

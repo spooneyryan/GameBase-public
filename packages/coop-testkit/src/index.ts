@@ -16,7 +16,9 @@ export {
   TESTKIT_PROTOCOL_VERSION,
   type FakeRelay,
   type FakeClient,
+  type FakeRelayOptions,
 } from "./relay.js";
+export { createFakePeerNetwork, type FakePeerNetwork, type FakePeerOptions } from "./peer.js";
 export {
   SCENARIOS,
   type Scenario,
@@ -31,4 +33,5 @@ export {
   type MatchOptions,
   type MatchEvent,
   type MatchPace,
+  type MatchDirectOptions,
 } from "./match.js";

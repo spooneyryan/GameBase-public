@@ -192,6 +192,31 @@ how long the relay holds the seat (30 000 by default; zero ends the match on
 any drop), and `resume: false` turns the client-side reconnect off, for
 testing a session that opts out. Without `record`, `recording()` is `null`.
 
+## A direct link
+
+For a game that uses `@ccllc/coop/direct`, `direct` adds a second route on the
+same link, with its own conditions, and a fake peer connection that opens a
+channel over it:
+
+```ts
+const match = createMatch<Input>({
+  hooks,
+  link: { latencyMs: 40 },                       // the relay
+  direct: { route: { latencyMs: 15, jitterMs: 12 } },
+})
+match.advance(5_000)
+match.direct              // [state, state]: path, reason, which path delivered what
+match.peers.drop()        // the channel dies, both ends; play goes on over the relay
+match.relay.signals       // the kind of every sig the relay passed on
+```
+
+`ice: 'fail' | 'slow'`, `consent: [true, false]`, `seats: [true, false]` (a
+partner without `./direct`) and `legacyRelay: true` (a relay that drops
+`sig`) are the ways it falls back. The fake proves the transport's logic and
+cannot prove WebRTC itself: real ICE, real NATs. `Link` gains `route`,
+`sendOn`, `routeStats` and `after`, a timer that `settle()` neither waits for
+nor jumps to.
+
 ## What the transport must provide
 
 The session sends each tick's input **exactly once** and never re-sends it, so

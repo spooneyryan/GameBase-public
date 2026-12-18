@@ -117,6 +117,40 @@ if (
 ) {
   bad = true
 }
+// THE PASS-THROUGH LIST, held the same way. It was written in each relay by
+// hand, and ./direct now routes by it too: a type the client sends over a
+// direct link that the C# relay would drop plays over the channel and dies the
+// moment the match falls back to the relay. So Relay.cs's list must be
+// exactly PEER_BOUND, and `sig` must have a branch of its own.
+const peerBound = pick(
+  read('packages/coop/src/protocol.ts'),
+  /export const PEER_BOUND\s*=\s*\[([^\]]*)\]/,
+  'PEER_BOUND',
+  'packages/coop/src/protocol.ts',
+)
+const tsList = [...peerBound.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort()
+const csLine = pick(
+  stripComments(read('packages/relay/Relay.cs')),
+  /else if \(t is ((?:"[^"]+"(?: or )?)+)\)/,
+  'the pass-through list',
+  'packages/relay/Relay.cs',
+)
+const csList = [...csLine.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort()
+if (tsList.join(',') !== csList.join(',')) {
+  console.error(
+    `PASS-THROUGH MISMATCH: protocol.ts forwards [${tsList.join(', ')}],\n` +
+      `  Relay.cs forwards [${csList.join(', ')}].\n` +
+      `  packages/coop/src/protocol.ts is the list; change Relay.cs to match it.`,
+  )
+  bad = true
+}
+if (!/else if \(t == "sig"\)/.test(stripComments(read('packages/relay/Relay.cs')))) {
+  console.error(
+    `Relay.cs has no branch for "sig", so no direct link can be signalled through it.\n` +
+      `  See docs/COOP-DIRECT.md.`,
+  )
+  bad = true
+}
 if (tsProtocol !== csProtocol) {
   console.error(
     `PROTOCOL MISMATCH: client speaks ${tsProtocol}, relay speaks ${csProtocol}.\n` +
@@ -194,6 +228,6 @@ for (const p of npmPackages) {
 if (bad) process.exit(1)
 
 console.log(
-  `ok — protocol ${tsProtocol}, version ${npmVersion}, ` +
+  `ok — protocol ${tsProtocol}, ${tsList.length} pass-through types, version ${npmVersion}, ` +
     `${npmPackages.length} npm + 1 nuget package agree`,
 )

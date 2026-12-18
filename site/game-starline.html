@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STARLINE Foundry — built on GameBase</title>
+<meta name="description" content="Build, tune and fly your own shooter levels, in one page. STARLINE Foundry is built on GameBase: see the features it uses and how.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+</head>
+<body>
+<!-- Written by scripts/site-games.mjs from scripts/site-games-data.mjs. Edit those, not this. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu" data-current="">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a class="games-all" href="games.html"><strong>All games</strong><em>Every game built on GameBase, and what each one uses</em></a>
+        <a href="game-burrow-brawl.html"><strong>Burrow Brawl</strong><em>Mole clans, a crumbling hill, online play</em></a>
+        <a href="game-carnage.html"><strong>Carnage</strong><em>Armed cars on a huge arena, online or split screen</em></a>
+        <a href="game-rustipede.html"><strong>Rustipede</strong><em>A Centipede port with internet co-op and editors</em></a>
+        <a href="game-starline.html" aria-current="page"><strong>STARLINE Foundry</strong><em>Shooter construction set</em></a>
+        <a href="game-pinball.html"><strong>Pinball Construction Set</strong><em>Build a pinball table, then play it</em></a>
+        <a href="game-voidcut.html"><strong>Voidcut</strong><em>A tiny territory-cutting puzzle</em></a>
+        <a href="game-platformer.html"><strong>Platformer Construction Set</strong><em>Paint a level, press Play, share it</em></a>
+        <a href="game-racer.html"><strong>Racer Construction Set</strong><em>Draw a track, race it, share the link</em></a>
+        <a href="game-circle-panic.html"><strong>Circle Panic</strong><em>Two-player bubble splitting, online or on one keyboard</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="games">
+
+  <section class="hero game-hero">
+    <div class="wrap game-hero-grid">
+      <div>
+        <p class="eyebrow">Shooter construction set · built on GameBase</p>
+        <h1>STARLINE Foundry</h1>
+        <p class="lede">Build, tune and fly your own shooter levels, in one page.</p>
+        <p>STARLINE Foundry is a shooter construction set: a level editor and the game that plays its levels, in one browser page. Place enemies, formations, paths and weapons, draw your own sprites, design bullet patterns, explosions and sounds, then playtest at once.</p>
+        <p>A level can be a side-scroller, a vertical shooter or a twin-stick arena. Games are saved in the browser and can be exported as a folder that plays anywhere static files are served.</p>
+        <div class="cta">
+          <a class="btn" href="https://wonderful-mushroom-0edd54a0f.7.azurestaticapps.net/" target="_blank" rel="noopener">Play STARLINE Foundry &rarr;</a>
+          <a class="btn ghost" href="https://github.com/spooneyryan/Shooter-Construction-Set">Source on GitHub &rarr;</a>
+          <a class="btn ghost" href="#gamebase">What it uses &darr;</a>
+        </div>
+        <ul class="chips">
+          <li>1 player, keyboard or gamepad</li>
+          <li>Shooter genre pack</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="assets/games/starline-1.webp" alt="The STARLINE Foundry editor: the palette, a level with the player ship and a group of enemies, and the level overview" width="1280" height="720" fetchpriority="high">
+      </figure>
+    </div>
+  </section>
+
+  <section id="highlights">
+    <div class="wrap">
+      <p class="eyebrow">Why play it</p>
+      <h2>What STARLINE Foundry does</h2>
+      <div class="grid three">
+        <div class="card">
+          <h3>Three shooter modes</h3>
+          <p>A level is horizontal, vertical or arena, and the same editor authors all three.</p>
+        </div>
+        <div class="card">
+          <h3>Draw your own art</h3>
+          <p>Pixel and vector sprite editors, ready-made sprite packs, and hitboxes traced from the art.</p>
+        </div>
+        <div class="card">
+          <h3>Bullet pattern designer</h3>
+          <p>Design enemy and player bullet patterns visually and attach them to weapons.</p>
+        </div>
+        <div class="card">
+          <h3>Explosions and sounds</h3>
+          <p>Layered explosions and synthesized sounds per enemy, plus imported background music.</p>
+        </div>
+        <div class="card">
+          <h3>Games of many levels</h3>
+          <p>A game holds a ship, shared sprites and components, and its levels; samples are included.</p>
+        </div>
+        <div class="card">
+          <h3>Export a playable game</h3>
+          <p>One button writes a zip with the engine, the player, the levels and the music.</p>
+        </div>
+      </div>
+      <div class="shot-row">
+        <figure class="shot"><img src="assets/games/starline-2.webp" alt="A STARLINE Foundry playtest: two asteroids on a starfield, with the score, sector clearance and hull readouts" width="1280" height="720" loading="lazy"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="gamebase">
+    <div class="wrap">
+      <p class="eyebrow">GameBase inside</p>
+      <h2>14 GameBase features, from 2 packages</h2>
+      <p class="lede">
+        STARLINE Foundry uses <code>@ccllc/arcade</code> and <code>@ccllc/studio</code>, drawing on 7 of the arcade engine's layers.
+        Built by hand. It installs the arcade and studio packages from the GameBase package feed, and its exported player carries the arcade's plain ES modules behind an import map.
+      </p>
+      <div class="tablewrap">
+        <table class="feature-table">
+          <thead><tr><th>Feature</th><th>Package</th><th>Called</th><th>What it does in STARLINE Foundry</th></tr></thead>
+          <tbody>
+            <tr class="pkg-arcade"><th scope="row">Shooter simulation</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/shmup</code></td><td><code>createWorld, normalizeLevel, emptyLevel</code></td><td>The whole simulation is the shmup pack's world; the app reads its state, drains its events and draws.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Game and level formats</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/shmup</code></td><td><code>defineShmupGameFormat, normalizeShmupGame, gameLevel, gameWithLevel</code></td><td>A game of many levels is the saved document; old single-level files open as one-level games.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Patterns, paths, hitboxes</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/shmup</code></td><td><code>normalizeBulletPattern, movementPosition, hitboxFromMask, weaponFitsSlot</code></td><td>The editor reads the engine's own pattern, path, hitbox and weapon-slot rules.</td></tr>
+            <tr class="pkg-studio"><th scope="row">Construction-set shell</th><td><span class="pkg-dot"></span><code>@ccllc/studio</code></td><td><code>Shell, Workspace, DocumentBar, HelpSheet, SettingsSheet</code></td><td>The editor frame: document bar, palette and inspector rails, help and settings.</td></tr>
+            <tr class="pkg-studio"><th scope="row">Asset studios</th><td><span class="pkg-dot"></span><code>@ccllc/studio</code></td><td><code>SpriteStudio, BulletPatternStudio, SfxStudio, HitboxEditor</code></td><td>Sprite, bullet-pattern, sound and hitbox editors.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Documents and library</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createDocumentSession, defineLibrary, createIndexedDbStorage</code></td><td>New, load, save, duplicate, import and export, with saved games in IndexedDB.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Undo and editor commands</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createHistory; editor: createSelection, createEditorCommands</code></td><td>Undo and redo, multi-select, duplicate, delete, rotate and nudge.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Shared keymap and preferences</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/editor</code></td><td><code>shellBindings, createKeymap, defineShellSettings</code></td><td>The standard construction-set shortcuts, a help sheet from the same table, and shared preferences.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Fixed-step loop</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createLoop</code></td><td>A fixed-step simulation decoupled from the display rate.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Input and music</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createInput, createMusic</code></td><td>Keys, pad buttons and sticks; imported background music in the editor and the exported player.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Explosions</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/burst</code></td><td><code>createBurstRuntime, advanceBurst, drawBurst</code></td><td>The shipped explosions and the explosion designer run the same burst runtime.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Sound effects</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/sfx</code></td><td><code>createSfxPlayer, createSfxPreset, normalizeSfx</code></td><td>Synthesized effects for play and for the sound designer.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Sprites and display filters</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/render</code></td><td><code>createSpriteCache, createPixelPresenter</code></td><td>Sprites baked once into pages and blitted; optional scanline, LCD and CRT filters.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Performance and telemetry</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createPerformanceMonitor; telemetry: createTelemetry</code></td><td>An optional FPS readout; telemetry is created switched off.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="wrap">
+      <p class="eyebrow">Architecture</p>
+      <h2>Where each piece plugs in</h2>
+      <p class="lede">
+        Each row is one part of STARLINE Foundry, with the GameBase calls it makes,
+        coloured by the package they come from.
+      </p>
+      <figure class="arch-figure">
+        <ul class="pkg-legend">
+          <li class="pkg-arcade"><code>@ccllc/arcade</code> the arcade engine</li>
+          <li class="pkg-studio"><code>@ccllc/studio</code> the creative tools</li>
+        </ul>
+        <svg class="arch" viewBox="0 0 960 614" role="img" aria-labelledby="arch-title-starline">
+          <title id="arch-title-starline">STARLINE Foundry's parts and the GameBase calls each one makes</title>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="34" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="61">Editor page</text>
+            <text class="arch-path" x="16" y="81">app/StarlineGame.tsx</text>
+            <text class="arch-does" x="16" y="99">Editor, playtest, rails</text>
+            <path class="arch-link pkg-studio" d="M 300 72 C 340 72, 340 15, 380 15"/>
+            <rect class="arch-chip pkg-studio" x="380" y="0" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="20">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="20">Shell, Workspace, DocumentBar</text>
+            <path class="arch-link pkg-arcade" d="M 300 72 C 340 72, 340 53, 380 53"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="38" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="58">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="58">createDocumentSession, createHistory, createLoop</text>
+            <path class="arch-link pkg-arcade" d="M 300 72 C 340 72, 340 91, 380 91"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="76" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="96">@ccllc/arcade/editor</text>
+            <text class="arch-fns" x="580" y="96">createSelection, createEditorCommands</text>
+            <path class="arch-link pkg-arcade" d="M 300 72 C 340 72, 340 129, 380 129"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="114" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="134">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="134">createInput, createMusic</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="162" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="189">Simulation</text>
+            <text class="arch-path" x="16" y="209">arcade/shmup</text>
+            <text class="arch-does" x="16" y="227">World, levels, formats</text>
+            <path class="arch-link pkg-arcade" d="M 300 200 C 340 200, 340 200, 380 200"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="185" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="205">@ccllc/arcade/shmup</text>
+            <text class="arch-fns" x="580" y="205">createWorld, normalizeLevel, defineShmupGameFormat</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="256" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="283">Shortcuts</text>
+            <text class="arch-path" x="16" y="303">app/shortcuts.ts</text>
+            <text class="arch-does" x="16" y="321">Key table and help rows</text>
+            <path class="arch-link pkg-arcade" d="M 300 294 C 340 294, 340 294, 380 294"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="279" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="299">@ccllc/arcade/editor</text>
+            <text class="arch-fns" x="580" y="299">shellBindings, createKeymap</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="350" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="377">Renderer</text>
+            <text class="arch-path" x="16" y="397">app/scene.ts</text>
+            <text class="arch-does" x="16" y="415">Ships and sprites</text>
+            <path class="arch-link pkg-arcade" d="M 300 388 C 340 388, 340 369, 380 369"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="354" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="374">@ccllc/arcade/render</text>
+            <text class="arch-fns" x="580" y="374">createSpriteCache</text>
+            <path class="arch-link pkg-studio" d="M 300 388 C 340 388, 340 407, 380 407"/>
+            <rect class="arch-chip pkg-studio" x="380" y="392" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="412">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="412">drawSpriteAsset</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="444" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="471">Explosions</text>
+            <text class="arch-path" x="16" y="491">app/explosions.ts</text>
+            <text class="arch-does" x="16" y="509">Burst presets and designer</text>
+            <path class="arch-link pkg-arcade" d="M 300 482 C 340 482, 340 482, 380 482"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="467" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="487">@ccllc/arcade/burst</text>
+            <text class="arch-fns" x="580" y="487">createBurstRuntime, advanceBurst, drawBurst</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="538" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="565">Exported player</text>
+            <text class="arch-path" x="16" y="585">build/player/</text>
+            <text class="arch-does" x="16" y="603">Plays exported games</text>
+            <path class="arch-link pkg-arcade" d="M 300 576 C 340 576, 340 557, 380 557"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="542" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="562">@ccllc/arcade/shmup</text>
+            <text class="arch-fns" x="580" y="562">createWorld, normalizeShmupGame</text>
+            <path class="arch-link pkg-arcade" d="M 300 576 C 340 576, 340 595, 380 595"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="580" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="600">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="600">createMusic</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <section id="usage">
+    <div class="wrap">
+      <p class="eyebrow">How it is used</p>
+      <h2>A closer look</h2>
+      <div class="usage">
+        <div class="usage-item">
+          <h3>The engine steps the world</h3>
+          <p>Entering a playtest builds a world from the level. Every fixed step the game calls world.step, then drains the world's events and explosion requests for drawing. The world never draws and never calls back.</p>
+          <pre><code>const world = createWorld(levelRef.current);
+// ...
+world.step(dt, input);
+// ...
+spawnBursts(world.drainBursts(), authored);</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>Games as saved documents</h3>
+          <p>A game is a document format, kept in a library backed by IndexedDB and wrapped in a document session that the studio's document bar drives.</p>
+          <pre><code>const gameSession = createDocumentSession&lt;Game&gt;({
+  format: sessionFormat,
+  library: gameLibrary,
+  blank: () =&gt; emptyShmupGame(&quot;Untitled Game&quot;),
+  nameOf: (candidate) =&gt; candidate.name,
+  withName: (candidate, name) =&gt; ({ ...candidate, name }),
+});</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>One shell for the editor frame</h3>
+          <p>The page is the studio's Shell with a DocumentBar and a Workspace of palette and inspector rails. Its shortcut table starts from shellBindings, so the keys match other GameBase construction sets.</p>
+        </div>
+        <div class="usage-item">
+          <h3>The engine ships as source</h3>
+          <p>The arcade is plain ES modules with no build step, so the export copies its source beside the player and an import map points at it.</p>
+          <pre><code>&quot;@ccllc/arcade/shmup&quot;: &quot;./vendor/arcade/shmup/index.js&quot;,
+&quot;@ccllc/arcade/platform&quot;: &quot;./vendor/arcade/platform/index.js&quot;,
+&quot;@ccllc/studio/render&quot;: &quot;./vendor/studio/render.js&quot;</code></pre>
+        </div>
+      </div>
+      <div class="note">
+        <strong>What it leaves out.</strong> No co-op: the coop packages, the co-op test kit and the relay are not used. It uses no HUD, physics or other genre pack, and draws its own particles, stars and screen shake on top of the engine.
+        GameBase is modular: a game takes the pieces it needs and nothing else.
+      </div>
+    </div>
+  </section>
+
+  <section class="final-cta">
+    <div class="wrap">
+      <h2>Make a game like this</h2>
+      <p class="lede">
+        Start from a running project with the same pieces STARLINE Foundry uses,
+        or add one of them to a game you already have.
+      </p>
+      <div class="cta">
+        <a class="btn" href="gamemaker.html">Start with GameMaker &rarr;</a>
+        <a class="btn ghost" href="games.html">More games &rarr;</a>
+        <a class="btn ghost" href="arcade.html">All the features &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+</body>
+</html>

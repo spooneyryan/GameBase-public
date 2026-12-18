@@ -436,6 +436,15 @@ meant for the partner verbatim and drop any type it does not know. Read
 `packages/relay/Relay.cs` and port it. Keep the message names identical, and
 add nothing that inspects a frame.
 
+**A direct link between the players** is optional, and the relay is still
+needed for it: `@ccllc/coop/direct` negotiates a WebRTC data channel through
+the relay's `sig` message and races every frame over both paths. A relay
+from before 2.0.56 drops `sig`, and matches simply stay on the relay. It
+shows each player's address to the other, so read the privacy notes in
+[the coop README](../packages/coop/README.md#ccllccoopdirect) before turning
+it on. Hosting needs nothing new: STUN is somebody else's server and there
+is no TURN.
+
 ---
 
 ## 7. The lobby
@@ -567,6 +576,12 @@ Then play it in two browser windows against the real relay before calling it
 done.
 
 ---
+
+**A game that uses `./direct`** passes `direct: {}` to `createMatch`: the
+direct path becomes a second route on the same simulated link, with its own
+latency and loss, and a fake peer connection stands in for the browser's.
+`direct: { ice: 'fail' }`, `consent: [true, false]` and `peers.drop()` are
+how to see it fall back. `match.direct` holds each seat's `state`.
 
 ## What healthy looks like
 

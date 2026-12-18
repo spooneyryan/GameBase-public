@@ -22,6 +22,7 @@
  */
 
 import { createCoop, type CoopSession } from '@ccllc/coop'
+import { createDirectConnect, type PeerConnectionLike } from '@ccllc/coop/direct'
 
 // ===========================================================================
 // 1. THE SIMULATION
@@ -372,8 +373,32 @@ let coop: CoopSession
 const base = new URL('.', document.baseURI)
 const wsUrl = `${base.protocol === 'https:' ? 'wss:' : 'ws:'}//${base.host}${base.pathname}ws/mp`
 
+// A DIRECT LINK, when the page is opened with ?direct=on (docs/COOP-DIRECT.md).
+// Off by default, as in the package: it shows each player's IP address to the
+// other, and to the STUN server named here. `fail` gathers no candidates at
+// all, so the attempt must fall back to the relay. The peer connection is put
+// on `window.directPeer`, so `directPeer.close()` in the console kills the
+// direct path mid-match, which the match should not notice.
+const directMode = new URLSearchParams(location.search).get('direct') ?? 'off'
+const direct =
+  directMode === 'on' || directMode === 'fail'
+    ? createDirectConnect({
+        iceServers: directMode === 'fail' ? [] : [{ urls: 'stun:stun.cloudflare.com:3478' }],
+        peerConnection: (config) => {
+          const pc = new RTCPeerConnection({
+            ...config,
+            iceTransportPolicy: directMode === 'fail' ? 'relay' : 'all',
+          })
+          ;(window as unknown as { directPeer: RTCPeerConnection }).directPeer = pc
+          return pc as unknown as PeerConnectionLike
+        },
+        report: (name, data) => console.info('[direct]', name, data),
+      })
+    : null
+
 coop = createCoop<number>({
   url: wsUrl,
+  ...(direct ? { connect: direct } : {}),
 
   // Two clients pair only if these match EXACTLY. Bump it whenever the
   // simulation changes, or a cached page will pair with a new build and the
@@ -592,7 +617,8 @@ function frame(now: number): void {
     const s = coop.stats
     ui.stats.textContent = coop.running
       ? `ping ${Math.round(s.rtt)}ms · +${s.ahead}t ahead · ${s.rollbacks} rewinds · ` +
-        `${s.checked} checks · tick ${(s.stepMs * 1000).toFixed(0)}µs`
+        `${s.checked} checks · tick ${(s.stepMs * 1000).toFixed(0)}µs` +
+        (direct ? ` · ${direct.state.path}${direct.state.reason ? ` (${direct.state.reason})` : ''}` : '')
       : `first to ${WIN_SCORE}`
   }
   requestAnimationFrame(frame)

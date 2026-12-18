@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platformer Construction Set — built on GameBase</title>
+<meta name="description" content="Paint a level, press Play, share the game as a link. Platformer Construction Set is built on GameBase: see the features it uses and how.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+</head>
+<body>
+<!-- Written by scripts/site-games.mjs from scripts/site-games-data.mjs. Edit those, not this. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu" data-current="">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a class="games-all" href="games.html"><strong>All games</strong><em>Every game built on GameBase, and what each one uses</em></a>
+        <a href="game-burrow-brawl.html"><strong>Burrow Brawl</strong><em>Mole clans, a crumbling hill, online play</em></a>
+        <a href="game-carnage.html"><strong>Carnage</strong><em>Armed cars on a huge arena, online or split screen</em></a>
+        <a href="game-rustipede.html"><strong>Rustipede</strong><em>A Centipede port with internet co-op and editors</em></a>
+        <a href="game-starline.html"><strong>STARLINE Foundry</strong><em>Shooter construction set</em></a>
+        <a href="game-pinball.html"><strong>Pinball Construction Set</strong><em>Build a pinball table, then play it</em></a>
+        <a href="game-voidcut.html"><strong>Voidcut</strong><em>A tiny territory-cutting puzzle</em></a>
+        <a href="game-platformer.html" aria-current="page"><strong>Platformer Construction Set</strong><em>Paint a level, press Play, share it</em></a>
+        <a href="game-racer.html"><strong>Racer Construction Set</strong><em>Draw a track, race it, share the link</em></a>
+        <a href="game-circle-panic.html"><strong>Circle Panic</strong><em>Two-player bubble splitting, online or on one keyboard</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="games">
+
+  <section class="hero game-hero">
+    <div class="wrap game-hero-grid">
+      <div>
+        <p class="eyebrow">Platformer construction set · built on GameBase</p>
+        <h1>Platformer Construction Set</h1>
+        <p class="lede">Paint a level, press Play, share the game as a link.</p>
+        <p>Author, play and share 2D platform games, side-scrollers and fixed-screen games both. Paint a level, place enemies from the palette, tune how the jump feels, and press Play.</p>
+        <p>Save to a shelf, download the game as a file, export a one-file player, or copy a share link that carries the whole game. Host it online and a friend plays it with you, even if they have never seen it.</p>
+        <div class="cta">
+          <a class="btn" href="https://platformer-construction-set.azurewebsites.net/" target="_blank" rel="noopener">Play Platformer Construction Set &rarr;</a>
+          <a class="btn ghost" href="#gamebase">What it uses &darr;</a>
+        </div>
+        <ul class="chips">
+          <li>1 player, 2 on one keyboard, or 2 online</li>
+          <li>2DRunNJump genre pack</li>
+          <li>Online co-op</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="assets/games/platformer-1.webp" alt="The Platformer Construction Set editor: tile palette, a level of girders and ladders with coins and a goal, and the level inspector" width="1280" height="720" fetchpriority="high">
+      </figure>
+    </div>
+  </section>
+
+  <section id="highlights">
+    <div class="wrap">
+      <p class="eyebrow">Why play it</p>
+      <h2>What Platformer Construction Set does</h2>
+      <div class="grid three">
+        <div class="card">
+          <h3>Paint, tune, play</h3>
+          <p>Brush, erase, actor and select tools, player tuning, undo and one-key playtest, all on the document the player runs.</p>
+        </div>
+        <div class="card">
+          <h3>Built-in art studios</h3>
+          <p>Pixel, vector and image editors, an animation designer and a tileset designer.</p>
+        </div>
+        <div class="card">
+          <h3>Effects designers</h3>
+          <p>Bullet patterns, sounds and explosions, designed in the editor and played by the engine.</p>
+        </div>
+        <div class="card">
+          <h3>Share as a link or a file</h3>
+          <p>A shelf on the device, game files, share links, and a one-file standalone player.</p>
+        </div>
+        <div class="card">
+          <h3>Online co-op</h3>
+          <p>Host by code or in a public lobby; the host's whole game goes to the player who joins.</p>
+        </div>
+        <div class="card">
+          <h3>Recorded attract mode</h3>
+          <p>An input recording loops in exported players until a key is pressed.</p>
+        </div>
+      </div>
+      <div class="shot-row">
+        <figure class="shot"><img src="assets/games/platformer-2.webp" alt="A Platformer Construction Set playtest: the player on girders and ladders, with the score, coins and lives" width="1280" height="720" loading="lazy"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="gamebase">
+    <div class="wrap">
+      <p class="eyebrow">GameBase inside</p>
+      <h2>16 GameBase features, from 5 packages</h2>
+      <p class="lede">
+        Platformer Construction Set uses <code>@ccllc/arcade</code>, <code>@ccllc/coop</code>, <code>@ccllc/studio</code>, <code>CCLLC.Coop.Relay</code> and <code>@ccllc/coop-testkit</code>, drawing on 7 of the arcade engine's layers.
+        Built by hand. It installs the arcade, studio and coop packages from the GameBase package feed, and its host uses the relay's NuGet package.
+      </p>
+      <div class="tablewrap">
+        <table class="feature-table">
+          <thead><tr><th>Feature</th><th>Package</th><th>Called</th><th>What it does in Platformer Construction Set</th></tr></thead>
+          <tbody>
+            <tr class="pkg-arcade"><th scope="row">Platformer simulation</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/runnjump</code></td><td><code>createStage, createCampaign, normalizeGame, emptyGame</code></td><td>The whole simulation is the 2DRunNJump pack; the app draws it and edits its documents.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Game format and share links</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/runnjump</code></td><td><code>defineGameFormat; core: defineFormat</code></td><td>The file envelope and share links, plus formats for components and effects.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Shelf and drafts</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createIndexedDbStorage, defineLibrary, createDocumentSession</code></td><td>Games on an IndexedDB shelf with a recovery draft.</td></tr>
+            <tr class="pkg-studio"><th scope="row">Construction-set shell</th><td><span class="pkg-dot"></span><code>@ccllc/studio</code></td><td><code>Shell, DocumentBar, Workspace, HelpSheet, SettingsSheet</code></td><td>Document bar, resizable rails, presenting mode, help and settings.</td></tr>
+            <tr class="pkg-studio"><th scope="row">Art and effects studios</th><td><span class="pkg-dot"></span><code>@ccllc/studio</code></td><td><code>SpriteStudio, AnimationStudio, TilesetStudio, BulletPatternStudio, SfxStudio, BurstStudio</code></td><td>Every designer is a ready-made component.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Editor commands and keys</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/editor</code></td><td><code>createEditorCommands, createSelection, paintLine, createKeymap, shellBindings</code></td><td>Selection, duplicate, delete, nudge, line painting and one hotkey table.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Undo history</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createHistory</code></td><td>One history for every document edit.</td></tr>
+            <tr class="pkg-coop"><th scope="row">Online co-op with rollback</th><td><span class="pkg-dot"></span><code>@ccllc/coop</code></td><td><code>createCoop</code></td><td>The stage runs over the relay; the lobby payload carries the host's whole game.</td></tr>
+            <tr class="pkg-coop"><th scope="row">Determinism kit</th><td><span class="pkg-dot"></span><code>@ccllc/coop/determinism</code></td><td><code>packBits, mixInt, mintSeed, coopUrl</code></td><td>Packed pad input, the stage fingerprint, the seed and the relay address.</td></tr>
+            <tr class="pkg-relay"><th scope="row">Relay</th><td><span class="pkg-dot"></span><code>CCLLC.Coop.Relay</code></td><td><code>Relay.Run, Relay.Stats</code></td><td>An ASP.NET host for the relay and the built game.</td></tr>
+            <tr class="pkg-testkit"><th scope="row">Co-op test kit</th><td><span class="pkg-dot"></span><code>@ccllc/coop-testkit</code></td><td><code>createMatch, expectHealthy</code></td><td>Two seats over a simulated link with latency, jitter and loss.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Recording and replay</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/runnjump</code></td><td><code>createStageRecorder, replayStage; net: createInputPlayer</code></td><td>Attract-mode recordings, and tests that replay logs.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Loop, display, input, touch</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createDisplay, createInput, createTouchControls, createPresentation; core: createLoop</code></td><td>A fixed-step loop, canvas, keys, pads, touch sticks and full screen.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Pixel presenter and sprites</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/render</code></td><td><code>createPixelPresenter, createSpriteCache, createTileLayer</code></td><td>Scanline, LCD and CRT filters and a cached sprite atlas.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Sound, bursts, patterns</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/sfx</code></td><td><code>createSfxPlayer; burst: createBurstRuntime; patterns: createPatternPreset</code></td><td>Synthesized sounds, pixel explosions and bullet patterns at runtime.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Skin from a hue</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/skin</code></td><td><code>deriveSkinFromHue, useSkin</code></td><td>Interface and canvas colours from one hue.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="wrap">
+      <p class="eyebrow">Architecture</p>
+      <h2>Where each piece plugs in</h2>
+      <p class="lede">
+        Each row is one part of Platformer Construction Set, with the GameBase calls it makes,
+        coloured by the package they come from.
+      </p>
+      <figure class="arch-figure">
+        <ul class="pkg-legend">
+          <li class="pkg-arcade"><code>@ccllc/arcade</code> the arcade engine</li>
+          <li class="pkg-coop"><code>@ccllc/coop</code> two-player online play</li>
+          <li class="pkg-studio"><code>@ccllc/studio</code> the creative tools</li>
+          <li class="pkg-relay"><code>CCLLC.Coop.Relay</code> the .NET relay</li>
+          <li class="pkg-testkit"><code>@ccllc/coop-testkit</code> network tests</li>
+        </ul>
+        <svg class="arch" viewBox="0 0 960 730" role="img" aria-labelledby="arch-title-platformer">
+          <title id="arch-title-platformer">Platformer Construction Set's parts and the GameBase calls each one makes</title>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="15" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="42">Shell</text>
+            <text class="arch-path" x="16" y="62">src/shell/App.tsx</text>
+            <text class="arch-does" x="16" y="80">Frame, modes, document bar</text>
+            <path class="arch-link pkg-studio" d="M 300 53 C 340 53, 340 15, 380 15"/>
+            <rect class="arch-chip pkg-studio" x="380" y="0" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="20">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="20">Shell, DocumentBar, HelpSheet</text>
+            <path class="arch-link pkg-arcade" d="M 300 53 C 340 53, 340 53, 380 53"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="38" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="58">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="58">createPresentation</text>
+            <path class="arch-link pkg-arcade" d="M 300 53 C 340 53, 340 91, 380 91"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="76" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="96">@ccllc/arcade/skin</text>
+            <text class="arch-fns" x="580" y="96">deriveSkinFromHue</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="124" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="151">Persistence</text>
+            <text class="arch-path" x="16" y="171">src/shell/persistence.ts</text>
+            <text class="arch-does" x="16" y="189">Shelf, drafts, share links</text>
+            <path class="arch-link pkg-arcade" d="M 300 162 C 340 162, 340 143, 380 143"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="128" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="148">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="148">defineLibrary, createDocumentSession</text>
+            <path class="arch-link pkg-arcade" d="M 300 162 C 340 162, 340 181, 380 181"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="166" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="186">@ccllc/arcade/runnjump</text>
+            <text class="arch-fns" x="580" y="186">defineGameFormat, normalizeGame</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="233" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="260">Editor</text>
+            <text class="arch-path" x="16" y="280">src/editor/</text>
+            <text class="arch-does" x="16" y="298">Level canvas, palettes, inspector</text>
+            <path class="arch-link pkg-studio" d="M 300 271 C 340 271, 340 233, 380 233"/>
+            <rect class="arch-chip pkg-studio" x="380" y="218" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="238">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="238">Workspace, RailSection</text>
+            <path class="arch-link pkg-arcade" d="M 300 271 C 340 271, 340 271, 380 271"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="256" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="276">@ccllc/arcade/editor</text>
+            <text class="arch-fns" x="580" y="276">createEditorCommands, createSelection</text>
+            <path class="arch-link pkg-arcade" d="M 300 271 C 340 271, 340 309, 380 309"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="294" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="314">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="314">createHistory</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="342" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="369">Art and effects</text>
+            <text class="arch-path" x="16" y="389">src/shell/ArtPanel.tsx</text>
+            <text class="arch-does" x="16" y="407">Every designer</text>
+            <path class="arch-link pkg-studio" d="M 300 380 C 340 380, 340 361, 380 361"/>
+            <rect class="arch-chip pkg-studio" x="380" y="346" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="366">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="366">SpriteStudio, TilesetStudio</text>
+            <path class="arch-link pkg-studio" d="M 300 380 C 340 380, 340 399, 380 399"/>
+            <rect class="arch-chip pkg-studio" x="380" y="384" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="404">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="404">SfxStudio, BurstStudio</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="451" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="478">Player</text>
+            <text class="arch-path" x="16" y="498">src/player/host.ts</text>
+            <text class="arch-does" x="16" y="516">Loop, input, campaign, drawing</text>
+            <path class="arch-link pkg-arcade" d="M 300 489 C 340 489, 340 451, 380 451"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="436" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="456">@ccllc/arcade/runnjump</text>
+            <text class="arch-fns" x="580" y="456">createCampaign, createStageRecorder</text>
+            <path class="arch-link pkg-arcade" d="M 300 489 C 340 489, 340 489, 380 489"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="474" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="494">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="494">createLoop</text>
+            <path class="arch-link pkg-arcade" d="M 300 489 C 340 489, 340 527, 380 527"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="512" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="532">@ccllc/arcade/render</text>
+            <text class="arch-fns" x="580" y="532">createPixelPresenter, createSpriteCache</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="560" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="587">Netplay</text>
+            <text class="arch-path" x="16" y="607">src/player/netplay.ts</text>
+            <text class="arch-does" x="16" y="625">Online co-op session</text>
+            <path class="arch-link pkg-coop" d="M 300 598 C 340 598, 340 579, 380 579"/>
+            <rect class="arch-chip pkg-coop" x="380" y="564" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="584">@ccllc/coop</text>
+            <text class="arch-fns" x="580" y="584">createCoop</text>
+            <path class="arch-link pkg-coop" d="M 300 598 C 340 598, 340 617, 380 617"/>
+            <rect class="arch-chip pkg-coop" x="380" y="602" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="622">@ccllc/coop/determinism</text>
+            <text class="arch-fns" x="580" y="622">packBits, mixInt, mintSeed</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="654" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="681">Relay host</text>
+            <text class="arch-path" x="16" y="701">host/Program.cs</text>
+            <text class="arch-does" x="16" y="719">Relay and static files</text>
+            <path class="arch-link pkg-relay" d="M 300 692 C 340 692, 340 692, 380 692"/>
+            <rect class="arch-chip pkg-relay" x="380" y="677" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-relay" x="392" y="697">CCLLC.Coop.Relay</text>
+            <text class="arch-fns" x="580" y="697">Relay.Run, Relay.Stats</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <section id="usage">
+    <div class="wrap">
+      <p class="eyebrow">How it is used</p>
+      <h2>A closer look</h2>
+      <div class="usage">
+        <div class="usage-item">
+          <h3>Co-op over the relay in one hook table</h3>
+          <p>The stage is wired into createCoop: start builds a stage from the host's game, step feeds the unpacked pads, and snapshot, restore and fingerprint let the session roll back and catch a desync. The token includes the arcade version, so mismatched builds refuse to pair.</p>
+          <pre><code>const session = createCoop&lt;WirePad&gt;({
+    url: options.url,
+    token: NET_TOKEN,
+    tps: NET_TPS,
+    hooks: {
+      localInput: () =&gt; packPad(options.readLocalPad()),
+      step: (inputs) =&gt; { stage.step(1 / NET_TPS, inputs.map(unpackPad)); },
+      snapshot: () =&gt; stage?.snapshot(),
+      restore: (snap) =&gt; { stage?.restore(snap); },</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>Games that survive a refresh</h3>
+          <p>The shelf is a library over IndexedDB storage, wrapped in a document session, with the game format from the runnjump pack. A share link opens first, then a recovery draft, then the first sample.</p>
+          <pre><code>export const format = defineGameFormat({ format: &quot;platformer-construction-set&quot; });
+const library = defineLibrary&lt;GameDef&gt;({ format, key: SHELF_KEY, draftKey: DRAFT_KEY, limit: 40, storage: store });</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>Two virtual players on a bad network</h3>
+          <p>Tests run two seats of the real stage over a simulated link with latency, jitter and packet loss, then check the match stayed healthy through its rollbacks.</p>
+          <pre><code>const match = createMatch({ seed: 19, tps: 60, payload: { game },
+  link: { seed: 7, latencyMs: 150, jitterMs: 40, lossPercent: 2 }, hooks: (seat) =&gt; ({ /* ... */ }) });
+match.advance(9000); assert.ok(match.drain()); expectHealthy(match, { rollback: true });</code></pre>
+        </div>
+      </div>
+      <div class="note">
+        <strong>What it leaves out.</strong> It was not generated by GameMaker, and its game code uses no genre pack other than 2DRunNJump. The co-op test kit is used only in tests.
+        GameBase is modular: a game takes the pieces it needs and nothing else.
+      </div>
+    </div>
+  </section>
+
+  <section class="final-cta">
+    <div class="wrap">
+      <h2>Make a game like this</h2>
+      <p class="lede">
+        Start from a running project with the same pieces Platformer Construction Set uses,
+        or add one of them to a game you already have.
+      </p>
+      <div class="cta">
+        <a class="btn" href="gamemaker.html">Start with GameMaker &rarr;</a>
+        <a class="btn ghost" href="games.html">More games &rarr;</a>
+        <a class="btn ghost" href="arcade.html">All the features &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+</body>
+</html>

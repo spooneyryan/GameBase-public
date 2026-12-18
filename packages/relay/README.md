@@ -185,13 +185,16 @@ whole surface. Each is a JSON object with its type in `t`.
 | `bye` | nothing to the sender, which is leaving on purpose: everything its closing would do, done at once and with no seat held. The partner is sent `peer-gone`, and so is everyone watching; a seat held for this socket is given up; its lobby comes down |
 | `in`, `pause`, `resume-play`, `again`, `restart`, `fp` | nothing: forwarded to the partner without being read, and to each watcher with `seat` added |
 | `ping` with `at` | `pong` with the same `at` |
+| `sig` | nothing: passed to the partner unread, and to **nobody else**. It carries a direct link's signalling (docs/COOP-DIRECT.md), which includes the players' addresses, so it is never copied to watchers and goes nowhere from an unpaired socket |
 
 `Relay.ProtocolVersion` is 2. `host`, `join`, `spectate` and `resume` carry
 it as `v`, and one that differs, or is missing, is answered `mismatch` instead
 of being served. `bye` arrived in 2.0.52 without a new protocol version,
 because nothing on either side misreads it: a relay from before it drops it
 unread and holds the seat as it always did, and a client from before it
-never sends one, so its closing is the drop it always was. A socket is in a game while it is paired, while a seat is
+never sends one, so its closing is the drop it always was. `sig` arrived in
+2.0.56 the same way: an older relay drops it, and the client then stays on
+the relay. A socket is in a game while it is paired, while a seat is
 being held for its partner, and while it is watching a match. Anything not
 in this table is dropped without an answer, and so is a message that is not
 JSON: the forwarding list is closed. A second `host` on one socket replaces its first lobby, a lobby

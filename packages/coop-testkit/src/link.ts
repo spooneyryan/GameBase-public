@@ -50,6 +50,16 @@ interface Pending {
   seq: number
   payload: string
   deliver(payload: string): void
+  /** A timer rather than a frame: `settle` neither waits for it nor jumps to it. */
+  timer?: boolean
+}
+
+/** A second path on the same clock, such as a direct link beside the relay. */
+interface Route {
+  conditions: Required<Omit<LinkConditions, 'upLatencyMs' | 'downLatencyMs'>>
+  rng: RandomState
+  dropped: number
+  delivered: number
 }
 
 /**
@@ -86,6 +96,12 @@ export class Link {
   delivered = 0
   /** The simulated clock, in milliseconds since the match began. */
   now = 0
+  /**
+   * Other paths between the same parties, on this clock. A direct link
+   * between two players is one: it must not get a Link of its own, because
+   * two clocks advanced separately produce orderings no real network can.
+   */
+  private routes = new Map<string, Route>()
 
   constructor(conditions: LinkConditions = {}) {
     const latency = conditions.latencyMs ?? 0
@@ -154,6 +170,71 @@ export class Link {
     this.queue.push({ at, seq: this.seq++, payload, deliver })
   }
 
+  /**
+   * Add a route, or change one: its own latency, jitter, loss and ordering,
+   * and its own seeded draws, so adding a route changes nothing on the main
+   * link's.
+   */
+  route(name: string, conditions: LinkConditions = {}): void {
+    const old = this.routes.get(name)
+    const merged = { ...(old?.conditions ?? {}), ...conditions }
+    this.routes.set(name, {
+      conditions: {
+        latencyMs: merged.latencyMs ?? 0,
+        jitterMs: merged.jitterMs ?? 0,
+        lossRate: merged.lossRate ?? 0,
+        ordered: merged.ordered ?? true,
+        seed: merged.seed ?? 7,
+      },
+      rng: old?.rng ?? seedRandom(merged.seed ?? 7),
+      dropped: old?.dropped ?? 0,
+      delivered: old?.delivered ?? 0,
+    })
+  }
+
+  /** Frames delivered and dropped on a route, so a test can say which path carried what. */
+  routeStats(name: string): { delivered: number; dropped: number } {
+    const route = this.routes.get(name)
+    return { delivered: route?.delivered ?? 0, dropped: route?.dropped ?? 0 }
+  }
+
+  /** Hand a frame to a route rather than to the relay link. Same clock, same queue. */
+  sendOn(name: string, channel: number, payload: string, deliver: (payload: string) => void): void {
+    const route = this.routes.get(name)
+    if (!route) throw new Error(`no route called ${name}: call link.route() first`)
+    const c = route.conditions
+    if (c.lossRate > 0 && nextRandom(route.rng) < c.lossRate) {
+      route.dropped += 1
+      return
+    }
+    const jitter = c.jitterMs ? (nextRandom(route.rng) * 2 - 1) * c.jitterMs : 0
+    let at = this.now + Math.max(0, c.latencyMs + jitter)
+    if (c.ordered) {
+      const key = `route:${name}:${channel}`
+      at = Math.max(at, this.floors.get(key) ?? 0)
+      this.floors.set(key, at)
+    }
+    this.queue.push({
+      at,
+      seq: this.seq++,
+      payload,
+      deliver: (raw) => {
+        route.delivered += 1
+        deliver(raw)
+      },
+    })
+  }
+
+  /**
+   * Run something after `ms` of link time: how a fake stands in for a
+   * browser's own timers, such as ICE giving up. A timer is not a frame in
+   * flight. `settle` does not wait for one or move the clock to it, so a
+   * drain stays a drain; only `advance` reaches it.
+   */
+  after(ms: number, run: () => void): void {
+    this.queue.push({ at: this.now + Math.max(0, ms), seq: this.seq++, payload: '', deliver: run, timer: true })
+  }
+
   /** Deliver everything due at or before the new time. */
   advance(ms: number): void {
     this.now += ms
@@ -176,8 +257,9 @@ export class Link {
    */
   settle(maxRounds = 1000): void {
     for (let round = 0; round < maxRounds; round++) {
-      if (this.queue.length === 0) return
-      this.now = Math.max(this.now, ...this.queue.map((entry) => entry.at))
+      const frames = this.queue.filter((entry) => !entry.timer)
+      if (frames.length === 0) return
+      this.now = Math.max(this.now, ...frames.map((entry) => entry.at))
       this.flush()
     }
     throw new Error('the link never went quiet: every delivered frame is producing another')
@@ -185,7 +267,7 @@ export class Link {
 
   /** Frames still in flight. Zero means the link is quiet. */
   get inFlight(): number {
-    return this.queue.length
+    return this.queue.filter((entry) => !entry.timer).length
   }
 
   private flush(): void {
@@ -199,7 +281,7 @@ export class Link {
       due.sort((a, b) => a.at - b.at || a.seq - b.seq)
       this.queue = this.queue.filter((entry) => entry.at > this.now)
       for (const entry of due) {
-        this.delivered += 1
+        if (!entry.timer) this.delivered += 1
         entry.deliver(entry.payload)
       }
     }

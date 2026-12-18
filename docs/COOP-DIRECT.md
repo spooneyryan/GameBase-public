@@ -16,10 +16,25 @@ level too, and take one hop off every input's journey.
 Every claim about the code below names the file it came from, and was read
 while this was written.
 
-> **Status, 2026-12-12.** Nothing is built. This is for Ryan to approve or
-> reject. The seven decisions below are his. The rest of the document is the
-> design that follows from the recommended answers, and it says where another
-> answer would change it.
+> **Status, 2026-12-14. Built, except the test on two networks.** Ryan took
+> every recommended answer below ("proceed with your recommendations"), and
+> version one is `@ccllc/coop/direct`:
+>
+> | Slice | State |
+> |---|---|
+> | P0 | `PEER_BOUND` and `SIGNAL` in `packages/coop/src/protocol.ts`; `check-protocol.mjs` holds `Relay.cs`'s list to it and requires its `sig` branch. `PROTOCOL_VERSION` stayed in `coop.ts`: COOP-RELAY's R0 has not landed, and moving it was not needed for this |
+> | P1 | `sig` in both relays, partner only; three conformance scenarios (partner unchanged, never a watcher, nowhere unpaired). The rate-limit scenario was not written: no conformance scenario sends at rate for any type yet |
+> | P2 | `createDirectConnect`, race, as §3. `state` also counts which path delivered the frames (`delivered`), which P4 needs |
+> | P3 | `createFakePeerNetwork`, `Link.route`, `createMatch({ direct })`, sixteen scenarios in `packages/coop-testkit/tests/direct.test.mjs` |
+> | P4 | the sample's `?direct=on\|off\|fail`, played in two browsing contexts on one machine. **Two networks: not yet** |
+> | P5 | the coop, testkit and relay READMEs, INTEGRATION §6 and §8, TROUBLESHOOTING, FEATURES. No GameMaker feature |
+>
+> **One correction to §3.4**, found by scenario 3: a sender seen for the first
+> time is adopted at its first *relay* frame, never a channel frame. With
+> loss on the channel, adopting a channel frame made the relay copies of the
+> frames before it look like duplicates, and the hole was a desync.
+>
+> The rest of this document is the design as written before it was built.
 
 ---
 

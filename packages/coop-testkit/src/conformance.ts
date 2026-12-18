@@ -509,6 +509,62 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: 'a signal reaches the partner unchanged',
+    because:
+      'A direct link between the two players is negotiated through the relay with `sig` (docs/COOP-DIRECT.md). A relay that drops or rewrites it leaves every match on the relay with no error anywhere, which looks exactly like two players behind NATs that cannot meet.',
+    async run(harness, assert) {
+      const { host, guest } = await pair(harness)
+      const frames = [
+        { t: 'sig', kind: 'hello', ok: true },
+        { t: 'sig', kind: 'offer', link: 'l1', sdp: { type: 'offer', sdp: 'v=0' } },
+        { t: 'sig', kind: 'ice', link: 'l1', cand: { candidate: 'candidate:1 1 udp 1 203.0.113.7 5000 typ srflx', sdpMid: '0' } },
+      ]
+      for (const frame of frames) host.send(frame)
+      guest.send({ t: 'sig', kind: 'answer', link: 'l1', sdp: { type: 'answer', sdp: 'v=0' } })
+      await harness.settle()
+      assert.deepEqual(guest.inbox, frames, 'each signal arrives unchanged and in order')
+      assert.deepEqual(types(host), ['sig'], 'and the answer comes back the other way')
+      host.close()
+      guest.close()
+    },
+  },
+  {
+    name: 'a signal never reaches a watcher',
+    because:
+      'A signal carries the players’ addresses, and anybody can watch a public match. Every frame in the pass-through set is copied to watchers; this one must not be, or watching a match would be a way to learn where both players live.',
+    async run(harness, assert) {
+      const match = await watchedMatch(harness, assert)
+      match.host.send({ t: 'sig', kind: 'ice', link: 'l1', cand: { candidate: 'candidate:1 1 udp 1 203.0.113.7 5000 typ srflx' } })
+      match.guest.send({ t: 'sig', kind: 'hello', ok: true })
+      await harness.settle()
+      assert.deepEqual(types(match.guest), ['sig'], 'the partner gets it')
+      assert.deepEqual(types(match.watcher), [], 'the watcher gets nothing')
+      await stillWatching(harness, assert, match)
+      match.host.close()
+      match.guest.close()
+      match.watcher.close()
+    },
+  },
+  {
+    name: 'a signal from an unpaired socket goes nowhere',
+    because:
+      'Only a partner has any business with a signal. A lobby host waiting for a player, or a socket that never joined anything, has nobody to send one to, and a relay that delivered it anywhere would be handing an address to a stranger.',
+    async run(harness, assert) {
+      const lonely = await open(harness)
+      const other = await open(harness)
+      lonely.send({ t: 'host', name: 'h', levelName: 'L', seed: 7, mp: 'tok', v: harness.version })
+      await harness.settle()
+      lonely.inbox.length = 0
+      lonely.send({ t: 'sig', kind: 'hello', ok: true })
+      other.send({ t: 'sig', kind: 'hello', ok: true })
+      await harness.settle()
+      assert.deepEqual(types(lonely), [], 'the host waiting in a lobby hears nothing back')
+      assert.deepEqual(types(other), [], 'and neither does a socket in no game')
+      lonely.close()
+      other.close()
+    },
+  },
+  {
     name: 'ping is answered with the stamp it carried',
     because:
       'That round trip is what sizes the prediction window and the input delay. A pong that lost its stamp leaves every session sizing itself against garbage.',

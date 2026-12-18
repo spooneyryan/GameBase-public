@@ -26,6 +26,8 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { GAMES as GAME_DATA } from "./site-games-data.mjs";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The pages a visitor can play with, in the order the overview page lists them. */
@@ -47,13 +49,17 @@ export const EXAMPLES = [
   ["skins.html", "Skins"],
 ];
 
-/** Things built with this, each at an address of its own. */
-export const GAMES = [
-  ["https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/pinball/", "Pinball Construction Set", "Build a table, then play it"],
-  ["https://victorious-flower-0b12ecd10.7.azurestaticapps.net/games/speegeball/", "Voidcut", "A tiny JezzBall-inspired game"],
-  ["https://wonderful-mushroom-0edd54a0f.7.azurestaticapps.net/", "STARLINE Foundry", "Side-scrolling shooter construction set"],
-  ["https://rustipede.azurewebsites.net/", "Rustipede", "Centipede, in Rust"],
-];
+/**
+ * The games built on GameBase, each with a page of its own on this site
+ * (site/game-<slug>.html, written by scripts/site-games.mjs) and the index of
+ * them all at site/games.html. The menu lists them as [page, name, blurb]; the
+ * entries themselves, and everything a game page says, are in
+ * scripts/site-games-data.mjs.
+ */
+export const GAMES = GAME_DATA.map((game) => [`game-${game.slug}.html`, game.name, game.blurb]);
+
+/** The games index, first in the Games menu. */
+export const GAMES_INDEX = "games.html";
 
 /**
  * Where the site sends a reader for the source: the public copy on GitHub,
@@ -104,6 +110,7 @@ const here = (current, href) => (current === href || (current === "docs" && href
 export function topNav({ prefix = "", current = "", indent = "  " } = {}) {
   const to = link(prefix, current);
   const inExamples = EXAMPLES.some(([href]) => href === current);
+  const inGames = current === GAMES_INDEX || GAMES.some(([href]) => href === current);
   const lines = [];
   const a = (href, label) => `<a href="${to(href)}"${here(current, href)}>${label}</a>`;
   lines.push("<nav>");
@@ -116,11 +123,12 @@ export function topNav({ prefix = "", current = "", indent = "  " } = {}) {
   for (const [href, label] of EXAMPLES) lines.push(`      ${a(href, label)}`);
   lines.push("    </div>");
   lines.push("  </details>");
-  lines.push('  <details class="nav-menu games-menu">');
+  lines.push(`  <details class="nav-menu games-menu"${inGames ? ' data-current=""' : ""}>`);
   lines.push("    <summary>Games</summary>");
   lines.push('    <div class="nav-menu-panel">');
+  lines.push(`      <a class="games-all" href="${to(GAMES_INDEX)}"${here(current, GAMES_INDEX)}><strong>All games</strong><em>Every game built on GameBase, and what each one uses</em></a>`);
   for (const [href, name, blurb] of GAMES) {
-    lines.push(`      <a href="${href}" target="_blank" rel="noopener"><strong>${name}</strong><em>${blurb}</em></a>`);
+    lines.push(`      <a href="${to(href)}"${here(current, href)}><strong>${name}</strong><em>${blurb}</em></a>`);
   }
   lines.push("    </div>");
   lines.push("  </details>");

@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rustipede — built on GameBase</title>
+<meta name="description" content="The 1981 arcade classic, with internet co-op, editors and replays. Rustipede is built on GameBase: see the features it uses and how.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+/* Replays the last chosen skin's resolved custom properties BEFORE first paint.
+   assets/skins.js is a deferred module -- it cannot run this early -- so without
+   this, a saved light skin renders dark and then flips. Nothing here knows any
+   colour: it replays a cache that module wrote from the package, and that module
+   overwrites it a moment later from the real palette. */
+try {
+  var s = JSON.parse(localStorage.getItem("gamebase.site.skin.css") || "null");
+  if (s) for (var k in s) document.documentElement.style.setProperty(k, s[k]);
+} catch (e) { /* private mode, or a cache written by an older build */ }
+</script>
+</head>
+<body>
+<!-- Written by scripts/site-games.mjs from scripts/site-games-data.mjs. Edit those, not this. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="assets/logo.svg" alt="" width="30" height="30">
+    <span>Game<em>Base</em></span>
+  </a>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="gamemaker.html">Start a game</a>
+    <a href="arcade.html">Features</a>
+    <details class="nav-menu">
+      <summary>Examples</summary>
+      <div class="nav-menu-panel">
+        <a href="runnjump.html">2D platformer</a>
+        <a href="playground.html">Scrolling shooter</a>
+        <a href="cannon.html">Cannon siege</a>
+        <a href="maze.html">Maze bomber</a>
+        <a href="topdown.html">Top-down action</a>
+        <a href="wheels.html">Rover and stunt bike</a>
+        <a href="racing.html">RC and tabletop racing</a>
+        <a href="studio.html">Sprite studio</a>
+        <a href="shell.html">Construction-set shell</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="rollback.html">Multiplayer lab</a>
+        <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu games-menu" data-current="">
+      <summary>Games</summary>
+      <div class="nav-menu-panel">
+        <a class="games-all" href="games.html"><strong>All games</strong><em>Every game built on GameBase, and what each one uses</em></a>
+        <a href="game-burrow-brawl.html"><strong>Burrow Brawl</strong><em>Mole clans, a crumbling hill, online play</em></a>
+        <a href="game-carnage.html"><strong>Carnage</strong><em>Armed cars on a huge arena, online or split screen</em></a>
+        <a href="game-rustipede.html" aria-current="page"><strong>Rustipede</strong><em>A Centipede port with internet co-op and editors</em></a>
+        <a href="game-starline.html"><strong>STARLINE Foundry</strong><em>Shooter construction set</em></a>
+        <a href="game-pinball.html"><strong>Pinball Construction Set</strong><em>Build a pinball table, then play it</em></a>
+        <a href="game-voidcut.html"><strong>Voidcut</strong><em>A tiny territory-cutting puzzle</em></a>
+        <a href="game-platformer.html"><strong>Platformer Construction Set</strong><em>Paint a level, press Play, share it</em></a>
+        <a href="game-racer.html"><strong>Racer Construction Set</strong><em>Draw a track, race it, share the link</em></a>
+        <a href="game-circle-panic.html"><strong>Circle Panic</strong><em>Two-player bubble splitting, online or on one keyboard</em></a>
+      </div>
+    </details>
+    <a href="coop.html">Multiplayer</a>
+    <a href="docs/">Guides</a>
+  </nav>
+  <div id="skin-picker"></div>
+</header>
+
+<main id="main" class="games">
+
+  <section class="hero game-hero">
+    <div class="wrap game-hero-grid">
+      <div>
+        <p class="eyebrow">Fixed shooter · built on GameBase</p>
+        <h1>Rustipede</h1>
+        <p class="lede">The 1981 arcade classic, with internet co-op, editors and replays.</p>
+        <p>Rustipede began as a Rust take on the 1981 arcade game Centipede and was ported to TypeScript on GameBase. Spider, flea, scorpion and saucer join the centipede, with power-up coins and a set of tuning sliders.</p>
+        <p>On GameBase it gained internet co-op with two blasters on one field, a mushroom-field editor with share links, editable sprites and sounds, replays and skins.</p>
+        <div class="cta">
+          <a class="btn" href="https://rustipede.azurewebsites.net/" target="_blank" rel="noopener">Play Rustipede &rarr;</a>
+          <a class="btn ghost" href="https://github.com/spooneyryan/Centipede">Source on GitHub &rarr;</a>
+          <a class="btn ghost" href="#gamebase">What it uses &darr;</a>
+        </div>
+        <ul class="chips">
+          <li>1 player, or 2 in internet co-op</li>
+          <li>Online co-op</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="assets/games/rustipede-1.webp" alt="Rustipede in play: a green centipede winding through pink mushrooms, a spider near the bottom and the player's blaster" width="1280" height="720" fetchpriority="high">
+      </figure>
+    </div>
+  </section>
+
+  <section id="highlights">
+    <div class="wrap">
+      <p class="eyebrow">Why play it</p>
+      <h2>What Rustipede does</h2>
+      <div class="grid three">
+        <div class="card">
+          <h3>Internet co-op</h3>
+          <p>Two blasters share one field, matched in a lobby; only inputs travel over the wire.</p>
+        </div>
+        <div class="card">
+          <h3>Level editor</h3>
+          <p>Paint a mushroom field, playtest it, host it as a co-op match, or share it as a link.</p>
+        </div>
+        <div class="card">
+          <h3>Editable sprites and sounds</h3>
+          <p>Redraw the mushroom, the centipede and the blasters, and edit every sound effect as a synth document.</p>
+        </div>
+        <div class="card">
+          <h3>Replays and skins</h3>
+          <p>Save the last run as a small ghost, and re-skin the page with built-in, hue-derived or imported skins.</p>
+        </div>
+        <div class="card">
+          <h3>The whole bestiary</h3>
+          <p>Spider, flea, scorpion and saucer, plus power-up coins such as rapid fire, curve gun, shield and extra life.</p>
+        </div>
+        <div class="card">
+          <h3>Tuning sliders</h3>
+          <p>Fire rate, speeds, mushroom toughness, lives and more; in co-op the host's tuning wins.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="gamebase">
+    <div class="wrap">
+      <p class="eyebrow">GameBase inside</p>
+      <h2>14 GameBase features, from 4 packages</h2>
+      <p class="lede">
+        Rustipede uses <code>@ccllc/arcade</code>, <code>@ccllc/coop</code>, <code>@ccllc/studio</code> and <code>CCLLC.Coop.Relay</code>, drawing on 7 of the arcade engine's layers.
+        Built by hand, not by GameMaker. It aliases the GameBase packages by path to a GameBase checkout, and its server references the relay project.
+      </p>
+      <div class="tablewrap">
+        <table class="feature-table">
+          <thead><tr><th>Feature</th><th>Package</th><th>Called</th><th>What it does in Rustipede</th></tr></thead>
+          <tbody>
+            <tr class="pkg-coop"><th scope="row">Online session with rollback</th><td><span class="pkg-dot"></span><code>@ccllc/coop</code></td><td><code>createCoop</code></td><td>Two-player internet co-op with lobby, pause, rematch and a desync alarm.</td></tr>
+            <tr class="pkg-relay"><th scope="row">Relay</th><td><span class="pkg-dot"></span><code>CCLLC.Coop.Relay</code></td><td><code>Relay.Run</code></td><td>The whole server is a static-file host plus one WebSocket endpoint handed to the relay.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Frame loop</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createLoop</code></td><td>Drives frames while the co-op session, or a solo accumulator, owns simulation time.</td></tr>
+            <tr class="pkg-studio"><th scope="row">Studio editors</th><td><span class="pkg-dot"></span><code>@ccllc/studio</code></td><td><code>SpriteStudio, SfxStudio, drawSpriteAsset</code></td><td>React editors mounted on demand to redraw sprites and edit sounds; the renderer draws the overrides.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Sound effects</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/sfx</code></td><td><code>createSfxPlayer, createSfxPreset, normalizeSfx, samplesToWav</code></td><td>Every effect is an editable synth definition, and the same module's WAV encoder renders the music.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Music</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createMusic</code></td><td>Three synthesized loops, crossfaded per level; the game ships no audio files.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Documents and shelves</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>defineFormat, defineLibrary, createDocumentSession</code></td><td>Levels, replays, sprites and sounds as validated documents on shelves, with share links.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Editor toolkit</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/editor</code></td><td><code>createKeymap; core: createHistory</code></td><td>The mushroom-field designer's shortcuts, help line and undo history.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Settings</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>defineSettings, resolveStorage</code></td><td>One schema for sound, controls, skins, telemetry opt-in and the tuning sliders.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Input, display, lifecycle</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/platform</code></td><td><code>createInput, createDisplay, createLifecycle, createPresentation</code></td><td>Keys and pads, a letterboxed canvas, pause on hide, and full screen.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Skins</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/skin</code></td><td><code>builtInSkins, deriveSkinFromHue, parseSkinFile, useSkin</code></td><td>Built-in, hue-derived or imported skins for the page and canvas.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Performance and pacing</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/core</code></td><td><code>createPerformanceMonitor, createPacingMonitor</code></td><td>The FPS counter, and shedding glow on a machine below its own frame rate.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Motion interpolation</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/render</code></td><td><code>createMotionInterpolator</code></td><td>Smooth movement between simulation ticks on high-refresh displays.</td></tr>
+            <tr class="pkg-arcade"><th scope="row">Telemetry</th><td><span class="pkg-dot"></span><code>@ccllc/arcade/telemetry</code></td><td><code>createTelemetry</code></td><td>Opt-in and off by default; reports co-op events to an endpoint.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="wrap">
+      <p class="eyebrow">Architecture</p>
+      <h2>Where each piece plugs in</h2>
+      <p class="lede">
+        Each row is one part of Rustipede, with the GameBase calls it makes,
+        coloured by the package they come from.
+      </p>
+      <figure class="arch-figure">
+        <ul class="pkg-legend">
+          <li class="pkg-arcade"><code>@ccllc/arcade</code> the arcade engine</li>
+          <li class="pkg-coop"><code>@ccllc/coop</code> two-player online play</li>
+          <li class="pkg-studio"><code>@ccllc/studio</code> the creative tools</li>
+          <li class="pkg-relay"><code>CCLLC.Coop.Relay</code> the .NET relay</li>
+        </ul>
+        <svg class="arch" viewBox="0 0 960 606" role="img" aria-labelledby="arch-title-rustipede">
+          <title id="arch-title-rustipede">Rustipede's parts and the GameBase calls each one makes</title>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="15" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="42">Boot and loop</text>
+            <text class="arch-path" x="16" y="62">src/main.ts</text>
+            <text class="arch-does" x="16" y="80">Wires every module together</text>
+            <path class="arch-link pkg-arcade" d="M 300 53 C 340 53, 340 15, 380 15"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="0" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="20">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="20">createLoop, defineSettings</text>
+            <path class="arch-link pkg-arcade" d="M 300 53 C 340 53, 340 53, 380 53"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="38" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="58">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="58">createDisplay, createInput, createLifecycle</text>
+            <path class="arch-link pkg-arcade" d="M 300 53 C 340 53, 340 91, 380 91"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="76" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="96">@ccllc/arcade/skin</text>
+            <text class="arch-fns" x="580" y="96">useSkin, deriveSkinFromHue</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="124" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="151">Co-op</text>
+            <text class="arch-path" x="16" y="171">src/main.ts, server/</text>
+            <text class="arch-does" x="16" y="189">Two players, lockstep and rollback</text>
+            <path class="arch-link pkg-coop" d="M 300 162 C 340 162, 340 143, 380 143"/>
+            <rect class="arch-chip pkg-coop" x="380" y="128" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-coop" x="392" y="148">@ccllc/coop</text>
+            <text class="arch-fns" x="580" y="148">createCoop</text>
+            <path class="arch-link pkg-relay" d="M 300 162 C 340 162, 340 181, 380 181"/>
+            <rect class="arch-chip pkg-relay" x="380" y="166" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-relay" x="392" y="186">CCLLC.Coop.Relay</text>
+            <text class="arch-fns" x="580" y="186">Relay.Run</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="218" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="245">Level editor</text>
+            <text class="arch-path" x="16" y="265">src/editor.ts, src/levels.ts</text>
+            <text class="arch-does" x="16" y="283">Field designer and shelf</text>
+            <path class="arch-link pkg-arcade" d="M 300 256 C 340 256, 340 237, 380 237"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="222" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="242">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="242">createDocumentSession, createHistory</text>
+            <path class="arch-link pkg-arcade" d="M 300 256 C 340 256, 340 275, 380 275"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="260" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="280">@ccllc/arcade/editor</text>
+            <text class="arch-fns" x="580" y="280">createKeymap</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="312" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="339">Sprites</text>
+            <text class="arch-path" x="16" y="359">src/sprites.ts, src/render.ts</text>
+            <text class="arch-does" x="16" y="377">Editable art overrides</text>
+            <path class="arch-link pkg-studio" d="M 300 350 C 340 350, 340 331, 380 331"/>
+            <rect class="arch-chip pkg-studio" x="380" y="316" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="336">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="336">SpriteStudio, drawSpriteAsset</text>
+            <path class="arch-link pkg-arcade" d="M 300 350 C 340 350, 340 369, 380 369"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="354" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="374">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="374">defineFormat, defineLibrary</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="421" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="448">Sound and music</text>
+            <text class="arch-path" x="16" y="468">src/sounds.ts, src/music.ts</text>
+            <text class="arch-does" x="16" y="486">Synth effects, chiptune loops</text>
+            <path class="arch-link pkg-arcade" d="M 300 459 C 340 459, 340 421, 380 421"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="406" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="426">@ccllc/arcade/sfx</text>
+            <text class="arch-fns" x="580" y="426">createSfxPlayer, samplesToWav</text>
+            <path class="arch-link pkg-arcade" d="M 300 459 C 340 459, 340 459, 380 459"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="444" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="464">@ccllc/arcade/platform</text>
+            <text class="arch-fns" x="580" y="464">createMusic</text>
+            <path class="arch-link pkg-studio" d="M 300 459 C 340 459, 340 497, 380 497"/>
+            <rect class="arch-chip pkg-studio" x="380" y="482" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-studio" x="392" y="502">@ccllc/studio</text>
+            <text class="arch-fns" x="580" y="502">SfxStudio</text>
+          </g>
+          <g class="arch-row">
+            <rect class="arch-box" x="0" y="530" width="300" height="76" rx="8"/>
+            <text class="arch-name" x="16" y="557">Replays</text>
+            <text class="arch-path" x="16" y="577">src/replay.ts</text>
+            <text class="arch-does" x="16" y="595">Seed and inputs, saved as ghosts</text>
+            <path class="arch-link pkg-arcade" d="M 300 568 C 340 568, 340 568, 380 568"/>
+            <rect class="arch-chip pkg-arcade" x="380" y="553" width="580" height="30" rx="6"/>
+            <text class="arch-pkg pkg-arcade" x="392" y="573">@ccllc/arcade/core</text>
+            <text class="arch-fns" x="580" y="573">defineFormat, defineLibrary</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <section id="usage">
+    <div class="wrap">
+      <p class="eyebrow">How it is used</p>
+      <h2>A closer look</h2>
+      <div class="usage">
+        <div class="usage-item">
+          <h3>Co-op by supplying hooks</h3>
+          <p>createCoop is given the game's own deterministic simulation through hooks to read input, step, snapshot, restore and fingerprint. Input is packed into one integer per player per tick, so even mouse play stays deterministic.</p>
+          <pre><code>const coop = createCoop&lt;Input&gt;({
+  url: wsUrl,
+  token: COOP_TOKEN,
+  tps: TPS,
+  hooks: {
+    localInput: () =&gt; localInput(),
+    isFinished: () =&gt; game.over,
+    step: (inputs) =&gt; { /* ... */ },</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>A relay in a few lines</h3>
+          <p>The ASP.NET host serves the built game and hands each WebSocket to GameBase's relay, which holds no game state and simulates nothing.</p>
+          <pre><code>app.Map(&quot;/ws/mp&quot;, async ctx =&gt;
+{
+    if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
+    using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
+    await Relay.Run(socket);
+});</code></pre>
+        </div>
+        <div class="usage-item">
+          <h3>Proof that co-op stays in sync</h3>
+          <p>A headless check runs two complete co-op clients over a simulated slow link and compares them with one machine holding both inputs. The client gets a fake socket through createCoop's connect option.</p>
+        </div>
+        <div class="usage-item">
+          <h3>Music from the sound encoder</h3>
+          <p>Three tracker-style loops are rendered to WAV at start-up with the sound module's encoder and handed to createMusic, which crossfades them per level.</p>
+          <pre><code>const wav = samplesToWav(render(tune), RATE);</code></pre>
+        </div>
+      </div>
+      <div class="note">
+        <strong>What it leaves out.</strong> It keeps its own random generator, fingerprint, snapshots and replay format, so it does not use the coop determinism kit, the co-op test kit or arcade's input log. It uses no genre pack beyond the sprite asset types.
+        GameBase is modular: a game takes the pieces it needs and nothing else.
+      </div>
+    </div>
+  </section>
+
+  <section class="final-cta">
+    <div class="wrap">
+      <h2>Make a game like this</h2>
+      <p class="lede">
+        Start from a running project with the same pieces Rustipede uses,
+        or add one of them to a game you already have.
+      </p>
+      <div class="cta">
+        <a class="btn" href="gamemaker.html">Start with GameMaker &rarr;</a>
+        <a class="btn ghost" href="games.html">More games &rarr;</a>
+        <a class="btn ghost" href="arcade.html">All the features &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameBase <span data-gb-version>2.0.4</span> — a practical foundation for browser games.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="gamemaker.html">Start a game</a>
+      <a href="arcade.html">Features</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="coop.html">Multiplayer</a>
+      <a href="docs/">Guides</a>
+      <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script type="module" src="assets/skins.js"></script>
+</body>
+</html>

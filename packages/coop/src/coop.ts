@@ -1972,3 +1972,4 @@ export { DESYNC_REPORT_FORMAT, MATCH_RECORDING_FORMAT, RECORDING_VERSION } from 
 // used beside a session.
 export type { SettledEvents, SettledEventsOptions } from './settled.js'
 export { createSettledEvents } from './settled.js'
+export { PEER_BOUND, SIGNAL, type PeerBoundType } from './protocol.js'

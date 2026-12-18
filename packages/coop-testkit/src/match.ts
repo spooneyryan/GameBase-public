@@ -26,8 +26,28 @@ import {
   type SpectatorEvents,
   type SpectatorHooks,
 } from '@ccllc/coop/spectate'
+import { createDirectConnect, type DirectConnect, type DirectState } from '@ccllc/coop/direct'
 import { Link, type LinkConditions } from './link.js'
+import { createFakePeerNetwork, type FakePeerNetwork, type FakePeerOptions } from './peer.js'
 import { createFakeRelay, type FakeRelay } from './relay.js'
+
+/**
+ * Play the match over `@ccllc/coop/direct` as well as the relay. The direct
+ * path is a second route on the same link, with its own conditions.
+ */
+export interface MatchDirectOptions {
+  /** The direct route's latency, jitter, loss and ordering. Default: 10 ms, ordered. */
+  route?: LinkConditions
+  /** How ICE behaves: see FakePeerOptions. */
+  ice?: FakePeerOptions['ice']
+  slowMs?: number
+  /** Whether each player consents. Default: both. */
+  consent?: readonly [boolean, boolean]
+  /** Which seats use the direct transport at all. Default: both. */
+  seats?: readonly [boolean, boolean]
+  /** Run the relay as one from before `sig` existed. */
+  legacyRelay?: boolean
+}
 
 export interface MatchOptions<TInput> {
   /** Builds the hooks for one seat. Called once per seat, with 0 then 1. */
@@ -46,6 +66,8 @@ export interface MatchOptions<TInput> {
   /** Turn the client-side reconnect off, for testing that a session opts out. */
   resume?: boolean
   on?: (seat: number, event: MatchEvent) => void
+  /** Add a direct link between the two players: see MatchDirectOptions. */
+  direct?: MatchDirectOptions
 }
 
 export type MatchEvent =
@@ -105,6 +127,10 @@ export interface Match {
   watch(hooks: SpectatorHooks<unknown>, on?: SpectatorEvents): Spectator
   /** Change the link mid-match. */
   reshape(conditions: LinkConditions): void
+  /** Each seat's direct transport state, or null for a seat without one. */
+  readonly direct: readonly [DirectState | null, DirectState | null]
+  /** The fake peer network, when `direct` was given. */
+  readonly peers: FakePeerNetwork | null
   dispose(): void
 }
 
@@ -114,7 +140,14 @@ export interface Match {
  */
 export function createMatch<TInput>(options: MatchOptions<TInput>): Match {
   const link = new Link(options.link ?? {})
-  const relay = createFakeRelay(link, options.resumeWindowMs ?? 30_000)
+  const relay = createFakeRelay(link, options.resumeWindowMs ?? 30_000, {
+    legacy: options.direct?.legacyRelay ?? false,
+  })
+  const direct = options.direct
+  if (direct) link.route('direct', { latencyMs: 10, ...direct.route })
+  const peers = direct
+    ? createFakePeerNetwork(link, 'direct', { ice: direct.ice ?? 'ok', slowMs: direct.slowMs })
+    : null
   const token = options.token ?? 'testkit'
   const desyncs: Array<{ seat: number; tick: number; detail: string }> = []
   const started = [false, false]
@@ -157,6 +190,20 @@ export function createMatch<TInput>(options: MatchOptions<TInput>): Match {
     }
   }
 
+  const transports: [DirectConnect | null, DirectConnect | null] = [null, null]
+  if (direct && peers) {
+    for (const seat of [0, 1] as const) {
+      if (!(direct.seats?.[seat] ?? true)) continue
+      transports[seat] = createDirectConnect({
+        iceServers: [],
+        consent: () => direct.consent?.[seat] ?? true,
+        open: connectFor(seat),
+        peerConnection: peers.peerConnection,
+        now: () => link.now,
+      })
+    }
+  }
+
   const make = (seat: number): CoopSession =>
     createCoop<TInput>({
       url: `ws://testkit/seat-${seat}`,
@@ -173,7 +220,7 @@ export function createMatch<TInput>(options: MatchOptions<TInput>): Match {
       // every tick and the two runs diverge, which reads as a netcode bug and
       // is not one.
       now: () => link.now,
-      connect: connectFor(seat),
+      connect: transports[seat] ?? connectFor(seat),
       hooks: options.hooks(seat),
       on: {
         started: () => { started[seat] = true },
@@ -311,6 +358,10 @@ export function createMatch<TInput>(options: MatchOptions<TInput>): Match {
     reshape(conditions) {
       link.reshape(conditions)
     },
+    get direct() {
+      return [transports[0]?.state ?? null, transports[1]?.state ?? null] as const
+    },
+    peers,
     dispose() {
       for (const watcher of watchers) watcher.dispose()
       host.dispose()

@@ -368,11 +368,12 @@ ordered procedure.
 
 | Import | Names | What it does | Read |
 |---|---|---|---|
-| `@ccllc/coop` | `createCoop`, `createSettledEvents`, `PROTOCOL_VERSION`, `MATCH_RECORDING_FORMAT`, `RECORDING_VERSION`, `DESYNC_REPORT_FORMAT` | The two-player session: lockstep with rollback — immediate local input, snapshot, prediction, rewind and re-simulation — over the relay, with desync detection and match recording; and the ledger that plays what `step` reported once its tick has settled. | [packages/coop/README.md](../packages/coop/README.md) |
+| `@ccllc/coop` | `createCoop`, `createSettledEvents`, `PROTOCOL_VERSION`, `PEER_BOUND`, `SIGNAL`, `MATCH_RECORDING_FORMAT`, `RECORDING_VERSION`, `DESYNC_REPORT_FORMAT` | The two-player session: lockstep with rollback — immediate local input, snapshot, prediction, rewind and re-simulation — over the relay, with desync detection and match recording; the ledger that plays what `step` reported once its tick has settled; and the list of message types the relay passes between players. | [packages/coop/README.md](../packages/coop/README.md) |
+| `@ccllc/coop/direct` | `createDirectConnect` | The session's frames over a WebRTC data channel between the two browsers as well as the relay, the first copy to arrive played. Consent before any address is shared; the relay is the fallback. Not yet proven across two real networks. | [direct](../packages/coop/README.md#ccllccoopdirect), [COOP-DIRECT.md](COOP-DIRECT.md) |
 | `@ccllc/coop/determinism` | `seedRandom`, `mintSeed`, `nextRandom`, `nextInt`, `nextRange`, `nextPick`, `fingerprintOf`, `mixInt`, `mixFloat`, `FINGERPRINT_SEED`, `packBits`, `bitAt`, `quantize`, `dequantize`, `coopUrl` | The kit a deterministic simulation is written with: seeded randomness, state fingerprints, input packing, quantization, and a WebSocket URL that survives a sub-path deployment. | [determinism kit](../packages/coop/README.md#ccllccoopdeterminism), [DETERMINISM.md](DETERMINISM.md) |
 | `@ccllc/coop/replay` | `replayMatch`, `firstDivergence`, `seatStreams` | Reproduce a recorded match from its input streams, and find the first tick where two runs differ. | [replay](../packages/coop/README.md#ccllccoopreplay) |
 | `@ccllc/coop/spectate` | `createSpectator` | A read-only third client that runs the same simulation from both input streams. | [spectate](../packages/coop/README.md#ccllccoopspectate) |
-| `@ccllc/coop-testkit` | `createMatch`, `createFakeRelay`, `Link`, `expectHealthy`, `SCENARIOS`, `TESTKIT_PROTOCOL_VERSION` | Two real sessions over a fake relay and links with latency, jitter, loss and reordering; one assertion that the match stayed in sync; and the protocol scenarios any relay must pass. | [packages/coop-testkit/README.md](../packages/coop-testkit/README.md) |
+| `@ccllc/coop-testkit` | `createMatch`, `createFakeRelay`, `createFakePeerNetwork`, `Link`, `expectHealthy`, `SCENARIOS`, `TESTKIT_PROTOCOL_VERSION` | Two real sessions over a fake relay and links with latency, jitter, loss and reordering, and a direct route with a fake peer connection beside it; one assertion that the match stayed in sync; and the protocol scenarios any relay must pass. | [packages/coop-testkit/README.md](../packages/coop-testkit/README.md) |
 | `CCLLC.Coop.Relay` | `Relay.Run`, `Relay.Stats`, `Relay.LobbyLifetime`, `Relay.MaxMessagesPerSecond`, `Relay.ResumeWindow`, `Relay.Log`, `Relay.ProtocolVersion` | The lobby and relay: hosting, listing, private codes, pairing, forwarding, a rate limit, and a window in which a dropped player may resume. | [packages/relay/README.md](../packages/relay/README.md) |
 
 Replay and spectating have no page. [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
@@ -464,6 +465,16 @@ Authoring needs the first.
 | [site/hud.html](../site/hud.html) | The HUD designer. |
 | [site/rollback.html](../site/rollback.html) | The multiplayer lab: two clients, one bad link. |
 | [site/skins.html](../site/skins.html) | The skin gallery, and a skin file to import or export. |
+| [site/games.html](../site/games.html) | Games built on GameBase, each with a page of its own. |
+| [site/game-burrow-brawl.html](../site/game-burrow-brawl.html) | Burrow Brawl, a game built on GameBase. |
+| [site/game-carnage.html](../site/game-carnage.html) | Carnage, a game built on GameBase. |
+| [site/game-circle-panic.html](../site/game-circle-panic.html) | Circle Panic, a game built on GameBase. |
+| [site/game-pinball.html](../site/game-pinball.html) | Pinball Construction Set, a game built on GameBase. |
+| [site/game-platformer.html](../site/game-platformer.html) | Platformer Construction Set, a game built on GameBase. |
+| [site/game-racer.html](../site/game-racer.html) | Racer Construction Set, a game built on GameBase. |
+| [site/game-rustipede.html](../site/game-rustipede.html) | Rustipede, a game built on GameBase. |
+| [site/game-starline.html](../site/game-starline.html) | STARLINE Foundry, a game built on GameBase. |
+| [site/game-voidcut.html](../site/game-voidcut.html) | Voidcut, a game built on GameBase. |
 
 The guides beside this one are listed in [the map](README.md).
 
