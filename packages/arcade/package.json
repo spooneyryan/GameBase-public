@@ -1,6 +1,6 @@
 {
   "name": "@ccllc/arcade",
-  "version": "2.0.56",
+  "version": "2.0.57",
   "description": "Shared runtime for the Chris and Ryan browser games: settings, frame pacing, document formats, skinning, telemetry.",
   "keywords": [
     "game",
@@ -64,6 +64,8 @@
     "./hud": "./hud/index.js",
     "./hud/*": "./hud/*.js",
     "./telemetry": "./telemetry/index.js",
+    "./view3d": "./view3d/index.js",
+    "./view3d/*": "./view3d/*.js",
     "./net": "./net/index.js",
     "./net/*": "./net/*.js",
     "./desktop/*": "./desktop/*",
@@ -92,6 +94,7 @@
     "hud",
     "telemetry",
     "net",
+    "view3d",
     "desktop",
     "index.js",
     "index.d.ts",

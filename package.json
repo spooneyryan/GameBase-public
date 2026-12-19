@@ -65,11 +65,13 @@
     "test:npm": "npm run test --workspaces --if-present && npm run test:site && npm run test:public && npm run test:features && npm run test:determinism && npm run test:coop-settled && npm run test:telemetry && npm run test:scaffold && npm run test:builder && npm run test:maze-coop && npm run test:topdown-coop && npm run test:racing-coop",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
-  "//devDependencies": "react, react-dom and esbuild exist for scripts/build-studio-demo.mjs, which bundles the live editor demo on site/studio.html, and react-dom/server also renders the studio's DocumentBar and OpenDialog to markup in packages/studio/tests/document-chrome.test.mjs. Nothing published depends on them -- @ccllc/studio peer-depends on the HOST'S React and ships none -- and nothing else on the site may grow a dependency on them without a conversation first, because a docs site that needs an install step before it can be read is a docs site nobody reads.",
+  "//devDependencies": "react, react-dom and esbuild exist for scripts/build-studio-demo.mjs, which bundles the live editor demo on site/studio.html, and react-dom/server also renders the studio's DocumentBar and OpenDialog to markup in packages/studio/tests/document-chrome.test.mjs. Nothing published depends on them -- @ccllc/studio peer-depends on the HOST'S React and ships none -- and nothing else on the site may grow a dependency on them without a conversation first, because a docs site that needs an install step before it can be read is a docs site nobody reads. three and @types/three are for packages/arcade/view3d alone: its tests build cars with three in node, and its declarations name three's types. The package itself never imports three -- a game hands it in -- so it still ships with no dependencies.",
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "esbuild": "^0.24.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "three": "^0.187.0",
     "typescript": "^5.6.3"
   }
 }

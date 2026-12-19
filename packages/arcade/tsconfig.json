@@ -29,6 +29,6 @@
     "strict": false,
     "skipLibCheck": false
   },
-  "include": ["index.js", "index.d.ts", "core", "editor", "sprite", "patterns", "physics", "burst", "cannon", "maze", "topdown", "runnjump", "wheels", "racing", "platform", "render", "shmup", "skin", "hud", "telemetry", "net"],
+  "include": ["index.js", "index.d.ts", "core", "editor", "sprite", "patterns", "physics", "burst", "cannon", "maze", "topdown", "runnjump", "wheels", "racing", "platform", "render", "shmup", "skin", "hud", "telemetry", "net", "view3d"],
   "exclude": ["tests", "desktop", "node_modules"]
 }

@@ -199,6 +199,22 @@ nothing here touches the DOM, React or a canvas.
 Runs at: [shell.html](../site/shell.html). Read: [editor](../packages/arcade/README.md#editor)
 and [SHELL.md](SHELL.md).
 
+### 3D views — `@ccllc/arcade/view3d`
+
+A top-down game seen from a car, on the same simulation: Carnage's chase and
+cockpit views. three.js is handed in, so the package still depends on nothing.
+
+| Piece | Names | What it does |
+|---|---|---|
+| Cameras | `chaseShot`, `cockpitShot`, `createFollowCamera`, `turnToward`, `projectToView`, `CHASE_DEFAULTS` | Where a camera riding with a car goes, pulled in over walls; one that trails, swings back after a drag, and shakes. Plain numbers. |
+| Meshes | `createMeshBuilder`, `hash`, `rgb` | Flat-shaded triangles as arrays a drawing library takes as they are. |
+| Tile terrain | `buildTileTerrain`, `TILE_STANDS`, `TILE_TERRAIN_DEFAULTS` | A tile grid stood up into mounds, blocks and pits, with a height per tile. |
+| Stage | `createStage3d`, `createBillboards`, `createDecals`, `createGroundPicture`, `createPool`, `gritTexture`, `meshFromData`, `seededStream`, `SUN_DIRECTION` | Sky, sun and one shadow map, blast lamps, particles, ground marks, and a view per rectangle with a projector for the 2D overlay. |
+| Cars | `createCarKit`, `buildSimpleCar`, `carMaterials`, `carRig`, `poseCarModel`, `roundRect` | Cars from boxes, drums and slabs; one ready-made; posed where the simulation has the car. |
+| Racing | `racingTrackMesh`, `createRacingView3d`, `RACING_LAYERS`, `RACING_WALL_3D` (from `@ccllc/arcade/view3d/racing`) | A race from `@ccllc/arcade/racing` in 3D. |
+
+No page. Read: [view3d](../packages/arcade/README.md#view3d) and [VIEW3D.md](VIEW3D.md).
+
 ### Telemetry — `@ccllc/arcade/telemetry`
 
 `createTelemetry`: off unless switched on, collects nothing identifying,

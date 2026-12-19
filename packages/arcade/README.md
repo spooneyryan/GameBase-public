@@ -44,6 +44,7 @@ ones below it.
 | `burst` | `contract` `frames` `draw` `document` | The explosion designer: one document, drawn smooth or as pixel art, baked to a sheet or exported as SVG. New |
 | `telemetry` | `createTelemetry` | New |
 | `net` | `transport` `input-log` | New |
+| `view3d` | `rig` `mesh` `tiles` `stage` `cars` `racing` | Carnage's 3D views: chase and cockpit cameras, a tile map stood up into ground, a three.js stage, cars from parts, and a race from `racing` drawn with all of it. three.js is handed in, so it is still no dependency |
 | `desktop` | `electron-main.cjs` `electron-preload.cjs` | The Electron half of the native bridge `platform/presentation` prefers. CommonJS, loaded by an Electron app, not imported by a page |
 
 ```js
@@ -2385,6 +2386,49 @@ could read before.
 
 `createWebSocketTransport` is the seam for later, with backoff and a send queue.
 `createLoopbackPair` runs both ends in memory.
+
+### `view3d`
+
+A top-down game seen in 3D, from a car: Carnage's chase and cockpit views,
+moved here on 2026-12-19. Presentation only — it reads the game's state and
+writes nothing back, so changing view changes nothing two machines agree on.
+
+**three.js is handed in, never imported.** Every part that draws takes the
+three namespace as its first argument, so this package still depends on
+nothing and a game that never opens a 3D view never loads three:
+
+```js
+const THREE = await import("three");            // its own chunk, on first use
+const { createStage3d } = await import("@ccllc/arcade/view3d");
+const stage = createStage3d(THREE, glCanvas);
+```
+
+- **`rig`**, plain numbers: `chaseShot` (behind and above, pulled in and lifted
+  over anything a `heightAt` says is in the way), `cockpitShot`,
+  `createFollowCamera` (trails the car, a drag that swings back, a knock that
+  shakes, a jump that starts again), `projectToView`.
+- **`mesh`**, plain numbers: `createMeshBuilder` (flat-shaded triangles as four
+  Float32Arrays), `hash`, `rgb`.
+- **`tiles`**, plain numbers: `buildTileTerrain` stands a tile grid up — each
+  code a `floor`, a `mound` (rock that rises and tapers away from its edges,
+  with a rim round the map), a `block` or a `pit` — and gives a height per
+  tile for the chase camera. Carnage's arena, generalized; with Carnage's
+  numbers it gives Carnage's exact triangles.
+- **`stage`**, three.js: `createStage3d` — a sky dome, a sun with one shadow
+  map, lamps kept ready for blasts, billboards for particles (and
+  `billboards.burst` for a `burst` frame), decals for marks on the ground,
+  and `render(views, aim)`, which draws each view into its rectangle of one
+  canvas and returns a projector per view for a 2D canvas over the top.
+  Also `createPool`, `createGroundPicture`, `gritTexture`, `meshFromData`.
+- **`cars`**, three.js: `createCarKit` (boxes, drums, slabs from an outline,
+  wheels that steer and roll, lights, a cabin hidden from its own cockpit),
+  `buildSimpleCar` (a buggy cut to any length and width), `poseCarModel`.
+- **`racing`** (`@ccllc/arcade/view3d/racing`): `racingTrackMesh` (the route as
+  road, verges, kerbs, patches, the line, walls and drops — read off the
+  same samples the solver uses) and `createRacingView3d`, a whole race drawn
+  with the parts above. The Racer Construction Set's 3D views are this.
+
+The guide is [docs/VIEW3D.md](../../docs/VIEW3D.md).
 
 ## Consuming it from a game
 
