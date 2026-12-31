@@ -262,7 +262,11 @@ completely.
 8. **Transport verbs are fixed words.** `Import…` opens a file **as a new
    document** (never overwriting the current one unasked); `Export` downloads
    the document's JSON, one word, one implementation (`core/document`'s
-   `download`); format-specific exports say the format (`Export WAV`);
+   `download`); format-specific exports say the format (`Export player`).
+   A modal designer with more than one way out puts them all in one
+   `Export` menu instead — the document's own format first, each line
+   with its extension and a sentence saying what the file is for — which
+   is what the sound and music designers do since 2026-12-28;
    `Share link` copies a URL and says so. Never `Download` here and `Export`
    there, never a bare `⬇`, and never `Export` meaning two different
    formats in two products.
@@ -294,7 +298,7 @@ completely.
 | Destroy | `Delete` (in the picker) | — | remove + undo toast | via undo, or a named modal |
 | File in | `Import…` | — | parse → opens as a **new** document | — |
 | File out | `Export` | — | `format.download` JSON | — |
-| Format out | `Export WAV` / `Export PNG` | — | named by format | — |
+| Format out | a line of the `Export` menu, or `Export PNG` where there is no menu | — | named by format | — |
 | Link | `Share link` | — | copy + "Copied link" | — |
 | Leave modal, keep | `Save` (or `Done` if auto-commit) | `Ctrl+S` | — | — |
 | Leave modal, discard | `Cancel` | `Escape` | — | if dirty |

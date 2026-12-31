@@ -38,7 +38,7 @@ test("loads package identity and version from the repository manifests", () => {
 });
 
 test("every selectable feature has one recipe and one demo owner", () => {
-  assert.equal(catalog.features.length, 35);
+  assert.equal(catalog.features.length, 38);
   assert.equal(new Set(catalog.features.map((item) => item.recipe.id)).size, catalog.features.length);
   assert.equal(new Set(catalog.features.map((item) => item.demo.id)).size, catalog.features.length);
   assert.ok(catalog.features.every((item) => item.recipe.status === "available"));
@@ -79,7 +79,7 @@ test("co-op selects the client, relay, and testkit in distinct roles", () => {
 
 test("the report is generated from the validated catalog", () => {
   const report = renderCatalogReport(catalog);
-  assert.match(report, /5 packages · 35 selectable features/);
+  assert.match(report, /5 packages · 38 selectable features/);
   // The version comes from the manifests, so the expectation does too — a
   // literal here broke the first time the post-release bump ran.
   const version = catalog.packages[0].version.replaceAll(".", "\\.");
@@ -98,6 +98,33 @@ test("background music raises the arcade dependency floor to its first shipping 
   for (const id of ["audio.user-gesture", "music.assets", "music.contract"]) {
     assert.ok(selected.caveats.includes(id), id + " must travel with the music feature");
   }
+});
+
+test("designed music raises the arcade floor, and its designer raises the studio floor with it", () => {
+  const engine = feature("arcade.song");
+  assert.deepEqual(engine.packages, [{ id: "npm:@ccllc/arcade", role: "runtime", minVersion: "2.0.58" }]);
+  assert.ok(engine.supportedShells.includes("plain-esm"), "the engine is plain modules");
+  assert.ok(engine.caveats.includes("song.contract"));
+  const designer = feature("studio.music");
+  assert.deepEqual(designer.packages, [
+    { id: "npm:@ccllc/studio", role: "runtime", minVersion: "2.0.58" },
+    { id: "npm:@ccllc/arcade", role: "runtime", minVersion: "2.0.58" },
+  ]);
+  assert.ok(designer.requires.includes("feature:arcade.song"));
+  assert.deepEqual(designer.supportedShells, ["vite-ts"]);
+  for (const id of ["song.contract", "midi.browser", "audio.user-gesture"]) {
+    assert.ok(designer.caveats.includes(id), id);
+    assert.ok(catalog.caveats.some((item) => item.id === id), id + " is defined");
+  }
+});
+
+test("the MIDI file player is plain modules, needs no designer, and says what it cannot sound like", () => {
+  const player = feature("arcade.midi");
+  assert.deepEqual(player.packages, [{ id: "npm:@ccllc/arcade", role: "runtime", minVersion: "2.0.58" }]);
+  assert.deepEqual(player.supportedShells, ["vite-ts", "plain-esm"]);
+  assert.deepEqual(player.requires, ["feature:arcade.foundation"], "neither the song feature nor the designer");
+  assert.ok(player.caveats.includes("midi.tones"));
+  assert.ok(catalog.caveats.some((item) => item.id === "midi.tones"));
 });
 
 test("rigid-body physics raises the arcade dependency floor to its first shipping version", () => {

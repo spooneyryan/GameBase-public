@@ -17,7 +17,7 @@
 //   node scripts/site-nav.mjs --check   exit 1 if any page differs (the test)
 //
 // scripts/render-docs.mjs imports the same functions for the guides, so a new
-// page is one line in EXAMPLES and one run of this script.
+// page is one line in EXAMPLES or DESIGNERS and one run of this script.
 //
 // Only the two <nav> elements are owned here -- the one in the top bar and the
 // one in the footer. Everything else on a page stays hand-written.
@@ -39,14 +39,25 @@ export const EXAMPLES = [
   ["topdown.html", "Top-down action"],
   ["wheels.html", "Rover and stunt bike"],
   ["racing.html", "RC and tabletop racing"],
-  ["studio.html", "Sprite studio"],
-  ["shell.html", "Construction-set shell"],
-  ["patterns.html", "Pattern designer"],
-  ["sfx.html", "Sound designer"],
-  ["burst.html", "Explosion designer"],
-  ["hud.html", "HUD designer"],
   ["rollback.html", "Multiplayer lab"],
   ["skins.html", "Skins"],
+];
+
+/**
+ * The tools for making what a game is built from, in the order the overview
+ * page lists them: the designers, and last the shell an editor of your own
+ * sits in. They were entries of EXAMPLES until 2026-12; a designer is a thing
+ * to make with, not a thing to play, and seven of them had come to outnumber
+ * the examples they were filed among.
+ */
+export const DESIGNERS = [
+  ["studio.html", "Sprite studio"],
+  ["patterns.html", "Pattern designer"],
+  ["sfx.html", "Sound designer"],
+  ["music.html", "Music designer"],
+  ["burst.html", "Explosion designer"],
+  ["hud.html", "HUD designer"],
+  ["shell.html", "Construction-set shell"],
 ];
 
 /**
@@ -97,10 +108,11 @@ const TOP = [
 // one directory down, where the guides live.
 const link = (prefix, current) => (href) => {
   if (current === "docs" && href === "docs/") return "index.html";
-  // On the overview page "Features" and "Examples" are sections of the page
-  // you are already on; everywhere else they are places to go.
+  // On the overview page "Features", "Examples" and "Designers" are sections
+  // of the page you are already on; everywhere else they are places to go.
   if (current === "index.html" && href === "arcade.html") return "#features";
   if (current === "index.html" && href === "index.html#examples") return "#examples";
+  if (current === "index.html" && href === "index.html#designers") return "#designers";
   return `${prefix}${href}`;
 };
 
@@ -110,6 +122,7 @@ const here = (current, href) => (current === href || (current === "docs" && href
 export function topNav({ prefix = "", current = "", indent = "  " } = {}) {
   const to = link(prefix, current);
   const inExamples = EXAMPLES.some(([href]) => href === current);
+  const inDesigners = DESIGNERS.some(([href]) => href === current);
   const inGames = current === GAMES_INDEX || GAMES.some(([href]) => href === current);
   const lines = [];
   const a = (href, label) => `<a href="${to(href)}"${here(current, href)}>${label}</a>`;
@@ -121,6 +134,12 @@ export function topNav({ prefix = "", current = "", indent = "  " } = {}) {
   lines.push("    <summary>Examples</summary>");
   lines.push('    <div class="nav-menu-panel">');
   for (const [href, label] of EXAMPLES) lines.push(`      ${a(href, label)}`);
+  lines.push("    </div>");
+  lines.push("  </details>");
+  lines.push(`  <details class="nav-menu designers-menu"${inDesigners ? ' data-current=""' : ""}>`);
+  lines.push("    <summary>Designers</summary>");
+  lines.push('    <div class="nav-menu-panel">');
+  for (const [href, label] of DESIGNERS) lines.push(`      ${a(href, label)}`);
   lines.push("    </div>");
   lines.push("  </details>");
   lines.push(`  <details class="nav-menu games-menu"${inGames ? ' data-current=""' : ""}>`);
@@ -145,6 +164,7 @@ export function footerNav({ prefix = "", current = "", indent = "    " } = {}) {
   const entries = [
     ...TOP,
     ["index.html#examples", "Examples"],
+    ["index.html#designers", "Designers"],
     ["coop.html", "Multiplayer"],
     ["docs/", "Guides"],
   ].filter(([href]) => href !== current);

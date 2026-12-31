@@ -22,10 +22,33 @@
 // keyboard to move, mouse to aim -- and not a genre. Input maps client
 // coordinates through `mapPointer` and nothing else: where the crosshair is
 // relative to an actor is the game's arithmetic, in `core/stick`.
+//
+// THE MAP IS THE PLAYER'S TO CHANGE. `actions` is what a first visit plays
+// with; `rebind` replaces one action's keys or pad controls while the game
+// runs, `bindings` reads the map as it stands, and `capture` hands over the
+// next key, button or stick push instead of acting on it. That is the whole
+// mechanism. Which pad the changes belong to, where they are kept and the
+// screen a player makes them on are `platform/controls`.
 
 import { resolveStick, stickFromKeys, neutralStick } from "../core/stick.js";
 
 const DEFAULT_DEADZONE = 0.18;
+/** A button's analogue value past this is a press: a trigger half pulled. */
+const INPUT_BUTTON_PRESS = 0.45;
+/** How far a stick is pushed before `capture` takes it for a choice. */
+const INPUT_CAPTURE_AXIS = 0.6;
+
+/** One action's bindings, copied so neither side can change the other's. */
+function copyActionSpec(spec = {}) {
+  /** @type {ActionSpec} */
+  const out = { keys: [...(spec.keys ?? [])] };
+  if (spec.pad) {
+    out.pad = { buttons: [...(spec.pad.buttons ?? [])] };
+    if (spec.pad.axis) out.pad.axis = { ...spec.pad.axis };
+  }
+  if (spec.preventDefault !== undefined) out.preventDefault = spec.preventDefault;
+  return out;
+}
 
 function defaultIsTextEntry(target) {
   if (!target) return false;
@@ -33,7 +56,6 @@ function defaultIsTextEntry(target) {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable === true;
 }
 
-/**
 /**
  * One action, as keys and/or a gamepad control.
  *
@@ -43,6 +65,13 @@ function defaultIsTextEntry(target) {
  *        Gamepad bindings. NESTED under `pad`, not alongside `keys` — button
  *        and axis bindings written at the top level are silently ignored.
  * @property {boolean} [preventDefault]
+ */
+
+/**
+ * One thing a hand can press: a key, a pad button, or a stick pushed one way.
+ * What `capture` reports and what `platform/controls` assigns.
+ *
+ * @typedef {{key: string} | {button: number} | {axis: {index: number, dir?: 1|-1}}} Control
  */
 
 /**
@@ -72,13 +101,22 @@ export function createInput({
   mapPointer = (clientX, clientY) => ({ x: clientX, y: clientY }),
 } = {}) {
   const names = Object.keys(actions);
+  // The map as it stands now. A copy: `rebind` changes it, and the object the
+  // game passed in stays what a first visit plays with.
+  /** @type {Record<string, ActionSpec>} */
+  const specs = {};
+  for (const name of names) specs[name] = copyActionSpec(actions[name]);
   const keyToActions = new Map();
-  for (const name of names) {
-    for (const code of actions[name].keys ?? []) {
-      if (!keyToActions.has(code)) keyToActions.set(code, []);
-      keyToActions.get(code).push(name);
+  function indexKeys() {
+    keyToActions.clear();
+    for (const name of names) {
+      for (const code of specs[name].keys ?? []) {
+        if (!keyToActions.has(code)) keyToActions.set(code, []);
+        keyToActions.get(code).push(name);
+      }
     }
   }
+  indexKeys();
 
   const keyDown = new Set();       // held by keyboard
   const padDown = new Set();       // held by gamepad
@@ -114,6 +152,20 @@ export function createInput({
   // some controllers report an empty id, and one of those drives every button
   // and axis perfectly while `Boolean(padName)` calls it absent.
   let padPresent = false;
+  // The pad's id, or null for none: what saved bindings are kept under, and
+  // unlike `padName` it tells an unnamed pad from an absent one.
+  /** @type {string | null} */
+  let padId = null;
+  let padStandard = false;
+  const padListeners = new Set();
+  // A capture in progress: the next control goes to its listener and no
+  // action hears it. `seen` is what the pad was holding at the last look, so
+  // the A that pressed "change this" is not taken for the answer.
+  /** @type {{listener: (control: Control) => void, keys: boolean, pad: boolean, seen: {buttons: boolean[], axes: number[]} | null} | null} */
+  let capturing = null;
+  // After a capture the chosen button is still under the thumb. Pad actions
+  // wait for every button to come up, or the new binding would fire at once.
+  let padWaitsForRelease = false;
 
   function fire(map, name) {
     const listeners = map.get(name);
@@ -135,11 +187,12 @@ export function createInput({
   }
 
   function onKeyDown(event) {
+    if (capturing) return;
     if (isTextEntry(event.target)) return;
     const bound = keyToActions.get(event.code);
     if (!bound) return;
     for (const name of bound) {
-      if (preventDefault && (actions[name].preventDefault ?? true)) event.preventDefault();
+      if (preventDefault && (specs[name].preventDefault ?? true)) event.preventDefault();
       // Auto-repeat must not re-fire a press: a held key is one press.
       if (event.repeat) continue;
       keyDown.add(name);
@@ -199,17 +252,74 @@ export function createInput({
     return Math.sign(value) * ((magnitude - deadzone) / (1 - deadzone));
   };
 
+  const buttonsOf = (pad) => Array.from(pad.buttons ?? [], (button) => button.pressed || button.value > INPUT_BUTTON_PRESS);
+
+  /** Look for the pad without reading it, and tell `onPadChange` when it is a different one. */
+  function detectPad() {
+    const pad = Array.from(getGamepads() ?? []).find((candidate) => candidate?.connected) ?? null;
+    const id = pad ? pad.id : null;
+    padPresent = Boolean(pad);
+    padStandard = pad?.mapping === "standard";
+    if (id !== padId) {
+      padId = id;
+      for (const listener of [...padListeners]) listener(id);
+    }
+    return pad;
+  }
+
+  function endCapture() {
+    if (!capturing) return;
+    capturing = null;
+    padWaitsForRelease = true;
+    target.removeEventListener?.("keydown", onCaptureKey, true);
+  }
+
+  // In the capture phase and stopped there, so the page's own key handlers --
+  // a menu's Escape, a button's Enter -- never hear the key being chosen.
+  function onCaptureKey(event) {
+    if (!capturing) return;
+    event.preventDefault?.();
+    event.stopImmediatePropagation?.();
+    if (event.repeat || !capturing.keys) return;
+    const { listener } = capturing;
+    endCapture();
+    listener({ key: event.code });
+  }
+
+  /** One look at the pad for a capture: the first button or stick push that is new. */
+  function pollCapture() {
+    if (!capturing?.pad) return;
+    const pad = detectPad();
+    if (!pad) {
+      capturing.seen = null;
+      return;
+    }
+    const buttons = buttonsOf(pad);
+    const axes = Array.from(pad.axes ?? [], (value) => (Math.abs(value) > INPUT_CAPTURE_AXIS ? Math.sign(value) : 0));
+    const seen = capturing.seen;
+    capturing.seen = { buttons, axes };
+    if (!seen) return;
+    /** @type {Control | null} */
+    let control = null;
+    const button = buttons.findIndex((down, index) => down && !seen.buttons[index]);
+    const axis = axes.findIndex((dir, index) => dir !== 0 && dir !== seen.axes[index]);
+    if (button >= 0) control = { button };
+    else if (axis >= 0) control = { axis: { index: axis, dir: /** @type {1 | -1} */ (axes[axis]) } };
+    if (!control) return;
+    const { listener } = capturing;
+    endCapture();
+    listener(control);
+  }
+
   /** Fold the current pad state into `padDown`, leaving keyboard holds alone. */
   function readGamepad() {
-    const pads = getGamepads() ?? [];
-    const pad = Array.from(pads).find((candidate) => candidate?.connected);
-    padPresent = Boolean(pad);
+    const pad = detectPad();
     if (!pad) {
       if (padName || padDown.size) {
         padName = "";
         padDown.clear();
         for (const name of names) {
-          if (actions[name].pad?.axis) {
+          if (specs[name].pad?.axis) {
             axes.set(name, 0);
             rawAxes.set(name, 0);
           }
@@ -221,9 +331,13 @@ export function createInput({
     }
     if (padName !== pad.id) padName = pad.id;
 
-    const pressed = pad.buttons.map((button) => button.pressed || button.value > 0.45);
+    const pressed = buttonsOf(pad);
+    if (padWaitsForRelease) {
+      if (pressed.some(Boolean)) return;
+      padWaitsForRelease = false;
+    }
     for (const name of names) {
-      const spec = actions[name].pad;
+      const spec = specs[name].pad;
       if (!spec) continue;
       let held = (spec.buttons ?? []).some((index) => pressed[index]);
       if (spec.axis) {
@@ -244,11 +358,86 @@ export function createInput({
     get actions() { return [...names]; },
     get gamepadName() { return padName; },
     get connected() { return padPresent; },
+    /** The pad's id, or null for none. An unnamed pad is `""`, not null. */
+    get padId() { return padId; },
+    /** The browser knows this pad's layout: button 0 is A, 12 is d-pad up. */
+    get padStandard() { return padStandard; },
+    /** A `capture` is waiting for its control. */
+    get capturing() { return capturing !== null; },
+
+    /** The map as it stands: every action's keys and pad controls, as a copy. */
+    bindings() {
+      /** @type {Record<string, ActionSpec>} */
+      const out = {};
+      for (const name of names) out[name] = copyActionSpec(specs[name]);
+      return out;
+    },
+
+    /**
+     * Give one action other keys, other pad controls, or both. Whichever of
+     * `keys` and `pad` is passed replaces what was there; the other is kept.
+     * The action is let go first, so a key held across the change does not
+     * stay down under a binding that no longer has it.
+     *
+     * @param {string} name
+     * @param {{keys?: string[], pad?: ActionSpec["pad"] | null}} next
+     * @returns {boolean} False for an action this input does not have.
+     */
+    rebind(name, next = {}) {
+      const spec = specs[name];
+      if (!spec) return false;
+      const copy = copyActionSpec(next);
+      if (next.keys !== undefined) spec.keys = copy.keys;
+      if (next.pad !== undefined) {
+        if (copy.pad) spec.pad = copy.pad; else delete spec.pad;
+      }
+      indexKeys();
+      keyDown.delete(name);
+      padDown.delete(name);
+      axes.delete(name);
+      rawAxes.delete(name);
+      sync(name);
+      return true;
+    },
+
+    /**
+     * Take the next control pressed instead of acting on it: "press the
+     * button for Fire". The listener is called once, with `{key}`, `{button}`
+     * or `{axis: {index, dir}}`, and the capture is over. Until then every
+     * action is released and none is read, and the page hears no keys.
+     *
+     * Keys arrive by themselves. A pad has to be looked at, so call the
+     * returned `poll` every frame; `input.poll()` does not read the pad while
+     * a capture is open. Whatever the pad was already holding is not taken.
+     *
+     * @param {(control: Control) => void} listener
+     * @param {{keys?: boolean, pad?: boolean}} [options] Which to take. Both by default.
+     * @returns {{poll(): void, cancel(): void}}
+     */
+    capture(listener, { keys = true, pad = true } = {}) {
+      endCapture();
+      releaseAll();
+      capturing = { listener, keys, pad, seen: null };
+      target.addEventListener?.("keydown", onCaptureKey, true);
+      return { poll: pollCapture, cancel: endCapture };
+    },
+
+    /**
+     * Look for the pad now, without reading it. `poll` does this every frame;
+     * a screen that is up while the game is not polling calls it instead.
+     */
+    detectPad() { detectPad(); return padId; },
+
+    /** Hear when a different pad, or none, is the one being read. */
+    onPadChange(listener) {
+      padListeners.add(listener);
+      return () => padListeners.delete(listener);
+    },
 
     /** Poll the pad and roll edge state. Call once per frame, before reads. */
     poll() {
       framePrevious = frameCurrent;
-      readGamepad();
+      if (!capturing) readGamepad();
       frameCurrent = new Set(active);
     },
 
@@ -362,11 +551,11 @@ export function createInput({
       const pair = (negative, positive) => {
         const forward = rawAxes.get(positive);
         if (forward !== undefined) {
-          return (actions[positive]?.pad?.axis?.dir ?? 1) === -1 ? -forward : forward;
+          return (specs[positive]?.pad?.axis?.dir ?? 1) === -1 ? -forward : forward;
         }
         const backward = rawAxes.get(negative);
         if (backward !== undefined) {
-          return (actions[negative]?.pad?.axis?.dir ?? -1) === -1 ? backward : -backward;
+          return (specs[negative]?.pad?.axis?.dir ?? -1) === -1 ? backward : -backward;
         }
         return 0;
       };
@@ -397,6 +586,8 @@ export function createInput({
     releaseAll,
 
     destroy() {
+      endCapture();
+      padListeners.clear();
       target.removeEventListener?.("keydown", onKeyDown);
       target.removeEventListener?.("keyup", onKeyUp);
       target.removeEventListener?.("blur", onBlur);

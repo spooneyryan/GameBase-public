@@ -6,6 +6,7 @@ import { appendHistory } from "../dist/history.js";
 import { floodFill, flipPixels } from "../dist/raster.js";
 import { isEmptyShape, shapeBoundsHit } from "../dist/vector.js";
 import { summarizeWaveform } from "../dist/waveform.js";
+import { menuKeyIndex } from "../dist/controls.js";
 
 const shape = (overrides = {}) => ({
   id: "s1", type: "rect", x: 10, y: 10, w: 20, h: 20,
@@ -148,4 +149,19 @@ test("summarizeWaveform windows to a range, fractional edges included", () => {
   // The window is clamped to the buffer rather than trusted; the sound may
   // have been re-rendered shorter since the window was chosen.
   assert.deepEqual(summarizeWaveform([0, 1], 1, { start: -5, end: 99 }), [{ min: 0, max: 1 }]);
+});
+
+test("a menu's highlight is moved by the arrows, Home and End, round the ends", () => {
+  assert.equal(menuKeyIndex(0, 3, "ArrowDown"), 1);
+  assert.equal(menuKeyIndex(2, 3, "ArrowDown"), 0, "round the end");
+  assert.equal(menuKeyIndex(0, 3, "ArrowUp"), 2, "and round the start");
+  assert.equal(menuKeyIndex(1, 3, "Home"), 0);
+  assert.equal(menuKeyIndex(1, 3, "End"), 2);
+  // Nothing highlighted yet: down starts at the top, up at the bottom.
+  assert.equal(menuKeyIndex(-1, 3, "ArrowDown"), 0);
+  assert.equal(menuKeyIndex(-1, 3, "ArrowUp"), 2);
+  assert.equal(menuKeyIndex(0, 1, "ArrowDown"), 0, "a menu of one stays put");
+  // Keys that are not the menu's to move by, and a menu with nothing in it.
+  for (const key of ["Enter", "Escape", "Tab", " ", "a", "ArrowLeft"]) assert.equal(menuKeyIndex(0, 3, key), null);
+  assert.equal(menuKeyIndex(0, 0, "ArrowDown"), null);
 });

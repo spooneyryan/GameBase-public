@@ -147,7 +147,8 @@ node scripts/site-nav.mjs
 ```
 
 To add a page: write the HTML (copying an existing page is the usual start),
-add one line for it to `EXAMPLES` in `scripts/site-nav.mjs`, and run the
+add one line for it to `EXAMPLES` in `scripts/site-nav.mjs`, or to
+`DESIGNERS` there when it is a tool for making something, and run the
 command above. It rewrites the two `<nav>` elements on every page in `site/`
 and touches nothing else. `npm run test:site`, which is part of `npm test`,
 fails when a page's menu differs from the script's or when a page is on no
@@ -164,9 +165,10 @@ Three more things a new page meets:
   `data-gb-base`, never typed into the prose, and a count of tests does not
   go on a page at all. `build-site.mjs` refuses both, and so does
   `npm run test:site`.
-- Give it a row in the table above, and a card in the examples section of
-  `index.html`. That section is hand-written, and `npm run test:site` fails
-  when its cards are not the `EXAMPLES` list, in the same order.
+- Give it a row in the table above, and a card on `index.html`: in the
+  examples section, or the designers section for a designer. Both are
+  hand-written, and `npm run test:site` fails when a section's cards are
+  not its list (`EXAMPLES`, `DESIGNERS`), in the same order.
 
 ## The site is skinned by the library
 

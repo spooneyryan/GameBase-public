@@ -85,11 +85,49 @@ export interface ActionSpec {
   preventDefault?: boolean;
 }
 
+/** One thing a hand can press: a key, a pad button, or a stick pushed one way. */
+export type Control =
+  | { key: string }
+  | { button: number }
+  | { axis: { index: number; dir?: 1 | -1 } };
+
+/** What `rebind` takes: whichever half is given replaces what was there. */
+export interface ActionRebind {
+  keys?: string[];
+  pad?: ActionSpec["pad"] | null;
+}
+
 export interface Input {
   readonly actions: string[];
   readonly gamepadName: string;
   /** A pad is present. True even for one that reports an empty id. */
   readonly connected: boolean;
+  /** The pad's id, or null for none. An unnamed pad is `""`, not null. */
+  readonly padId: string | null;
+  /** The browser knows this pad's layout: button 0 is A, 12 is d-pad up. */
+  readonly padStandard: boolean;
+  /** A `capture` is waiting for its control. */
+  readonly capturing: boolean;
+  /** The map as it stands: every action's keys and pad controls, as a copy. */
+  bindings(): Record<string, ActionSpec>;
+  /**
+   * Give one action other keys, other pad controls, or both, while the game
+   * runs. The action is released first. False for an action not in the map.
+   */
+  rebind(name: string, next: ActionRebind): boolean;
+  /**
+   * Take the next control pressed instead of acting on it. The listener is
+   * called once. Keys arrive by themselves; call the returned `poll` every
+   * frame for a pad, which `poll()` does not read while a capture is open.
+   */
+  capture(
+    listener: (control: Control) => void,
+    options?: { keys?: boolean; pad?: boolean },
+  ): { poll(): void; cancel(): void };
+  /** Look for the pad now without reading it. Returns `padId`. */
+  detectPad(): string | null;
+  /** Hear when a different pad, or none, is the one being read. */
+  onPadChange(listener: (padId: string | null) => void): () => void;
   poll(): void;
   isDown(name: string): boolean;
   pressed(name: string): boolean;
@@ -154,6 +192,96 @@ export interface PadSeats {
  */
 export function createPadSeats(seatCount: number, read?: () => ArrayLike<Gamepad | null>): PadSeats;
 
+// -- controls --
+export type ControlDevice = "keys" | "pad";
+
+/** One action's controls on one device, in the order a screen shows them. */
+export function controlsOf(spec: ActionSpec | undefined, device: ControlDevice): Control[];
+
+/**
+ * Give `control` to `action` in `slot`, taking it from any other action,
+ * which gets what was replaced. Returns only the actions that changed, each
+ * as `rebind` takes it; `bindings` is not touched.
+ */
+export function assignControl(
+  bindings: Record<string, ActionSpec>,
+  action: string,
+  control: Control,
+  slot?: number,
+): Record<string, ActionRebind>;
+
+/** A control as people name it. `standard: false` names pad buttons by number. */
+export function controlLabel(control: Control, options?: { standard?: boolean }): string;
+
+export interface Bindings {
+  readonly input: Input;
+  /** The action names, in the order the game listed them. */
+  readonly actions: string[];
+  /** One action's controls on one device now, in slot order. */
+  controls(action: string, device: ControlDevice): Control[];
+  /** The player has changed something: keys, or this pad's controls. */
+  readonly customized: boolean;
+  /** Give a control to an action by the swap rule, and keep it. */
+  assign(action: string, control: Control, slot?: number): { ok: true } | { ok: false; reason: string };
+  /** Back to the game's own keys, and its own controls for the pad there is now. */
+  reset(): void;
+  onChange(listener: () => void): () => void;
+  destroy(): void;
+}
+
+/**
+ * A game's bindings as its players left them: keys kept once, pad controls
+ * kept per pad id, and only for the actions a player changed. In force from
+ * the moment it is made.
+ */
+export function createBindings(options: {
+  input: Input;
+  /** The storage key is `<namespace>.bindings`. One per player's input. */
+  namespace?: string;
+  storage?: import("../core/index.js").StorageLike | null;
+  /** A sentence saying why this control cannot be chosen, or null when it can. */
+  reserved?: (control: Control, action: string) => string | null;
+}): Bindings;
+
+export const CONTROLS_SCREEN_CSS: string;
+
+export interface ControlsScreen {
+  readonly element: HTMLElement;
+  /** Waiting for a control. Pass to `createPadNav` as `suspended`. */
+  readonly capturing: boolean;
+  /** The screen is showing: watch for a pad and answer its buttons. */
+  open(): void;
+  /** The screen is hidden: give up any capture and stop watching. */
+  close(): void;
+  /** One frame's work by hand, for a game not using `open`'s own loop. */
+  update(): void;
+  destroy(): void;
+}
+
+/**
+ * A table of the game's actions with a button for each key and pad control.
+ * Pressing one takes the next control pressed; Esc, or waiting, cancels.
+ */
+export function createControlsScreen(options: {
+  bindings: Bindings;
+  /** Which actions to list, in order. All by default. */
+  actions?: string[];
+  /** An action's name for people. Its own name by default. */
+  labels?: Record<string, string>;
+  /** Which columns. Both by default. */
+  devices?: ControlDevice[];
+  /** Controls shown per action and device. 2. */
+  slots?: number;
+  /** An unanswered "press a button" gives up after this. 6000. */
+  timeoutMs?: number;
+  /** Add `CONTROLS_SCREEN_CSS` to the document once. True. */
+  styles?: boolean;
+  document?: Document;
+  now?: () => number;
+  requestFrame?: (callback: (timestamp: number) => void) => number;
+  cancelFrame?: (handle: number) => void;
+}): ControlsScreen;
+
 // -- pad nav --
 export type PadNavDirection = "up" | "down" | "left" | "right";
 
@@ -180,6 +308,8 @@ export function createPadNav(options: {
   screen: () => Element | null;
   /** Screens that answer arrow keys and Enter themselves: the pad sends them keys. */
   ownKeys?: (screen: Element) => boolean;
+  /** True while something else has the pad: nothing is moved, clicked or sent. */
+  suspended?: () => boolean;
   getGamepads?: () => ArrayLike<Gamepad | null>;
   /** Milliseconds; `performance.now` by default. */
   now?: () => number;
@@ -226,7 +356,13 @@ export function createAudio(options?: {
 // -- music --
 export interface MusicTrack {
   /** URL of the audio file, any format the browser decodes (MP3, OGG, WAV, M4A/AAC, FLAC). */
-  src: string;
+  src?: string;
+  /**
+   * Samples instead of a file: called once, at the context's rate, the first
+   * time the track is wanted. How a song from `@ccllc/arcade/song` becomes a
+   * track. Wins over `src`.
+   */
+  render?: (sampleRate: number) => Float32Array;
   /** This track's level, 0..1, under the master gain. Defaults to 1. */
   volume?: number;
   /** Repeat forever. Defaults to true — unless `next` is set, which implies the piece ends. */
@@ -272,6 +408,47 @@ export function createMusic(options?: {
   fetchImpl?: typeof fetch;
   report?: { event?: (name: string, data?: unknown) => unknown } | ((name: string, data?: unknown) => unknown);
 }): Music;
+
+// -- midi --
+export interface MidiNote {
+  type: "on" | "off";
+  /** MIDI note number, 0..127. */
+  pitch: number;
+  /** 0..1; 0 for a note-off. */
+  velocity: number;
+  channel: number;
+}
+
+/** One MIDI message as a note event, or null for anything that is not one. */
+export function readMidiNote(data: ArrayLike<number> | null | undefined): MidiNote | null;
+
+export type MidiInputError = "unsupported" | "permission-denied" | "no-device" | "failed";
+
+export interface MidiInputResult {
+  ok: boolean;
+  devices: string[];
+  error: MidiInputError | null;
+}
+
+export interface MidiInput {
+  /** Whether this browser has MIDI at all. */
+  readonly supported: boolean;
+  /** Names of the inputs connected now. Empty before `connect`. */
+  readonly devices: string[];
+  readonly connected: boolean;
+  /** Ask for access and start listening. Call from a user gesture. Never rejects. */
+  connect(): Promise<MidiInputResult>;
+  /** Stop listening, for good. */
+  destroy(): void;
+}
+
+export function createMidiInput(options?: {
+  onNote?: (note: MidiNote & { device: string }) => void;
+  /** The set of connected inputs changed. */
+  onDevices?: (devices: string[]) => void;
+  requestAccess?: () => Promise<any>;
+  report?: { event?: (name: string, data?: unknown) => unknown } | ((name: string, data?: unknown) => unknown);
+}): MidiInput;
 
 // -- lifecycle --
 export interface Lifecycle {

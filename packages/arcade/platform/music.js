@@ -21,7 +21,12 @@ import { createReporter } from "../core/report.js";
 
 /**
  * @typedef {object} MusicTrack
- * @property {string} src URL of the audio file, any format the browser decodes.
+ * @property {string} [src] URL of the audio file, any format the browser decodes.
+ * @property {(sampleRate: number) => Float32Array} [render] Samples instead of
+ *           a file: called once, at the context's rate, the first time the
+ *           track is wanted. How a song written in `song` becomes a track —
+ *           `render: (rate) => renderSong(song, { sampleRate: rate, loop: true })`
+ *           — with no file, no fetch and no decode. Wins over `src`.
  * @property {number} [volume] This track's level, 0..1, under the master gain.
  * @property {boolean} [loop] Repeat forever. Defaults to true — unless `next`
  *           is set, which implies the piece is meant to end.
@@ -41,6 +46,7 @@ function normalizeMusicTrack(input) {
   const seconds = (value) => Math.max(0, Number(value) || 0);
   return {
     src: typeof track.src === "string" ? track.src : "",
+    render: typeof track.render === "function" ? track.render : null,
     volume: Math.min(1, Math.max(0, Number(track.volume ?? 1) || 0)),
     loop: Boolean(track.loop ?? next === null),
     next,
@@ -82,7 +88,7 @@ export function createMusic({
   const defined = new Map();
   /** @type {Map<string, string|null>} */
   const levelTracks = new Map();
-  /** Decoded buffers by src, as promises so concurrent loads share one fetch. */
+  /** Decoded buffers by src (or, for a rendered track, by its definition), as promises so concurrent loads share one fetch. */
   const buffers = new Map();
   const crossfade = Math.min(MUSIC_MAX_FADE, Math.max(0, Number(crossfadeSeconds) || 0));
 
@@ -115,21 +121,31 @@ export function createMusic({
 
   /** @param {ReturnType<typeof normalizeMusicTrack>} def */
   function load(def) {
-    let pending = buffers.get(def.src);
+    const key = def.render ? def : def.src;
+    let pending = buffers.get(key);
     if (!pending) {
-      pending = Promise.resolve(fetchImpl(def.src))
-        .then((response) => {
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          return response.arrayBuffer();
+      const loading = def.render
+        // Deferred a turn so a render that throws is a rejected load like any
+        // other, and so two plays in one tick still share it.
+        ? Promise.resolve().then(() => {
+          const samples = def.render(context.sampleRate);
+          const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+          buffer.getChannelData(0).set(samples);
+          return buffer;
         })
-        .then((bytes) => context.decodeAudioData(bytes))
-        .catch((error) => {
-          // A failed load must not poison the cache — the next play retries.
-          buffers.delete(def.src);
-          reportEvent("music.load-failed", { src: def.src, reason: error?.message ?? String(error) });
-          throw error;
-        });
-      buffers.set(def.src, pending);
+        : Promise.resolve(fetchImpl(def.src))
+          .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.arrayBuffer();
+          })
+          .then((bytes) => context.decodeAudioData(bytes));
+      pending = loading.catch((error) => {
+        // A failed load must not poison the cache — the next play retries.
+        buffers.delete(key);
+        reportEvent("music.load-failed", { src: def.render ? "(rendered)" : def.src, reason: error?.message ?? String(error) });
+        throw error;
+      });
+      buffers.set(key, pending);
     }
     return pending;
   }
@@ -195,7 +211,7 @@ export function createMusic({
    */
   async function play(name, { fadeSeconds, restart = false } = {}) {
     const def = defined.get(name);
-    if (!def || !def.src) {
+    if (!def || (!def.src && !def.render)) {
       reportEvent("music.unknown-track", { name });
       return false;
     }
@@ -315,7 +331,7 @@ export function createMusic({
       const list = names === undefined ? [...defined.keys()] : Array.isArray(names) ? names : [names];
       const jobs = list
         .map((name) => defined.get(name))
-        .filter((def) => Boolean(def?.src))
+        .filter((def) => Boolean(def?.src || def?.render))
         .map((def) => load(def).then(() => true, () => false));
       return Promise.all(jobs).then((results) => results.every(Boolean));
     },

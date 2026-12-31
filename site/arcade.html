@@ -38,14 +38,20 @@ try {
         <a href="topdown.html">Top-down action</a>
         <a href="wheels.html">Rover and stunt bike</a>
         <a href="racing.html">RC and tabletop racing</a>
-        <a href="studio.html">Sprite studio</a>
-        <a href="shell.html">Construction-set shell</a>
-        <a href="patterns.html">Pattern designer</a>
-        <a href="sfx.html">Sound designer</a>
-        <a href="burst.html">Explosion designer</a>
-        <a href="hud.html">HUD designer</a>
         <a href="rollback.html">Multiplayer lab</a>
         <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu designers-menu">
+      <summary>Designers</summary>
+      <div class="nav-menu-panel">
+        <a href="studio.html">Sprite studio</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="music.html">Music designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="shell.html">Construction-set shell</a>
       </div>
     </details>
     <details class="nav-menu games-menu">
@@ -171,10 +177,13 @@ try {
               <p>
                 Synthesized effects are small documents played by
                 <code>createSfxPlayer</code>; <code>createAudio</code> plays declared
-                tones; <code>createMusic</code> plays recorded tracks per level with
-                crossfades. None needs the others.
+                tones; <code>createMusic</code> plays a track per level with
+                crossfades, recorded or rendered from a song document that
+                <code>@ccllc/arcade/song</code> synthesizes;
+                <code>createMidiPlayer</code> plays a MIDI file through the same
+                synth. None needs the others.
               </p>
-              <p class="more-line"><a href="sfx.html">Design a sound &rarr;</a></p>
+              <p class="more-line"><a href="sfx.html">Design a sound &rarr;</a> · <a href="music.html">Write a tune &rarr;</a> · <a href="music.html#midi">Play a MIDI file &rarr;</a></p>
             </div>
             <div class="card" id="skin">
               <h3>Presentation and identity</h3>
@@ -312,7 +321,7 @@ try {
           </p>
           <ul>
             <li><a href="studio.html">The sprite studio</a> — pixel, image and vector editors and the animation editor, with png, jpg, gif and webp import.</li>
-            <li><a href="patterns.html">The bullet-pattern designer</a>, <a href="sfx.html">the sound designer</a> and <a href="burst.html">the explosion designer</a>.</li>
+            <li><a href="patterns.html">The bullet-pattern designer</a>, <a href="sfx.html">the sound designer</a>, <a href="music.html">the music designer</a> and <a href="burst.html">the explosion designer</a>.</li>
             <li>A tileset editor for platformer collision shapes, and a hit-shape editor for what a sprite is struck within.</li>
             <li>Property panels drawn from a schema, so an inspector is a description rather than a form.</li>
             <li><a href="shell.html">The construction-set shell</a> — the frame, document bar, key table, settings and help sheet a whole level editor sits in.</li>
@@ -386,11 +395,13 @@ try {
             <li><a href="skins.html">the skin gallery</a> changes the same visual contract used by this site;</li>
             <li><a href="studio.html">the sprite studio</a> creates art in three kinds — a pixel grid, a full-resolution image, vector shapes — imports png, jpg and gif, and previews it all in the runtime;</li>
             <li><a href="sfx.html">the sound designer</a> creates and auditions effects;</li>
+            <li><a href="music.html">the music designer</a> writes a tune on a piano roll with tones of its own, played in from a MIDI keyboard or the typing keys;</li>
             <li><a href="burst.html">the explosion designer</a> draws one document as vector and as pixel art at once; and</li>
             <li><a href="hud.html">the HUD designer</a> lays out a score, lives and a health bar as a document and restyles it with CSS over published hooks.</li>
           </ul>
           <p>
-            <a href="index.html#examples">The overview</a> has all fifteen.
+            <a href="index.html#examples">The overview</a> has every example, and
+            <a href="index.html#designers">every designer</a>.
           </p>
           <p>
             When you need signatures and integration detail, continue to the
@@ -413,6 +424,7 @@ try {
       <a href="index.html">Overview</a>
       <a href="gamemaker.html">Start a game</a>
       <a href="index.html#examples">Examples</a>
+      <a href="index.html#designers">Designers</a>
       <a href="coop.html">Multiplayer</a>
       <a href="docs/">Guides</a>
       <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>

@@ -264,6 +264,8 @@ project.
 | `arcade.skins` | Skins | Browser foundation | either |
 | `arcade.sfx` | Runtime sound effects | Browser foundation | either |
 | `arcade.music` | Background music | Browser foundation | either |
+| `arcade.song` | Designed music | Browser foundation | either |
+| `arcade.midi` | MIDI file player | Browser foundation | either |
 | `arcade.physics` | Rigid-body physics | Browser foundation | either |
 | `arcade.burst` | Explosion designer | Browser foundation | either |
 | `arcade.hud` | HUD designer | Browser foundation | either |
@@ -289,6 +291,7 @@ project.
 | `studio.tilesets` | Tileset editor | Authoring | Vite |
 | `studio.patterns` | Bullet-pattern designer | Authoring | Vite |
 | `studio.sfx` | Sound-effect designer | Authoring | Vite |
+| `studio.music` | Music designer | Authoring | Vite |
 | `studio.fields` | Schema-driven property fields | Authoring | Vite |
 | `studio.shell` | Construction-set shell | Authoring | Vite |
 

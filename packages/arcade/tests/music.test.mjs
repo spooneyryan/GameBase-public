@@ -52,6 +52,10 @@ class FakeAudioContext {
   createGain() { return new FakeGainNode(); }
   createBufferSource() { const source = new FakeSourceNode(); this.sources.push(source); return source; }
   decodeAudioData(bytes) { this.decoded += 1; return Promise.resolve({ duration: 2, bytes }); }
+  createBuffer(channels, length, sampleRate) {
+    const data = new Float32Array(length);
+    return { length, sampleRate, numberOfChannels: channels, getChannelData: () => data };
+  }
   resume() { this.state = "running"; return Promise.resolve(); }
   suspend() { this.state = "suspended"; return Promise.resolve(); }
   close() { this.state = "closed"; return Promise.resolve(); }
@@ -301,4 +305,27 @@ test("master gain clamps and applies live", async () => {
   assert.equal(master.gain.value, 1);
   music.setMasterGain(-1);
   assert.equal(master.gain.value, 0);
+});
+
+test("a track can be rendered instead of fetched", async () => {
+  let rendered = 0;
+  const { music, fetchImpl, context } = build({
+    tracks: {
+      song: { render: (sampleRate) => { rendered += 1; return new Float32Array(sampleRate).fill(0.5); } },
+      broken: { render: () => { throw new Error("no notes"); } },
+    },
+  });
+  assert.equal(await music.play("song"), true);
+  assert.equal(fetchImpl.requested.length, 0, "nothing was fetched");
+  assert.equal(context().decoded, 0, "and nothing decoded");
+  const source = context().sources[0];
+  assert.equal(source.buffer.length, 44100, "rendered at the context's own rate");
+  assert.equal(source.buffer.getChannelData(0)[100], 0.5);
+  assert.equal(source.loop, true);
+
+  music.stop({ fadeSeconds: 0 });
+  assert.equal(await music.play("song"), true);
+  assert.equal(rendered, 1, "rendered once, then kept");
+
+  assert.equal(await music.play("broken"), false, "a render that throws is a failed load, not an exception");
 });

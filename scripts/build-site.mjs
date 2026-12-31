@@ -51,6 +51,7 @@ const REPOINTS = [
   { file: "assets/wheels-demo.js", what: "the wheels demo's package imports", from: '"../../packages/arcade/', count: 2 },
   { file: "assets/racing-demo.js", what: "the racing demo's package imports", from: '"../../packages/arcade/', count: 2 },
   { file: "assets/burst-demo.js", what: "the explosion designer's package import", from: '"../../packages/arcade/', count: 1 },
+  { file: "assets/midi-demo.js", what: "the MIDI player's package import", from: '"../../packages/arcade/', count: 1 },
   { file: "assets/hud-demo.js", what: "the HUD designer's package imports", from: '"../../packages/arcade/', count: 2 },
   { file: "assets/playground.js", what: "the playground's package imports", from: '"../../packages/arcade/', count: 2 },
   { file: "assets/skin-demo.js", what: "the skin lab's package imports", from: '"../../packages/arcade/', count: 2 },

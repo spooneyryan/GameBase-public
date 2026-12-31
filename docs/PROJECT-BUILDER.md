@@ -27,6 +27,11 @@ and consumption guidance already in this repository as of 2026-08-27.
 > **2026-12-12:** the catalog now has 35 features in four groups, 23 of them
 > also supported by plain browser modules, and the generated `AGENTS.md` maps
 > all 35. `npm start`, and `GameMaker.bat` on Windows, open the same wizard.
+>
+> **2026-12-23:** 37 features, 24 of them also supported by plain browser
+> modules: `arcade.song` (designed music) and `studio.music` (the music
+> designer) joined the catalog. Later the same day `arcade.midi` (the MIDI
+> file player) made it 38, 25 of them plain browser modules.
 
 > **Architecture.** This is a local browser wizard launched by the existing
 > `npm run create:game` command. A small Node host can safely write

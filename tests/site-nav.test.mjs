@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { isPrivate } from "../scripts/public-copy.mjs";
 import { renderDocs } from "../scripts/render-docs.mjs";
 import { GAME_PAGES, gamePages } from "../scripts/site-games.mjs";
-import { EXAMPLES, GAMES, GAMES_INDEX, REPOSITORY, footerNav, repositoryUrl, sitePages, topNav } from "../scripts/site-nav.mjs";
+import { DESIGNERS, EXAMPLES, GAMES, GAMES_INDEX, REPOSITORY, footerNav, repositoryUrl, sitePages, topNav } from "../scripts/site-nav.mjs";
 import { TEST_COUNT, unwrappedVersion } from "../scripts/site-stamp.mjs";
 
 const count = (text, needle) => text.split(needle).length - 1;
@@ -31,9 +31,10 @@ test("every hand-written page carries the menu scripts/site-nav.mjs describes", 
 test("every example in the menu is a page that exists, and every page is on the menu", async () => {
   const names = new Set((await sitePages()).map((page) => page.name));
   for (const [href] of EXAMPLES) assert.ok(names.has(href), `the Examples menu lists ${href}, which is not a page`);
+  for (const [href] of DESIGNERS) assert.ok(names.has(href), `the Designers menu lists ${href}, which is not a page`);
   for (const [href] of GAMES) assert.ok(names.has(href), `the Games menu lists ${href}, which is not a page: run \`node scripts/site-games.mjs\``);
-  const linked = new Set([...EXAMPLES.map(([href]) => href), ...GAMES.map(([href]) => href), GAMES_INDEX, "index.html", "gamemaker.html", "arcade.html", "coop.html"]);
-  for (const name of names) assert.ok(linked.has(name), `site/${name} is on no menu: add it to EXAMPLES in scripts/site-nav.mjs`);
+  const linked = new Set([...EXAMPLES.map(([href]) => href), ...DESIGNERS.map(([href]) => href), ...GAMES.map(([href]) => href), GAMES_INDEX, "index.html", "gamemaker.html", "arcade.html", "coop.html"]);
+  for (const name of names) assert.ok(linked.has(name), `site/${name} is on no menu: add it to EXAMPLES or DESIGNERS in scripts/site-nav.mjs`);
 });
 
 test("the game pages are what scripts/site-games.mjs writes from its data", async () => {
@@ -65,6 +66,31 @@ test("the Games menu lights on a game page and on the index of them", () => {
   }
   assert.ok(!topNav({ current: "cannon.html" }).includes('games-menu" data-current'));
   assert.ok(topNav({ prefix: "../", current: "docs" }).includes(`href="../${GAMES_INDEX}"`), "the guides link up to the games");
+});
+
+test("a designer is under Designers and nowhere else, and lights that menu alone", () => {
+  // Until 2026-12 the designers were entries of the Examples menu.
+  const both = new Set([...EXAMPLES, ...DESIGNERS].map(([href]) => href));
+  assert.equal(both.size, EXAMPLES.length + DESIGNERS.length, "no page is on both menus");
+  for (const page of ["studio.html", "patterns.html", "sfx.html", "music.html", "burst.html", "hud.html"]) {
+    assert.ok(DESIGNERS.some(([href]) => href === page), `${page} is a designer`);
+  }
+  const nav = topNav({ current: "music.html" });
+  const menu = (title) => {
+    const end = nav.indexOf(`<summary>${title}</summary>`);
+    assert.ok(end >= 0, `the top bar has a ${title} menu`);
+    return { open: nav.slice(nav.lastIndexOf("<details", end), end), panel: nav.slice(end, nav.indexOf("</details>", end)) };
+  };
+  assert.ok(menu("Designers").open.includes('data-current=""'), "the Designers menu lights on a designer's page");
+  assert.ok(!menu("Examples").open.includes("data-current"));
+  assert.ok(menu("Designers").panel.includes('<a href="music.html" aria-current="page">Music designer</a>'));
+  assert.ok(!menu("Examples").panel.includes("music.html"));
+  assert.ok(nav.indexOf("<summary>Examples</summary>") < nav.indexOf("<summary>Designers</summary>"));
+  assert.ok(nav.indexOf("<summary>Designers</summary>") < nav.indexOf("<summary>Games</summary>"));
+  assert.equal(count(nav, 'aria-current="page"'), 1);
+  // On the overview it is a section of the page; from anywhere else, a place to go.
+  assert.ok(footerNav({ current: "index.html" }).includes('<a href="#designers">Designers</a>'));
+  assert.ok(footerNav({ current: "music.html" }).includes('<a href="index.html#designers">Designers</a>'));
 });
 
 test("a page marks itself, and only itself, as the current one", () => {
@@ -103,11 +129,14 @@ test("the overview page shows a card for every example, in the menu's order", as
   // the pattern, sound, explosion and HUD designers were pages you could only
   // reach if you already knew to open the menu.
   const html = await readFile(new URL("../site/index.html", import.meta.url), "utf8");
-  const start = html.indexOf('<section id="examples">');
-  assert.ok(start >= 0, "site/index.html has an examples section");
-  const section = html.slice(start, html.indexOf("</section>", start));
-  const cards = [...section.matchAll(/<a class="card link" href="([^"]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(cards, EXAMPLES.map(([href]) => href));
+  // The designers have a section of their own, held to their menu the same way.
+  for (const [id, list] of [["examples", EXAMPLES], ["designers", DESIGNERS]]) {
+    const start = html.indexOf(`<section id="${id}">`);
+    assert.ok(start >= 0, `site/index.html has a section with the id ${id}`);
+    const section = html.slice(start, html.indexOf("</section>", start));
+    const cards = [...section.matchAll(/<a class="card link" href="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(cards, list.map(([href]) => href), `the ${id} section's cards`);
+  }
 });
 
 test("no page states a version outside a marker, or a count of tests", async () => {

@@ -165,6 +165,8 @@ code, kbd, samp { font-family: var(--mono); font-size: .88em; }
   box-shadow: 0 12px 32px color-mix(in srgb, var(--game-surface-canvas) 55%, transparent);
 }
 .nav-menu-panel a { display: block; }
+/* "Construction-set shell" is a little wider than the panel's least width. */
+.designers-menu .nav-menu-panel { min-width: 215px; }
 
 /* The skin picker only exists once the module loads -- it needs the real
    `builtInSkins` from the package -- so it must cost nothing when it does not. */

@@ -61,7 +61,7 @@ try {
     <a href="index.html">Overview</a>
     <a href="gamemaker.html">Start a game</a>
     <a href="arcade.html">Features</a>
-    <details class="nav-menu" data-current="">
+    <details class="nav-menu">
       <summary>Examples</summary>
       <div class="nav-menu-panel">
         <a href="runnjump.html">2D platformer</a>
@@ -71,14 +71,20 @@ try {
         <a href="topdown.html">Top-down action</a>
         <a href="wheels.html">Rover and stunt bike</a>
         <a href="racing.html">RC and tabletop racing</a>
-        <a href="studio.html" aria-current="page">Sprite studio</a>
-        <a href="shell.html">Construction-set shell</a>
-        <a href="patterns.html">Pattern designer</a>
-        <a href="sfx.html">Sound designer</a>
-        <a href="burst.html">Explosion designer</a>
-        <a href="hud.html">HUD designer</a>
         <a href="rollback.html">Multiplayer lab</a>
         <a href="skins.html">Skins</a>
+      </div>
+    </details>
+    <details class="nav-menu designers-menu" data-current="">
+      <summary>Designers</summary>
+      <div class="nav-menu-panel">
+        <a href="studio.html" aria-current="page">Sprite studio</a>
+        <a href="patterns.html">Pattern designer</a>
+        <a href="sfx.html">Sound designer</a>
+        <a href="music.html">Music designer</a>
+        <a href="burst.html">Explosion designer</a>
+        <a href="hud.html">HUD designer</a>
+        <a href="shell.html">Construction-set shell</a>
       </div>
     </details>
     <details class="nav-menu games-menu">
@@ -352,6 +358,7 @@ const { asset, error } = await openSprite(file)   // and says WHY a bad one was 
             <li><code>AnimationStudio</code> — the clip editor <a href="#animation">described above</a>, live in the demo.</li>
             <li><code>BulletPatternStudio</code> — the bullet-pattern designer, on <a href="patterns.html">its own page</a>.</li>
             <li><code>SfxStudio</code> — the sound-effect designer, on <a href="sfx.html">its own page</a>.</li>
+            <li><code>MusicStudio</code> — the music designer: a timeline of clips, a piano roll, a tone designer and MIDI keyboard input, on <a href="music.html">its own page</a>.</li>
             <li><code>BurstStudio</code> — the explosion designer as a dialog a host opens; <a href="burst.html">the explosion page</a> designs the same document.</li>
             <li><code>TilesetStudio</code> — collision shapes and flags painted onto a platformer tileset, with a preview that draws the surface the collision code will honour. It edits the tileset <a href="runnjump.html">2DRunNJump</a> plays on.</li>
             <li><code>HitboxEditor</code> — the shape a sprite is struck within: circles and polygons drawn over the art, for when the outline the engine reads off the picture is not the one the author wants.</li>
@@ -448,6 +455,7 @@ import "@ccllc/studio/styles.css";
       <a href="gamemaker.html">Start a game</a>
       <a href="arcade.html">Features</a>
       <a href="index.html#examples">Examples</a>
+      <a href="index.html#designers">Designers</a>
       <a href="coop.html">Multiplayer</a>
       <a href="docs/">Guides</a>
       <a href="https://github.com/spooneyryan/GameBase-public">Repository</a>

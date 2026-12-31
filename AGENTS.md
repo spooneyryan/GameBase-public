@@ -144,8 +144,8 @@ already exist.
 
 | Package | Kind | What it is | Needs | Take it when |
 |---|---|---|---|---|
-| **`@ccllc/arcade`** | npm | the browser game runtime: settings, documents and shelves, the loop, input, display, render caches and the pixel presenter, skins, the HUD, sprites, bullet patterns, sound, explosions, physics, seven genre simulations, 3D views, telemetry | a browser. **No build step and no dependencies**: plain ES modules with hand-written `.d.ts`, loadable through an import map | any browser game. It has no opinion about multiplayer |
-| **`@ccllc/studio`** | npm | React authoring surfaces over arcade's document formats: the sprite editors (pixel, image, vector) and the hit-shape editor, the animation, tileset, bullet-pattern, sound-effect and explosion designers, schema-driven property fields, the shared editor chrome, and the construction-set shell (the frame, the rails, the help and settings sheets, the launcher) | React 19+ and a bundler; peer-depends on `@ccllc/arcade`; its stylesheet imported once. The one package here that ships compiled output | a construction set or an in-game editor. Its `./render` subpath draws saved sprites at play time with no React in it |
+| **`@ccllc/arcade`** | npm | the browser game runtime: settings, documents and shelves, the loop, input, display, render caches and the pixel presenter, skins, the HUD, sprites, bullet patterns, sound, music, explosions, physics, seven genre simulations, 3D views, telemetry | a browser. **No build step and no dependencies**: plain ES modules with hand-written `.d.ts`, loadable through an import map | any browser game. It has no opinion about multiplayer |
+| **`@ccllc/studio`** | npm | React authoring surfaces over arcade's document formats: the sprite editors (pixel, image, vector) and the hit-shape editor, the animation, tileset, bullet-pattern, sound-effect, music and explosion designers, schema-driven property fields, the shared editor chrome, and the construction-set shell (the frame, the rails, the help and settings sheets, the launcher) | React 19+ and a bundler; peer-depends on `@ccllc/arcade`; its stylesheet imported once. The one package here that ships compiled output | a construction set or an in-game editor. Its `./render` subpath draws saved sprites at play time with no React in it |
 | **`@ccllc/coop`** | npm | deterministic lockstep with rollback, the client half. `./determinism` (seeded PRNG, fingerprints, packing, `coopUrl`), `./replay`, `./spectate`, `./direct` (frames over a WebRTC channel too, opt-in) | a deterministic fixed-timestep simulation first, which is most of the work | two players in one match |
 | **`CCLLC.Coop.Relay`** | NuGet | the server half: a lobby and relay that pairs two sockets and forwards opaque frames. Holds no game state, so one relay serves every game | .NET 10. `Relay.Run(socket)` in an ASP.NET host is the whole integration | with `@ccllc/coop`, on the same version, or they refuse to pair |
 | **`@ccllc/coop-testkit`** | npm, **devDependency only** | two simulated clients over a link with latency, jitter and loss, against a fake relay held to the same conformance suite as the real one | never the production bundle | every co-op game, before its first real match |
@@ -162,7 +162,7 @@ has a section per module, with the failure each design decision prevents.
 | Layer | Modules | What it is for |
 |---|---|---|
 | `core` | `settings` `document` `library` `session` `storage` `idb-storage` `scores` `loop` `perf` `pacing` `history` `fields` `validate` `report` `trig` `stick` | schema-driven settings that apply live and degrade to memory; versioned save and level formats with migration, share links and downloads; the named-document shelf and the one editor session model over it; storage that never throws, and an IndexedDB store for a shelf that outgrows localStorage; a top-N score board; the fixed-timestep loop; a frame sampler that scales quality; a pacing monitor; an undo stack; a field schema for property panels; validators; deterministic trigonometry; the quantized stick model |
-| `platform` | `display` `presentation` `input` `pad-seats` `pad-nav` `touch` `audio` `music` `lifecycle` `frame-cap` `camera-gestures` | canvas sizing with DPR, letterboxing and pointer mapping; full screen and a remembered window size; keyboard, gamepad and virtual controls behind one action map; which pad is whose, and menus by pad; the shared audio context; per-level music with crossfades; pause on hide and blur; a player's frame-rate ceiling; wheel, drag and pinch for a camera |
+| `platform` | `display` `presentation` `input` `pad-seats` `pad-nav` `controls` `touch` `audio` `music` `midi` `lifecycle` `frame-cap` `camera-gestures` | canvas sizing with DPR, letterboxing and pointer mapping; full screen and a remembered window size; keyboard, gamepad and virtual controls behind one action map; which pad is whose, and menus by pad; controls a player sets, kept per pad; the shared audio context; per-level music with crossfades; a MIDI keyboard as an input; pause on hide and blur; a player's frame-rate ceiling; wheel, drag and pinch for a camera |
 | `render` | `layers` `sprites` `presenter` `motion` `view-camera` | canvases cached on a key so unchanged pixels are never repainted, scrolling tilemaps on the same idea and big worlds in chunks for a camera that zooms, a sprite cache that bakes procedural and raster art alike, the final nearest-neighbour pass with scanline, LCD and CRT filters, poses interpolated between fixed steps, and the view camera: follow, zoom, pan, shake |
 | `skin` | `contract` `skin` `skins` | validated visual tokens that reach both DOM variables and canvas colours, derived from a hue or loaded from a file |
 | `hud` | `contract` `format` `css` `view` `presets` `document` | the heads-up display as a document: score, lives, time, bars and text in seven slots, style tokens as `--hud-*` variables, the author's own CSS over published hooks, mounted in a shadow root and fed values outside the step |
@@ -170,6 +170,7 @@ has a section per module, with the failure each design decision prevents.
 | `sprite` | `assets` `document` `animation` `gif` `quantize` | the three sprite kinds and their document, animation clips, GIF decoding, palette quantization |
 | `patterns` | `patterns` `document` | designed projectile fire: authored patterns advanced deterministically |
 | `sfx` | `synth` `player` `renderer` `worker` `document` | an 8-bit synth whose sounds are data, not assets, with cached playback, off-thread rendering and WAV export |
+| `song` | `tone` `contract` `stream` `player` `midi` `midi-player` `document` `samples` | music as data: gated synth tones, a song document of tracks, patterns and clips, one stream that renders it (to a seamless loop, a WAV, or live against the audio clock), Standard MIDI Files in and out, and a MIDI file player that needs no song |
 | `burst` | `contract` `frames` `draw` `document` | the explosion designer's document and runtime, drawn smooth or pixel-snapped, baked to a sheet or exported as SVG |
 | `physics` | `shapes` `world` | rigid bodies: boxes and circles that stack, topple, sleep and get launched, with contact events |
 | `shmup` | `contract` `formation` `movement` `damage` `world` `document` `replay` | the scrolling shooter: levels, formations, weapons, damage, replay. Starline's engine |
@@ -214,7 +215,7 @@ npm run create:game -- --name "My Game" --out ../MyGame --features arcade.input,
 
 (drop `--plan` to write), and the positional form
 `npm run create:game -- ../MyGame "My Game"` is the complete co-op preset. It
-catalogs **35 features in four groups** — browser foundation, genre
+catalogs **38 features in four groups** — browser foundation, genre
 foundations, multiplayer, authoring — infers the least-complex build
 (`plain-esm`, or `vite-ts` when a feature needs a bundler), writes one
 runnable, documented demo per direct choice, and generates the project's own
@@ -307,6 +308,7 @@ have been. `npm run setup:clone` runs the two when they are needed, and
 | keyboard, gamepad, touch | `createInput` and `createTouchControls`, one action map; `core/stick` for sticks | reading `event.key` inside game rules |
 | a pad for each player | `createPadSeats`, `forSeat(seat)` as each player's `createInput` `getGamepads` | `getGamepads()[seat]`, which is indexed by connection slot and hands a lone pad to player two |
 | menus a pad can work | `createPadNav` over the game's DOM screens; `ownKeys` for a screen that answers arrows itself | a pad branch in every screen's key handler |
+| controls a player can change | `createBindings` beside the input, and `createControlsScreen` for the page; `input.rebind` and `input.capture` under them | a second `createInput` built from saved keys; pad buttons fixed in code |
 | settings that persist and validate | `defineSettings` | ad hoc `localStorage` reads |
 | a save or level file | `defineFormat`, then `defineLibrary` for the shelf and `createDocumentSession` for the editor | `JSON.parse` scattered through the UI |
 | a shelf that has outgrown localStorage | `createIndexedDbStorage` as the library's `storage` | a bigger localStorage; there is none |
@@ -325,6 +327,10 @@ have been. `npm run setup:clone` runs the two when they are needed, and
 | a score, lives, a timer or a health bar on screen | `createHudPreset` or a designed document, `mountHud` over the canvas, `update` from the render pass (`hud`) | `fillText` inside the render loop, or a hand-positioned div per readout |
 | sound effects with no asset pipeline | `createSfxPlayer` over an `SfxDefinition`; `createSfxRenderer` off-thread; `sfxToWav` to export | |
 | background music | `createMusic`, `playFor` at every level start, `null` for silence | |
+| music written as a song, with no audio file | a `SongDefinition` (`@ccllc/arcade/song`) and a `createMusic` track `{ render: (rate) => renderSong(song, { sampleRate: rate, loop: true }) }`; `MusicStudio` (`@ccllc/studio`) to write it | a second music player beside `createMusic` for a fixed theme |
+| music that changes while it plays, or live keys | `createSongPlayer`: `play`, `update(song)`, `noteOn`/`noteOff` | rendering the whole song again on every edit |
+| a `.mid` file played, with no designer | `createMidiPlayer` (`@ccllc/arcade/song`): `await load(url)`, check `ok`, then `play`/`pause`/`seek`; `renderMidi` for a `createMusic` track | `midiToSong` then `createSongPlayer`: a song keeps one tempo and drops what does not fit |
+| a MIDI keyboard | `createMidiInput` (`@ccllc/arcade/platform`): `connect()` from a click, and show its `error` | calling `navigator.requestMIDIAccess` and assuming it exists |
 | designed bullet fire | `createBulletPatternRuntime` and `advanceBulletPattern` inside the step | |
 | explosions | `createBurstRuntime`, `advanceBurst`, `drawBurst`, fired from drained events | bursts inside the step |
 | things that stack, fall and get launched | `createPhysicsWorld`; render `world.bodies` yourself | mutating physics from a render |

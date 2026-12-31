@@ -1,13 +1,14 @@
 // Bundles the live demos: the @ccllc/studio sprite editors for
 // site/studio.html, the bullet-pattern designer for site/patterns.html, the
-// sound-effect designer for site/sfx.html, the construction-set shell for
-// site/shell.html, and the rollback lab for site/rollback.html -- plus the
+// sound-effect designer for site/sfx.html, the music designer for
+// site/music.html, the construction-set shell for site/shell.html, and the
+// rollback lab for site/rollback.html -- plus the
 // sound synth's render worker, emitted beside them.
 //
 // These are the only built artifacts on an otherwise no-build site, and the
 // departure is deliberate: @ccllc/studio is React, React needs a bundler, and
 // Ryan asked for live demos rather than screenshots. The blast radius is
-// contained to exactly those five pages -- every other page keeps opening straight
+// contained to exactly those six pages -- every other page keeps opening straight
 // off the disk, and this script failing must never take the rest of the site
 // with it (which is why build:site runs it first and separately, rather than
 // having build-site.mjs swallow it).
@@ -44,6 +45,8 @@ await build({
     { in: resolve(root, "site/demo/studio-demo.jsx"), out: "studio-demo" },
     { in: resolve(root, "site/demo/pattern-demo.jsx"), out: "pattern-demo" },
     { in: resolve(root, "site/demo/sfx-demo.jsx"), out: "sfx-demo" },
+    // The music designer over a host that owns one song, for site/music.html.
+    { in: resolve(root, "site/demo/music-demo.jsx"), out: "music-demo" },
     // The construction-set shell, with the launcher and the smallest
     // complete set wearing it, for site/shell.html.
     { in: resolve(root, "site/demo/shell-demo.jsx"), out: "shell-demo" },

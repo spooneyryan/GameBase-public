@@ -25,7 +25,7 @@ ones below it.
 | Layer | Modules | Lifted from |
 |---|---|---|
 | `core` | `settings` `document` `library` `session` `scores` `storage` `idb-storage` `loop` `perf` `pacing` `history` `fields` `validate` `report` `trig` `stick` | SpeegeBall's settings model, Pinball's document format, frame sampler and saved-table shelf, Starline's undo stack. `trig`, `stick` and the `scores` board are new |
-| `platform` | `display` `presentation` `input` `pad-seats` `pad-nav` `touch` `audio` `music` `lifecycle` `frame-cap` `camera-gestures` | Starline's gamepad and letterboxing, Pinball's audio and blur handling, SpeegeBall's pause-on-hide. `touch` and `music` are new; `frame-cap` is the one Burrow Brawl and Carnage each wrote, `camera-gestures` is Burrow Brawl's, `pad-seats` is Pang's (Carnage copied it) and `pad-nav` is Carnage's |
+| `platform` | `display` `presentation` `input` `pad-seats` `pad-nav` `controls` `touch` `audio` `music` `midi` `lifecycle` `frame-cap` `camera-gestures` | Starline's gamepad and letterboxing, Pinball's audio and blur handling, SpeegeBall's pause-on-hide. `touch` and `music` are new; `midi` is the Music Trainer's keyboard connection; `frame-cap` is the one Burrow Brawl and Carnage each wrote, `camera-gestures` is Burrow Brawl's, `pad-seats` is Pang's (Carnage copied it), `pad-nav` is Carnage's, and `controls` is the key rebinding Carnage and Burrow Brawl each wrote, with pad controls added |
 | `render` | `layers` `sprites` `presenter` `motion` `view-camera` | Shared render caches (the chunked one Carnage's) and the view camera Burrow Brawl and Carnage each wrote, plus Abuse's source/display scanline distinction, generalized into a true-colour final pass with modern overlays and a Canvas2D fallback, and its original tube shader as the opt-in `crt` filter |
 | `skin` | `contract` `skin` `skins` `document` | The Game Skin Lab's token contract and validator, extended to reach the canvas |
 | `hud` | `contract` `format` `css` `view` `presets` `document` | The HUD designer: readouts in seven slots, style tokens as `--hud-*` variables, the author's own CSS over published hooks, mounted in a shadow root and fed values outside the step. New |
@@ -41,6 +41,7 @@ ones below it.
 | `wheels` | `contract` `terrain` `vehicle` `world` `samples` `document` `replay` | The side-scrolling vehicle pack: a rover and a trials bike over ground that is a line, not a grid. New |
 | `racing` | `contract` `track` `car` `driver` `world` `authoring` `fields` `samples` `document` `replay` | The top-down racing pack: RC trucks and tabletop micro cars on a track that is a route, not a picture, against a field that is part of the simulation. New |
 | `sfx` | `synth` `player` `renderer` `document` | New |
+| `song` | `tone` `contract` `stream` `player` `midi` `midi-player` `document` `samples` | Designed music: a gated synth voice, a song document, one stream that renders it, and Standard MIDI Files in and out; and a MIDI file player that plays a `.mid` as written, with no song in between. The tone's patch model and built-in voices began in the Music Trainer |
 | `burst` | `contract` `frames` `draw` `document` | The explosion designer: one document, drawn smooth or as pixel art, baked to a sheet or exported as SVG. New |
 | `telemetry` | `createTelemetry` | New |
 | `net` | `transport` `input-log` | New |
@@ -94,7 +95,9 @@ while developing. Passing nothing costs nothing.
 | `document.rejected` | A save or level was turned away, with the reason. A spike in `future` means players are on stale builds; a spike in `corrupt` means something upstream is truncating saves. |
 | `document.too-large-to-share` | Someone's own work hit a cap we chose, which is a reason to reconsider the cap. |
 | `loop.overrun` | The simulation fell behind real time and discarded a step budget. Throttled to one event per five seconds carrying a `suppressed` count, because a sustained problem reports every frame by definition. |
-| `music.load-failed` | A background track could not be fetched or decoded, with the src and the reason. The player hears silence; without this nothing says why. |
+| `music.load-failed` | A background track could not be fetched, decoded or rendered, with the src and the reason. The player hears silence; without this nothing says why. |
+| `midi.connect-failed` | Web MIDI was there and asking for it did not work, with the reason: `permission-denied` when the user refused, `failed` for anything else. |
+| `midi.load-failed` | A MIDI file could not be loaded, with the src and the reason: `fetch-failed`, `invalid` for bytes that are not a MIDI file, `empty` for one with no notes. The call also returns it; this is for the load nobody checked. |
 | `music.unknown-track` | A play named a track nobody defined — usually a typo in a per-level assignment. |
 | `hud.unknown-field` | A game fed the HUD a value under an id no readout owns — a misspelled `lifes` is otherwise a readout that silently never moves. Once per id per view. |
 | `hud.css-rejected` | The author's stylesheet in a HUD document was refused whole, with the reasons. The readouts still mount; the CSS is dropped. |
@@ -198,6 +201,7 @@ anything has been saved under it.
 | `defineAnimationFormat` | `sprite` | `arcade-animation-set` | 128 KB | `.animation.json` |
 | `defineBulletPatternFormat` | `patterns` | `arcade-bullet-pattern` | 64 KB | `.pattern.json` |
 | `defineSfxFormat` | `sfx` | `arcade-sfx` | 16 KB | `.sfx.json` |
+| `defineSongFormat` | `song` | `arcade-song` | 256 KB | `.song.json` |
 | `defineBurstFormat` | `burst` | `arcade-burst` | 64 KB | `.burst.json` |
 | `defineHudFormat` | `hud` | `arcade-hud` | 64 KB | `.hud.json` |
 | `defineSkinFormat` | `skin` | `arcade-skin` | 32 KB | `.skin.json` |
@@ -788,6 +792,19 @@ letterboxing, and guessing would be wrong in exactly the games that letterbox.
 Its position deliberately survives blur: an aim that snaps to the origin on
 alt-tab is worse than the stuck flipper `releaseAll` exists to prevent.
 
+The map is the player's to change. `actions` is what a first visit plays
+with; `rebind(name, {keys, pad})` replaces either half of one action while
+the game runs, and lets the action go first so a key held across the change
+does not stay down. `bindings()` is the map as it stands, as a copy.
+`capture(listener)` takes the next key, pad button or stick push instead of
+acting on it, and calls the listener once with `{key}`, `{button}` or
+`{axis: {index, dir}}`; call the `poll` it returns every frame for a pad.
+What the pad was already holding is not taken, so the A that pressed "change
+this" is not the answer. `padId` is the pad's id (null for none, `""` for a
+pad with no name), `padStandard` whether the browser knows its layout, and
+`onPadChange` says when a different one is being read. That is the
+mechanism; the screen and the saving are [controls](#controls-a-player-sets).
+
 #### Pad seats
 
 `input` reads the first connected pad. With two players, which pad is whose
@@ -858,6 +875,66 @@ run in Node over a fake document. `start()` polls every frame while any pad
 is connected and sleeps on `gamepadconnected` while none is; a game with its
 own frame loop may call `poll()` from it instead. `stop()` ends both. Carnage
 wrote it.
+
+`suspended` is for the moment a screen wants the pad to itself: while it
+returns true the pads are still read and nothing is moved, clicked or sent,
+and the moment after counts as a new screen. The controls screen below is
+the case it was made for.
+
+#### Controls a player sets
+
+`platform/controls` is the settings page Carnage and Burrow Brawl each wrote
+for their keys, and the half neither had: what a pad's buttons do. A handheld
+is the reason. Its buttons are not always where the standard layout says,
+and a game that fixes "fire is button 2" cannot be put right by its player.
+
+```js
+import { createInput, createBindings, createControlsScreen, createPadNav } from "@ccllc/arcade/platform";
+
+const input = createInput({ actions });
+const bindings = createBindings({ input, namespace: "my-game" });   // saved choices are in force from here
+
+const controls = createControlsScreen({ bindings, labels: { fire: "Fire", jump: "Jump" } });
+settingsPage.append(controls.element);
+controls.open();                                                    // and close() when it is hidden
+
+createPadNav({ screen: () => openScreen(), suspended: () => controls.capturing }).start();
+```
+
+`createBindings` keeps what the player chose and nothing else, under
+`<namespace>.bindings`: an action nobody changed follows the game's map,
+including a map a later version changes. **Keys are kept once and pad
+controls per pad id**, because button 2 on one controller is not button 2 on
+another; a pad's choices come back when the pad does, and a pad never seen
+plays the defaults. `assign(action, control, slot)` gives a control to an
+action and returns `{ok}` or `{ok: false, reason}`; `reserved` is where a
+game says F11 is full screen. `reset()` returns the keys and this pad's
+controls to the game's. With two players, give each input its own namespace.
+
+**Giving a control to one action takes it from any other, and the other gets
+what was replaced.** Choosing B for Jump while B is Fire and A is Jump leaves
+A on Fire. `assignControl(bindings, action, control, slot)` is that rule as
+arithmetic, for a game with a settings page of its own; `controlsOf` is one
+action's controls as the list the slots index, and `controlLabel` names one
+for people (`KeyW` is W, button 0 is A, or `Button 0` on a pad the browser
+does not recognise).
+
+`createControlsScreen` is a table: a row an action, and `slots` buttons
+(two) for each of its keys and pad controls. Pressing one asks for the new
+control and takes the next thing pressed. Esc cancels a key; a pad cell is
+cancelled by any key or by waiting `timeoutMs` (six seconds), since every
+button on the pad has to be choosable. The pad's column wakes when a pad is
+first pressed. It is ordinary buttons, so `createPadNav` works it like any
+screen. `devices: ["pad"]` or `["keys"]` shows one column, and `actions`
+chooses and orders the rows. Its look is `CONTROLS_SCREEN_CSS`, added to the
+document once unless `styles: false`; the colours are custom properties
+(`--controls-accent`, `--controls-line`, `--controls-fill`) on
+`.controls-screen`.
+
+`pad-nav` reads the standard layout whatever the player chose: A still
+presses and the d-pad still moves in menus. `controls-demo.html` at the
+repository root is this section running, with a readout of what the
+connected pad reports.
 
 ### `platform/touch`
 
@@ -948,8 +1025,9 @@ layer uses `Math.random` because it may.
 Background music: recorded pieces, assigned per level, one sounding at a time.
 The third audio module and the one that plays *files* — anything the browser's
 `decodeAudioData` accepts, which is MP3, OGG, WAV, M4A/AAC and FLAC everywhere
-that matters. `platform/audio` plays declared tones, `sfx` renders designed
-documents; none of the three imports another, and a game may use all three.
+that matters — or a buffer it is handed a way to render. `platform/audio` plays
+declared tones, `sfx` renders designed documents; none of the three imports
+another, and a game may use all three.
 
 ```js
 import { createMusic } from "@ccllc/arcade/platform";
@@ -990,6 +1068,41 @@ context from a gesture, so `createLifecycle({ audio: music })` works the same
 as with the other two. Loading is `fetch` + `decodeAudioData`, both swappable,
 so the tests run in node without an audio device — and failures report as
 `music.load-failed` rather than as unexplained silence.
+
+A track may be **rendered instead of fetched**: `{ render: (sampleRate) =>
+Float32Array }` in place of `src`. It is called once, at the context's own
+sample rate, and its samples are cached and played like a decoded file — which
+is how a song from `@ccllc/arcade/song` becomes a level's music with no audio
+file in the build. A render that throws is a failed load like any other, and
+reports `music.load-failed`.
+
+### `platform/midi`
+
+A MIDI keyboard as an input device. Web MIDI is asked for once, every input is
+listened to, and a keyboard plugged in afterwards is picked up without asking
+again.
+
+```js
+import { createMidiInput } from "@ccllc/arcade/platform";
+
+const midi = createMidiInput({
+  onNote: ({ type, pitch, velocity }) => (type === "on" ? press(pitch, velocity) : release(pitch)),
+  onDevices: (names) => showDevices(names),
+});
+
+const result = await midi.connect();   // from a click: the browser asks the user
+if (!result.ok) showWhy(result.error); // "unsupported" | "permission-denied" | "no-device" | "failed"
+```
+
+`connect` never rejects: the four ways it can fail are four values of
+`error`, because each wants a different sentence on screen — this browser has
+no MIDI, the user said no, nothing is plugged in, or something else broke.
+A refusal and a failure also report `midi.connect-failed`. A note-on with velocity zero is
+delivered as an `off`, which is how most keyboards send one. `readMidiNote`
+is the decoding by itself, for a host with its own access to the bytes.
+
+Like every input here it is presentation: a note from a keyboard belongs in
+the game's input for a tick, not inside `step()`.
 
 ### `platform/lifecycle`
 
@@ -2322,6 +2435,179 @@ plays *declared* layered tones with per-effect cooldowns ("the bumper went
 bing"), this one renders *designed* documents a person shaped in an editor.
 `@ccllc/studio`'s `SfxStudio` is the React designer; Pinball's is imperative
 DOM. Both are views over this instrument.
+
+### `song`
+
+Designed music: `sfx`'s counterpart for a tune. A `SongDefinition` is a JSON
+document — tones, tracks that play them, patterns of notes, and clips that
+place patterns on a timeline — and `createSongStream` turns one into samples
+with nothing but arithmetic. Same document, same buffer, on every machine.
+
+```js
+import { createMusic } from "@ccllc/arcade/platform";
+import { renderSong, sampleSong } from "@ccllc/arcade/song";
+
+const theme = sampleSong();   // or a .song.json the designer exported
+const music = createMusic({
+  tracks: {
+    level1: { render: (sampleRate) => renderSong(theme, { sampleRate, loop: true }) },
+  },
+});
+music.play("level1");
+```
+
+That is the whole of using a song in a game: `renderSong` with `loop` returns
+a buffer exactly the song's length with the last notes' ring-out folded onto
+the opening, so it repeats without a seam, and `platform/music` plays it like
+any other track. `songToWav` writes the same samples as a file.
+
+**A tone is a gated voice, not a sound effect.** An `sfx` document has a
+length; a note is held for as long as the key is, so a tone has an
+attack-decay-sustain-release envelope and a note-off. `createToneVoice(tone,
+{ pitch, velocity, sampleRate })` is one sounding note: `render(out, offset,
+count)` *mixes* into a buffer, `release()` lets the key go, and `done` says
+when it has faded. The oscillator is a square (with a duty cycle), the
+32-step triangle, a saw, a sine, or LFSR noise; around it sit an optional
+second detuned oscillator, two-operator FM (`fmRatio`, `fmDepth`, `fmDecay`),
+a pitch drop for drums and plucks, delayed vibrato, and a resonant low-pass
+with the envelope routed to its cutoff. `TONE_PRESETS` names eighteen to start
+from — leads, basses, a piano, an organ, strings, a bell, a kick, a snare —
+and `createTonePreset(name)` returns one. `TONE_RANGES` and `TONE_FIELDS` are
+the schema a designer builds its sliders from, as `SFX_RANGES` and
+`SFX_FIELDS` are for effects.
+
+**Time is ticks**, `SONG_TICKS_PER_BEAT` (96) to the beat, so a sixteenth, a
+triplet and a thirty-second are whole numbers. A note is `{ at, pitch, length,
+velocity }` inside a pattern; a clip is `{ track, pattern, at }`. Two clips of
+one pattern are one bar written once. `normalizeSong` clamps and repairs and
+never throws — a clip whose track is gone is dropped, a note past its
+pattern's end is dropped, two notes on one key at one moment become one — and
+`songEvents(song)` flattens the lot into the notes that sound, in order.
+`songLength` is the end of the last clip carried up to a bar line.
+
+**One stream renders everything.** `createSongStream(song, { sampleRate,
+from, loop, click })` fills buffers a block at a time; `renderSong` runs it to
+the end, and `createSongPlayer` runs it against the audio clock:
+
+```js
+import { createSongPlayer } from "@ccllc/arcade/song";
+
+const player = createSongPlayer({ onEnd: () => setPlaying(false) });
+player.play(song, { from: 0, loop: true });
+player.play(song, { from: -songBarTicks(song) }); // a bar of clicks first: a count-in
+player.update(edited);                      // a new document under a running song
+const key = player.noteOn(tone, 60, 0.8);   // a live key, over the top
+player.noteOff(key);
+player.position;                            // ticks: what is being heard now
+player.time;                                // the same, in seconds
+```
+
+The player queues blocks a fifth of a second ahead on the main thread rather
+than in an AudioWorklet: a worklet is a second file a deployment has to serve
+from the right place, which is the caveat `sfx/worker.js` already carries, and
+a song's block is a few hundred microseconds of arithmetic. `update` hands the
+sounding voices from the old stream to the new one, so an edit does not cut
+the notes that are ringing. A `from` below zero is a count-in: the metronome
+on every beat until the song starts, whether or not `click` is on, with
+`position` negative until it does, and heard once even when the song loops. It is for a designer, or music that follows the
+game; a level's fixed theme wants `renderSong` and `platform/music`.
+
+**MIDI is at the edges.** `songToMidi(song)` returns a Standard MIDI File
+(format 1, one MIDI track per song track, drum tones on channel 10) and
+`midiToSong(bytes)` reads one *to edit*: General MIDI programmes are matched
+to the nearest built-in tone and the drum channel becomes kick, snare and
+hi-hat tracks. A song has one tempo, so only the file's first is kept. It
+throws a `DocumentError` — `invalid`, `unsupported` or `empty` — for bytes
+that cannot become a song. `defineSongFormat` makes a song a `.song.json`
+file and a share link like every other document here, and `createDefaultSong`
+is the blank one. Live MIDI *input* is not here but in `platform/midi`,
+because it is a device and this layer has none.
+
+Like `sfx`, the stream is deterministic and may be rendered anywhere; the
+player is presentation and belongs outside `step()`.
+
+#### Playing a MIDI file
+
+A game that has a `.mid` and wants to hear it needs no song, no designer and
+no React: `createMidiPlayer` is in this module, which imports nothing outside
+the package.
+
+```js
+import { createMidiPlayer } from "@ccllc/arcade/song";
+
+const midi = createMidiPlayer({ onEnd: () => showReplayButton() });
+
+const result = await midi.load("music/title.mid");   // a URL, a File, or bytes
+if (!result.ok) console.warn(result.error);          // "fetch-failed" | "invalid" | "empty"
+
+midi.play({ loop: true });   // from a click: browsers gate audio on a gesture
+midi.pause();                // play() carries on from here
+midi.seek(42);               // seconds; a playing file keeps playing
+midi.time;                   // seconds: what is being heard now
+midi.duration;
+midi.volume = 0.5;
+midi.sequence;               // name, parts, notes, tempos: what the file says
+```
+
+`load` takes a URL to fetch, a `File` from a file picker, a `Response`, an
+`ArrayBuffer` or typed array, or a sequence already read. It never rejects: a
+file that cannot be loaded is `{ ok: false, error }` and a `midi.load-failed`
+report, and the file that was loaded stays loaded and playing. `stop()` goes
+back to the top; `loop` and `volume` may be set while the file plays.
+
+**It plays the file, not a song made from it.** `midiToSong` is for the
+designer and makes a designer's trade: one tempo, sixteen tracks, three
+drums. The player keeps the file's own clock instead. `parseMidi(bytes)` is
+the reader under both, and it reads a file the way an instrument would: all
+tracks on one clock, so a tempo change in the conductor track moves every
+track and a programme change reaches a channel's notes in whichever track
+they are; a key let go under the sustain pedal sounds until the pedal comes
+up; channel volume and expression are read where each note starts, and heard
+as their square. Files timed in SMPTE frames are read. It returns a
+`MidiSequence` — `notes` in seconds, `parts`, `tempos`, `duration` — and
+throws a `DocumentError`, `invalid` or `empty`.
+
+**A MIDI file says which key and how hard, and nothing about the sound.**
+The sound is this package's eighteen tones standing in for General MIDI's
+hundred and twenty-eight instruments, by family — every piano is `Piano`,
+and the drum channel is kick, snare and hi-hat — so a file sounds like a chip
+tune of itself, not like a sound module. `midiProgramTone(program)` and
+`midiDrumTone(key)` are that choice. To make another, pass `tones`:
+
+```js
+const midi = createMidiPlayer({
+  tones: ({ program, drums, key }) => {
+    if (drums) return undefined;            // the default drum for this key
+    if (program === 0) return myPiano;      // a tone saved from the designer
+    if (program >= 24 && program < 32) return "Pluck";   // a built-in, by name
+    if (program === 122) return null;       // silence
+  },                                        // nothing returned: the default
+});
+```
+
+Not played: pitch bend, pan (the mix is mono), every controller but volume,
+expression and the sustain pedal, and General MIDI's sound-effect programmes
+(121–128: seashore, helicopter, gunshot), which nothing here can stand in
+for and are left out rather than played as a lead.
+
+**Three ways in.** `createMidiPlayer` is the jukebox. For a level's fixed
+theme, `renderMidi(bytes, { sampleRate, loop: true })` is the whole piece as
+a buffer that repeats without a seam, which `createMusic` takes as a track's
+`render` exactly as it takes `renderSong`; it keeps playing in a background
+tab, where the player's queue would run dry. Rendering is about thirty times
+faster than real time, so a four-minute file is several seconds of work and
+forty megabytes of samples: right for a loop of a few bars, wrong for a
+symphony. `createMidiStream(bytes, { sampleRate, from, loop })` is the same
+samples a block at a time.
+
+The player sounds through a song player, its own unless handed one:
+`createMidiPlayer({ player })` shares a game's `createSongPlayer`, and with
+it the audio context. One piece plays at a time on a song player, so
+starting a MIDI file stops a song and the other way round. Underneath,
+`createNoteStream` is the mixer a song and a MIDI file both render through
+— which is why the two are one synth at one level — `renderStream` runs any
+stream to its end, and `player.playStream` queues any stream against the
+audio clock.
 
 ### `burst`
 

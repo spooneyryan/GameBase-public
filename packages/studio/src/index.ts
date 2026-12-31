@@ -17,12 +17,15 @@ export type {
   VectorSpriteAsset,
 } from "@ccllc/arcade/shmup";
 export type { SfxDefinition } from "@ccllc/arcade/sfx";
+export type { SongDefinition, ToneDefinition } from "@ccllc/arcade/song";
 export type { TileDef, TilesetDef } from "@ccllc/arcade/runnjump";
 export type { AnimationClip, AnimationSet } from "@ccllc/arcade/sprite";
 
 export { SpriteStudio } from "./SpriteStudio.js";
 export { BulletPatternStudio } from "./BulletPatternStudio.js";
 export { SfxStudio } from "./SfxStudio.js";
+export { MusicStudio } from "./MusicStudio.js";
+export type { MusicStudioProps } from "./MusicStudio.js";
 export { AnimationStudio } from "./AnimationStudio.js";
 export type { AnimationStudioProps } from "./AnimationStudio.js";
 export { TilesetStudio } from "./TilesetStudio.js";
@@ -118,3 +121,89 @@ export { SHELL_STAGE_MIN, fitRails, railWidth } from "./shell-layout.js";
 export type { RailFit } from "./shell-layout.js";
 export { Launcher } from "./Launcher.js";
 export type { ConstructionSetEntry, LauncherProps } from "./Launcher.js";
+
+// The music designer's editing, without the designer: the grid, the piano
+// roll's geometry, the typing keys as a piano, and every change to a song as
+// a function over a draft. A host building its own sequencer over a
+// @ccllc/arcade/song document starts from these.
+export {
+  DRUM_INSTRUMENTS,
+  MUSIC_GRIDS,
+  MUSIC_INSTRUMENTS,
+  MUSIC_KEY_NAMES,
+  MUSIC_PANELS,
+  MUSIC_KEY_SEMITONES,
+  MUSIC_SCALES,
+  MUSIC_SCALE_KEYS,
+  ROLL_ROWS,
+  addClip,
+  addTrack,
+  appendClip,
+  clipAtTick,
+  clipBars,
+  clipFits,
+  clipSpan,
+  copyNotes,
+  countInBeats,
+  dragPatternBeats,
+  duplicateClip,
+  duplicateTrack,
+  firstFreeBar,
+  fitToScale,
+  floorToGrid,
+  followScroll,
+  formatBeats,
+  formatPosition,
+  guessKey,
+  inScale,
+  isDrumTone,
+  isInstrument,
+  keyPitch,
+  moveClip,
+  moveNotes,
+  moveNotesInScale,
+  musicScale,
+  noteAt,
+  noteKey,
+  notesInRect,
+  notesSpan,
+  panelForKey,
+  pasteNotes,
+  patternCentrePitch,
+  patternUses,
+  prunePatterns,
+  putNote,
+  quantizePattern,
+  recordedNote,
+  removeClip,
+  removeNotes,
+  removeTrack,
+  resizeNotes,
+  rollNotePart,
+  rollNoteRect,
+  rollPitchAt,
+  rollScrollFor,
+  rollTickAt,
+  roundToGrid,
+  scaleDegrees,
+  scaleKeyPitch,
+  scaleName,
+  scaleStep,
+  setNoteVelocity,
+  maxPatternBeats,
+  setPatternBeats,
+  setStep,
+  setTrackInstrument,
+  snapToScale,
+  soloSong,
+  songSection,
+  stepPitch,
+  stepRow,
+  toneUses,
+  trackName,
+  unlinkClip,
+  unlinkTone,
+} from "./music.js";
+export type { MusicGrid, MusicPanel, MusicScale, MusicScaleKind, NoteCopy, RollView } from "./music.js";
+export { DRUM_KINDS, MUSIC_BEATS, addBeat, beatFits, beatGroups, beatSong, beatSteps, drumKind, findBeat } from "./beats.js";
+export type { BeatPlaced, DrumKind, MusicBeat } from "./beats.js";

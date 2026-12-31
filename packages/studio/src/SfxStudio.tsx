@@ -29,7 +29,7 @@ import {
   type SfxRenderer,
   type SfxWave,
 } from "@ccllc/arcade/sfx";
-import { Field, FontScaleControl, RangeControl, Toggle } from "./controls.js";
+import { Field, FontScaleControl, MenuButton, RangeControl, Toggle } from "./controls.js";
 import { safeFilename } from "@ccllc/arcade/core";
 import { editorBindings, useHistory, useKeymap, useStudioFontScale } from "./hooks.js";
 import { CommitFooter, NameField, useDirty, useDirtyGuard, useUnloadGuard } from "./Chrome.js";
@@ -402,8 +402,21 @@ export function SfxStudio({ sound: initialSound, onApply, onCancel }: SfxStudioP
         <div className="pattern-header-actions">
           <button type="button" onClick={undo} disabled={!canUndo}>Undo</button>
           <button type="button" onClick={redo} disabled={!canRedo}>Redo</button>
-          <button type="button" onClick={() => { download(sfxToWav(sound, { sampleRate: SAMPLE_RATE }), "audio/wav", safeFilename(sound.name, "sound", "wav")); setNotice("Exported WAV"); }}>Export WAV</button>
-          <button type="button" onClick={() => { sfxFormat.download(sfxFormat.parse(sound), sound.name); setNotice("Exported"); }}>Export</button>
+          {/* The ways out, in one menu: the sound's own file first, then the one for other programs. */}
+          <MenuButton label="Export" title="Save the sound as a file: the sound itself, or its audio" items={[
+            {
+              label: "Sound file",
+              hint: ".sfx.json",
+              detail: "Every slider, to open here again or to play in a game",
+              run: () => { sfxFormat.download(sfxFormat.parse(sound), sound.name); setNotice("Exported the sound file"); },
+            },
+            {
+              label: "Audio",
+              hint: ".wav",
+              detail: "The sound as it plays now, for any other program",
+              run: () => { download(sfxToWav(sound, { sampleRate: SAMPLE_RATE }), "audio/wav", safeFilename(sound.name, "sound", "wav")); setNotice("Exported WAV"); },
+            },
+          ]} />
           <button type="button" onClick={() => importRef.current?.click()}>Import…</button>
           <input ref={importRef} className="hidden-input" type="file" accept="application/json,.json" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importSound(file); event.target.value = ""; }} />
           <FontScaleControl value={fontScale} onChange={setFontScale} />

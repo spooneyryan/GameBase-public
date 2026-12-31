@@ -75,6 +75,7 @@ export const PRIVATE_PATHS = [
   // Development leftovers at the root.
   "pacing-demo.html",
   "twin-stick-demo.html",
+  "controls-demo.html",
   ".phase4-check.log",
 ];
 

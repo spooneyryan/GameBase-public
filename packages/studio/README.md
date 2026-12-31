@@ -3,19 +3,20 @@
 React authoring surfaces for the browser games: the sprite editors — pixel
 grid, full-resolution image and vector shapes — and the modal that picks
 between them, a hitbox editor, the animation, tileset, bullet-hell pattern,
-sound-effect and explosion designers, and the frame a whole construction set
+sound-effect, music and explosion designers, and the frame a whole construction set
 wears: the document bar and its picker, the shell, property panels drawn from
 a schema, and the launcher. They edit document formats that
 [`@ccllc/arcade`](../arcade/README.md) defines and validates (`SpriteAsset`,
 `Hitbox` and `BulletPatternDefinition` from `/shmup`, `AnimationSet` from
 `/sprite`, `TilesetDef` from `/runnjump`, `SfxDefinition` from `/sfx`,
-`BurstDefinition` from `/burst`) — this package owns the authoring UI, arcade
+`SongDefinition` from `/song`, `BurstDefinition` from `/burst`) — this package owns the authoring UI, arcade
 owns the data.
 
 The sprite editors and pattern designer were extracted from Starline, where
 they ran for months as `app/SpriteEditors.tsx` and
 `app/BulletPatternStudio.tsx`; the APIs are unchanged from those files. The
-sound designer was born here.
+sound designer was born here, and the music designer's keyboard, MIDI
+connection and built-in voices began in the Music Trainer.
 
 **If you are an agent,** this README is the reference for one package, and
 the guide to read first is GameBase's [AGENTS.md](../../AGENTS.md): what
@@ -112,6 +113,152 @@ from the exact samples the engine renders in a game, auto-audition on
 change, and WAV / JSON export. Same contract again: document in, edited copy
 out, the host persists. It wears the pattern designer's chrome and theme
 hooks; the floor for the `/sfx` types is `@ccllc/arcade` 1.3.3.
+
+## The music designer
+
+```tsx
+import { MusicStudio } from "@ccllc/studio";
+
+{editingSong && (
+  <MusicStudio
+    song={editingSong}
+    onApply={(song) => saveSong(song)}
+    onCancel={() => setEditingSong(null)}
+  />
+)}
+```
+
+A sequencer over a `SongDefinition` — the song engine in
+`@ccllc/arcade/song`. Same contract as every designer here: document in,
+edited copy out, the host persists. Four parts share the window:
+
+- **The timeline** — a row per track, clips on bar lines. **+ Track** lists
+  the built-in instruments, and the track it makes arrives with two empty
+  bars selected. Double-click a row to add a clip, drag one to move it (Alt
+  places it on a beat) or onto another track, and drag its right edge for
+  its length: whole bars, or beats with Alt, never over the next clip, and
+  one step to undo. Clips that play one pattern are linked, so they
+  change length together, and the ones linked to the selected clip are
+  drawn with a dashed edge. Click the ruler to set where the song plays
+  from. Each row has Mute and Solo.
+- **The piano roll** — the selected clip's pattern. Click the grid to write a
+  note; drag over the grid to select every note the rectangle touches, with
+  Shift to add. Drag a note to move it and its right edge to stretch it —
+  the cursor shows which. The arrow keys nudge the selection, double-click,
+  right-click or Delete removes it, and Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D
+  copy, cut, paste and repeat it. A paste lands at the marker on the roll's
+  ruler, which a click there moves.
+- **The drum grid** — what a drum track opens as instead of the piano roll:
+  a row for every drum track in the song and a box for every grid step,
+  over the bars of the selected clip. Click a box to switch a hit on or
+  off, and drag along a row to paint several, which is one undo step. A
+  drum's name plays it and selects its track; **+ Drum** adds another row.
+  A hit on a row with no clip there makes the clip. **Steps** in the
+  toolbar switches any track between the two views. It is a second view of
+  the same patterns, so a beat written here is notes in the roll.
+- **Built-in beats** — twenty-two ready-made drum parts on the Song tab,
+  under headings (rock and pop, dance, hip hop and funk, swung, from
+  elsewhere, and two for bars of three and six). Each shows its three
+  lines, kick, snare and hi-hat. **▶** plays one by itself at the song's
+  tempo, and follows the tempo slider above it. **Add** lays it on the
+  song's Kick, Snare and Hi-Hat tracks, making any that are missing, in
+  the first bars all three have free, repeated as linked clips to the end
+  of the song. It only adds: nothing already there is changed, and one
+  Undo takes it out. After that it is ordinary notes. The swung ones are
+  triplets, and adding one moves the grid to 1/8T so the boxes show it.
+- **The key** — **KEY** in the toolbar takes a root and a scale, or finds
+  them from the song's notes. The roll then lights the scale's rows and
+  darkens the rest; a note written or dragged lands on the scale's nearest
+  note, and the up and down arrows move by its notes, so a chord moved up
+  one is the next chord of the key. Alt writes or drags outside it, a note
+  outside is drawn with a dashed edge, and **Fit to key** pulls every one
+  of them in. The home row of the typing keys plays the scale from its
+  root. None of it is saved with the song, and a drum track is left alone.
+- **The left panel** — three tabs, so each is about a screen where it was
+  one long scroll. **Song** has the tempo, the bar and the volume.
+  **Track**, which is the one open first, has the selected track's name,
+  volume and what it plays, and under them the selected clip. **Instrument**
+  has the sound.
+- **Doubling a part** — **Duplicate** on the Track tab makes a second
+  track directly under the selected one that plays the same part: the
+  same volume, a tone of its own, and a clip wherever the original has
+  one. Pick another instrument for it in the picker just below. Its clips
+  are linked to the original's, so the part stays one part and a note
+  changed in either track changes in both; **Unlink** on a clip is how
+  one comes to differ, as when the copy should play an octave up.
+- **The instrument** — what the selected track plays: one picker of the
+  eighteen built-ins, which changes that track alone and is on the Track
+  tab too, then controls generated from `TONE_FIELDS`, two to a row, so
+  one that means nothing for the current waveform is not shown.
+- **The keyboard** — on screen, on the typing keys (`A` to `;` from C, the
+  row above for the black keys, `Z` and `X` for the octave), and from a
+  MIDI keyboard through `createMidiInput`. All three play the selected
+  track's tone through one path.
+
+**Song** plays the whole song (Space); **Clip** loops the bars of the
+selected clip with every track that plays there (Shift+Space), and follows
+the selection. Solo is how to hear one track of it alone. Neither Solo nor
+the loop is in the document: the player is handed a second song made by
+`soloSong` and `songSection`. The footer's first line says what can be done
+next with whatever is selected.
+
+**Rec** is one press: a bar of clicks, then the bars of the selected clip
+play and what the keys play is written into it, pulled to the grid — round
+and round with Loop on, so a part can be built up a pass at a time, and once
+through with it off. A track with no clip gets one. A key a hair before the
+downbeat is the downbeat, and one still held when the take stops is written
+to where it stopped. Pressed while the song is already playing, Rec only
+starts and stops the writing. The count-in is the engine's: `play` with a
+`from` below zero. **Step** is the other way to write a part: with the song
+stopped, each key writes one grid step at the marker and moves it on, a
+chord landing on one step. Two clips of one pattern are one thing to edit —
+**Linked copy** places the pattern again and **Unlink** gives a clip its own
+copy. Import reads a `.song.json` or a Standard MIDI File. **Export** is one
+menu of three lines, each saying what the file is for: the song file, the
+sound as a WAV, which loops without a seam when Loop is on, and the notes
+as MIDI.
+
+Nothing here makes a sound of its own: the designer hands the document to
+`createSongPlayer`, which renders it with the stream a game renders, so what
+is heard is what ships. Every edit is a plain function, exported beside the
+component for a host that wants its own sequencer:
+
+```ts
+import { addClip, moveNotes, putNote, quantizePattern, recordedNote } from "@ccllc/studio";
+
+const next = structuredClone(song);
+putNote(next.patterns[0], { at: 0, pitch: 60, length: 24, velocity: 0.8 });
+quantizePattern(next.patterns[0], 24);
+```
+
+Each mutates the draft it is given; hand it a copy and pass the result through
+`normalizeSong`. The rest: `removeNotes`, `resizeNotes`,
+`setNoteVelocity`, `setPatternBeats`, `noteAt`, `noteKey`, `notesInRect`
+(a dragged rectangle's selection), and `notesSpan`, `copyNotes` and
+`pasteNotes` for a pattern; `appendClip`, `duplicateClip`, `unlinkClip`,
+`moveClip`, `removeClip`, `clipFits`, `clipSpan`, `clipBars`,
+`firstFreeBar`, `patternUses` and `prunePatterns` for clips;
+`maxPatternBeats`, `dragPatternBeats` and `formatBeats` for a clip's edge
+dragged to a length; `MUSIC_BEATS`, `findBeat`, `beatGroups`, `beatFits`,
+`beatSteps`, `addBeat`, `beatSong` and `drumKind` (from `beats.ts`) for the
+built-in beats; `addTrack`, `duplicateTrack`,
+`removeTrack`, `setTrackInstrument`, `trackName`, `unlinkTone`, `toneUses`,
+`MUSIC_INSTRUMENTS` (the built-ins in the picker's groups) and
+`isInstrument` for tracks; `stepRow`, `setStep`, `stepPitch`, `clipAtTick`,
+`isDrumTone` and `DRUM_INSTRUMENTS` for a drum grid over the same patterns;
+`musicScale`, `scaleName`, `inScale`, `snapToScale`, `scaleStep`,
+`scaleDegrees`, `moveNotesInScale`, `fitToScale`, `scaleKeyPitch`,
+`guessKey`, `MUSIC_SCALES`, `MUSIC_KEY_NAMES` and `MUSIC_SCALE_KEYS` for a
+key and a scale;
+`soloSong` and `songSection` for what is heard rather than saved; `MUSIC_GRIDS`, `floorToGrid`, `roundToGrid`,
+`formatPosition` and `countInBeats` for the grid; `MUSIC_PANELS` and
+`panelForKey` for the left panel's tabs; `rollPitchAt`, `rollTickAt`,
+`rollNoteRect`, `rollNotePart`, `rollScrollFor`, `followScroll`,
+`patternCentrePitch` and `ROLL_ROWS` for a piano roll's geometry;
+`MUSIC_KEY_SEMITONES` and `keyPitch` for the typing keys.
+
+It wears the pattern designer's chrome and theme hooks. The `/song` subpath
+arrived with it, so an arcade pin from before then will not resolve.
 
 ## The animation designer
 
@@ -412,8 +559,12 @@ different corners. The rules are the ones in
   the name field too); one dismiss verb, **Cancel**, on `Escape`, which asks
   before discarding unsaved work;
 - **Export** downloads the document's own format through `core/document`,
-  format-specific exports say the format (*Export WAV*), and **Import…**
-  reads a file — the same three words in every editor;
+  and **Import…** reads a file — the same words in every editor. A modal
+  designer with more than one way out puts them in one **Export** menu,
+  the document's own format first, each line with its extension and a
+  sentence saying what the file is for (`MenuButton` in `controls.tsx`;
+  the sound and music designers do). In the document bar, where there is
+  no menu, a format-specific export says the format (*Export player*);
 - sentence-case labels. A host that wants shouting chrome sets
   `text-transform` in its own skin.
 

@@ -18,7 +18,7 @@ const escapeHtml = (value) => String(value)
  */
 export const ARCADE_BARE_SUBPATHS = Object.freeze([
   "core", "platform", "editor", "sprite", "patterns", "physics", "burst",
-  "cannon", "maze", "topdown", "runnjump", "wheels", "racing", "render", "sfx", "skin", "hud", "shmup",
+  "cannon", "maze", "topdown", "runnjump", "wheels", "racing", "render", "sfx", "song", "skin", "hud", "shmup",
   "telemetry", "net",
 ]);
 
@@ -822,6 +822,64 @@ coinButton.addEventListener("click", async () => {
 laserButton.addEventListener("click", async () => {
   await player.resume(); player.play(sounds.Laser);
   outputElement.textContent = "Laser · " + sounds.Laser.wave + " · " + sfxDuration(sounds.Laser).toFixed(2) + " seconds";
+});
+` }),
+  "arcade.song": () => ({ stage: '<div class="demo-controls"><button id="primary">Play the song</button><button id="secondary">Stop</button></div><pre id="output">Audio starts only after your click.</pre>', source: `// A song is a document — tones, tracks, patterns, clips — and the player
+// renders it note by note against the audio clock. Nothing here is a file.
+import { createSongPlayer, sampleSong, songDuration, songEvents } from "@ccllc/arcade/song";
+
+const playButton = document.querySelector("#primary");
+const stopButton = document.querySelector("#secondary");
+const output = document.querySelector("#output");
+if (!(playButton instanceof HTMLButtonElement) || !(stopButton instanceof HTMLButtonElement) || !(output instanceof HTMLElement)) throw new Error("Demo host is incomplete");
+const outputElement = output;
+// The sample that ships with the package. A game loads a .song.json the
+// music designer exported and passes that instead.
+const song = sampleSong();
+const player = createSongPlayer();
+
+playButton.addEventListener("click", async () => {
+  // resume belongs inside the click: browsers deliberately gate audio on a gesture.
+  await player.resume();
+  player.play(song, { loop: true });
+  outputElement.textContent = song.name + " · " + song.bpm + " bpm · " + song.tracks.length + " tracks · " + songEvents(song).length + " notes · " + songDuration(song).toFixed(1) + " seconds, looping";
+});
+stopButton.addEventListener("click", () => {
+  player.stop();
+  outputElement.textContent = "Stopped. For a level's fixed theme, renderSong(song, { loop: true }) hands createMusic a seamless buffer instead.";
+});
+` }),
+  "arcade.midi": () => ({ stage: '<div class="demo-controls"><button id="primary">Play the MIDI file</button><button id="secondary">Pause</button></div><pre id="output">Audio starts only after your click.</pre>', source: `// A MIDI file, played by the built-in synth: no audio asset, no designer, no React.
+import { createMidiPlayer, sampleSong, songToMidi } from "@ccllc/arcade/song";
+
+const playButton = document.querySelector("#primary");
+const pauseButton = document.querySelector("#secondary");
+const output = document.querySelector("#output");
+if (!(playButton instanceof HTMLButtonElement) || !(pauseButton instanceof HTMLButtonElement) || !(output instanceof HTMLElement)) throw new Error("Demo host is incomplete");
+const outputElement = output;
+const midi = createMidiPlayer({ onEnd: () => { outputElement.textContent = "Finished."; } });
+const clock = (seconds: number) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
+
+playButton.addEventListener("click", async () => {
+  // resume belongs inside the click: browsers deliberately gate audio on a gesture.
+  await midi.resume();
+  if (!midi.loaded) {
+    // A real game loads its own file: await midi.load("music/title.mid").
+    // No file ships with this project, so the demo writes one in memory —
+    // the sample song, as the bytes of a Standard MIDI File.
+    const result = await midi.load(songToMidi(sampleSong()));
+    if (!result.ok) {
+      outputElement.textContent = "The file could not be played: " + result.error;
+      return;
+    }
+  }
+  midi.play({ loop: true });
+  const sequence = midi.sequence;
+  if (sequence) outputElement.textContent = sequence.notes.length + " notes in " + sequence.parts.length + " parts · " + clock(sequence.duration) + " · looping from " + clock(midi.time);
+});
+pauseButton.addEventListener("click", () => {
+  midi.pause();
+  outputElement.textContent = "Paused at " + clock(midi.time) + ". Play carries on from there; midi.seek(seconds) moves it.";
 });
 ` }),
   "arcade.music": () => ({ stage: `<p class="play-hint">Audio starts only after your click — browsers gate sound on a user gesture. Levels 1 and 2 share a track on purpose.</p>
@@ -2721,6 +2779,20 @@ const player = createSfxPlayer();
 function Demo() {
   const [sound, setSound] = useState(() => createSfxPreset("Coin"));
   return <div><button onClick={async () => { await player.resume(); player.play(sound); }}>Play saved sound</button><SfxStudio sound={structuredClone(sound)} onApply={setSound} onCancel={() => {}} /></div>;
+}
+const root = document.querySelector("#studio-root"); if (!root) throw new Error("Demo host is incomplete"); createRoot(root).render(<Demo />);
+` }),
+  "studio.music": () => ({ react: true, stage: '<div id="studio-root"></div>', source: `// The host keeps the song; the designer returns an updated document.
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { MusicStudio } from "@ccllc/studio";
+import { createSongPlayer, sampleSong } from "@ccllc/arcade/song";
+import "@ccllc/studio/styles.css";
+
+const player = createSongPlayer();
+function Demo() {
+  const [song, setSong] = useState(() => sampleSong());
+  return <div><button onClick={async () => { await player.resume(); player.play(song, { loop: true }); }}>Play saved song</button><button onClick={() => player.stop()}>Stop</button><MusicStudio song={structuredClone(song)} onApply={setSong} onCancel={() => {}} /></div>;
 }
 const root = document.querySelector("#studio-root"); if (!root) throw new Error("Demo host is incomplete"); createRoot(root).render(<Demo />);
 ` }),

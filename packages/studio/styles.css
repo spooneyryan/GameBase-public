@@ -107,6 +107,17 @@
 .pattern-name input:focus, .pattern-field input:focus, .pattern-field select:focus, .automation-controls input:focus { border-color: var(--studio-accent, #64e3ff); }
 .pattern-header-actions { justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
 .pattern-header-actions button { height: 32px; padding: 0 10px; }
+/* MenuButton: a button that opens a short list under itself, each line with what it is for. */
+.studio-menu { position: relative; display: inline-flex; }
+.studio-menu-button i { margin-left: 6px; font-style: normal; opacity: .7; }
+.studio-menu .studio-menu-button.open { border-color: var(--studio-accent, #64e3ff); color: var(--studio-accent, #64e3ff); }
+.studio-menu-list { position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; width: max-content; max-width: min(340px, 90vw); display: grid; padding: 4px; border: 1px solid #31515e; background: #08141c; box-shadow: 0 12px 28px rgba(0,0,0,.55); }
+.studio-menu .studio-menu-list button { height: auto; display: grid; gap: 4px; padding: 8px 10px; border: 1px solid transparent; background: transparent; color: #d7e8ee; text-align: left; cursor: pointer; }
+.studio-menu .studio-menu-list button:hover:not(:disabled), .studio-menu .studio-menu-list button:focus { border-color: var(--studio-accent, #64e3ff); background: rgba(100,227,255,.08); color: #fff; outline: none; }
+.studio-menu-list button > span { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.studio-menu-list em { color: var(--studio-confirm, #eaff62); font-style: normal; font-size: calc(9px * var(--studio-font-scale, 1)); letter-spacing: .06em; }
+.studio-menu-list b { font-weight: 600; font-size: calc(11px * var(--studio-font-scale, 1)); letter-spacing: .07em; }
+.studio-menu-list small { color: #7f9ba6; font-family: var(--studio-display, "Segoe UI", system-ui, sans-serif); font-size: calc(11px * var(--studio-font-scale, 1)); letter-spacing: 0; line-height: 1.4; white-space: normal; }
 .pattern-header-actions .pattern-close { border-color: #704035; color: #ff8e79; }
 .pattern-studio-body { min-height: 0; display: grid; grid-template-columns: minmax(390px, 520px) minmax(0, 1fr); }
 .pattern-control-panel { min-height: 0; overflow-y: auto; scrollbar-color: #31515e #08131b; border-right: 1px solid #263d48; background: #07121a; }
@@ -199,6 +210,8 @@
   .pattern-studio { width: 100%; height: 100%; border: 0; }
   .pattern-studio-header { grid-template-columns: auto 1fr; gap: 9px; }
   .pattern-header-actions { grid-column: 1 / -1; justify-self: stretch; justify-content: flex-start; }
+  /* The header's buttons start at the left here, so its menu opens to the right of its button. */
+  .pattern-header-actions .studio-menu-list { right: auto; left: 0; }
   .pattern-studio-body { grid-template-columns: minmax(330px, 45%) minmax(0, 1fr); }
   .pattern-preview-toolbar { flex-wrap: wrap; }
   .pattern-preview-notice { display: none; }
@@ -512,3 +525,148 @@
   .shell.is-playing .shell-bar .document-bar, .shell.is-playing .shell-screens, .shell.is-playing .shell-title, .shell.is-playing .shell-home { display: none; }
   .shell.is-playing .shell-bar { padding: 4px 8px; }
 }
+
+/* A host page that styles every <section> (the GameBase site pads them) must
+   not reach into a designer: these two are sections, and say so louder. */
+.pattern-studio .pattern-section { padding: 14px; }
+.pattern-studio .pattern-preview-panel { padding: 0; }
+
+/* Music designer (MusicStudio): the pattern designer's chrome with a narrower
+   control panel, and a main column of toolbar, timeline, piano roll and
+   keyboard. --music-track is the selected (or a row's own) track colour. */
+.music-studio .pattern-studio-body { grid-template-columns: minmax(300px, 372px) minmax(0, 1fr); }
+.music-studio .pattern-control-panel { overflow-x: hidden; }
+.music-studio .pattern-section > .pattern-inline-actions { margin-bottom: 11px; }
+/* Nothing in the main column is text to select: a double-click that adds a
+   clip would otherwise select its label, and the next drag would be the
+   browser dragging that text instead of the clip. */
+.pattern-studio .music-main { padding: 0; user-select: none; -webkit-user-select: none; min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(96px, 32%) minmax(0, 1fr) auto; background: #030911; }
+.music-toolbar { flex-wrap: wrap; row-gap: 6px; }
+.music-toolbar .pattern-field { width: auto; }
+.music-toolbar .pattern-field select { width: 68px; }
+.pattern-studio .music-toolbar .music-scale { width: 138px; }
+.music-toolbar .music-armed, .music-track-head .music-armed { border-color: #ff5f5f; background: rgba(255,95,95,.14); color: #ff8e8e; }
+.music-toolbar .music-looping, .music-track-head .music-solo { border-color: var(--studio-confirm, #eaff62); background: color-mix(in srgb, var(--studio-confirm, #eaff62) 14%, transparent); color: var(--studio-confirm, #eaff62); }
+.music-title-actions { display: flex; gap: 6px; }
+/* The built-in beats, listed on the Song tab: hear one, see its three lines, add it. */
+.music-beat-group h3 { margin: 12px 0 5px; color: #54727e; font-size: calc(8px * var(--studio-font-scale, 1)); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.music-beat { display: flex; align-items: center; gap: 7px; padding: 3px 0; }
+.pattern-studio .music-beat button { flex: 0 0 auto; height: 26px; padding: 0 8px; }
+.pattern-studio .music-beat .music-beat-hear { width: 28px; padding: 0; }
+.pattern-studio .music-beat.hearing .music-beat-hear { border-color: var(--studio-confirm, #eaff62); background: rgba(234,255,98,.12); color: var(--studio-confirm, #eaff62); }
+.music-beat-name { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; color: #9bb2bd; }
+.music-beat-name b { overflow: hidden; color: #d7e8ee; font-size: calc(10px * var(--studio-font-scale, 1)); font-weight: 500; letter-spacing: .05em; text-overflow: ellipsis; white-space: nowrap; }
+.music-beat-name svg { width: 100%; height: 13px; display: block; fill: currentColor; background: #050d13; }
+.music-beat.hearing .music-beat-name { color: var(--studio-confirm, #eaff62); }
+/* The left panel's three tabs: the song, the track with its clip, the instrument. They stay put while the tab under them scrolls. */
+.music-panel-tabs { position: sticky; top: 0; z-index: 2; display: flex; border-bottom: 1px solid #263d48; background: #07121a; }
+.pattern-studio .music-panel-tabs button { flex: 1 1 0; min-width: 0; height: 34px; padding: 0 4px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #6d8a96; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.pattern-studio .music-panel-tabs button + button { border-left: 1px solid #1f3440; }
+.pattern-studio .music-panel-tabs button:hover:not(:disabled) { border-color: transparent; border-left-color: #1f3440; color: #e3f1f5; }
+.pattern-studio .music-panel-tabs button.active, .pattern-studio .music-panel-tabs button.active:hover:not(:disabled) { border-bottom-color: var(--studio-accent, #64e3ff); background: rgba(100,227,255,.07); color: var(--studio-accent, #64e3ff); }
+.pattern-studio .music-panel-tabs button:focus-visible { outline: 1px solid var(--studio-accent, #64e3ff); outline-offset: -3px; }
+/* The instrument's sliders, two to a row; a picker takes the whole row. */
+.music-tone-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.music-tone-grid > .pattern-field { grid-column: 1 / -1; }
+.music-studio .pattern-section:has(> .music-tone-grid) { padding-bottom: 4px; }
+/* What the track plays, with the way to the tab that shapes it. */
+.music-plays { display: flex; align-items: flex-end; gap: 8px; }
+.music-plays > .pattern-field { flex: 1 1 auto; min-width: 0; }
+.music-plays > button { flex: 0 0 auto; height: 30px; margin-bottom: 10px; padding: 0 9px; white-space: nowrap; }
+.music-toolbar .music-view-on { border-color: var(--studio-accent, #64e3ff); background: rgba(100,227,255,.12); color: var(--studio-accent, #64e3ff); }
+/* The footer's first line is a sentence here — what just happened, or what
+   can be done next — so it is set to be read, not as a label. */
+.music-studio .pattern-studio-footer .music-status strong { color: #b9d2db; font-family: var(--studio-display, "Segoe UI", system-ui, sans-serif); font-size: calc(12px * var(--studio-font-scale, 1)); font-weight: 600; letter-spacing: 0; }
+.music-studio .pattern-studio-footer .music-status strong.music-notice { color: var(--studio-confirm, #eaff62); }
+/* The readout while a count-in runs: "in 4", "in 3"… in the colour of Rec. */
+.music-readout.music-counting { color: #ff8e8e; }
+.music-readout { min-width: 62px; padding: 0 8px; color: var(--studio-confirm, #eaff62); font-size: calc(13px * var(--studio-font-scale, 1)); font-variant-numeric: tabular-nums; letter-spacing: .06em; text-align: center; }
+.music-octave { display: flex; align-items: center; gap: 4px; color: #8ca5ae; font-size: calc(9px * var(--studio-font-scale, 1)); letter-spacing: .08em; white-space: nowrap; }
+.music-octave button { width: 26px; padding: 0; }
+.music-midi-status { max-width: 220px; overflow: hidden; color: #8ca5ae; font-size: calc(8px * var(--studio-font-scale, 1)); letter-spacing: .08em; text-overflow: ellipsis; white-space: nowrap; }
+.music-timeline { min-height: 0; overflow: auto; scrollbar-color: #31515e #08131b; border-bottom: 1px solid #263d48; background: #050d15; }
+.music-timeline-inner { position: relative; min-width: 100%; min-height: 100%; }
+.music-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); height: 32px; border-bottom: 1px solid #14252f; }
+.music-ruler-row { position: sticky; top: 0; z-index: 4; height: 24px; background: #07121a; border-bottom: 1px solid #263d48; }
+.music-track-head { position: sticky; left: 0; z-index: 3; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 6px 0 9px; border-right: 1px solid #263d48; border-left: 3px solid var(--music-track, transparent); background: #07121a; color: #8ca5ae; font-size: calc(9px * var(--studio-font-scale, 1)); letter-spacing: .08em; cursor: pointer; }
+.music-track-head b { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.music-track-head button { flex: none; height: 22px; padding: 0 7px; font-size: calc(8px * var(--studio-font-scale, 1)); }
+.music-track-buttons { flex: none; display: flex; gap: 3px; }
+.music-track-buttons button { width: 22px; padding: 0; }
+.pattern-studio .music-add-track { width: 100%; height: 20px; padding: 0 4px; border-color: #35505c; color: #9bb2bd; font-size: calc(8px * var(--studio-font-scale, 1)); letter-spacing: .07em; cursor: pointer; }
+.pattern-studio .music-add-track:hover:not(:disabled) { border-color: var(--studio-accent, #64e3ff); color: #e3f1f5; }
+.music-loop-range { position: absolute; top: 0; bottom: 0; border-bottom: 3px solid var(--studio-confirm, #eaff62); background: color-mix(in srgb, var(--studio-confirm, #eaff62) 12%, transparent); pointer-events: none; }
+.music-ruler-row .music-track-head { border-left-color: transparent; cursor: default; }
+.music-row.selected .music-track-head { background: #0d1f2a; color: #e3f1f5; }
+.music-row.muted .music-lane { opacity: .38; }
+.music-ruler { position: relative; cursor: pointer; }
+.music-ruler span { position: absolute; top: 0; bottom: 0; padding-left: 5px; border-left: 1px solid #31515e; color: #6f8e9a; font-size: calc(8px * var(--studio-font-scale, 1)); line-height: 24px; pointer-events: none; }
+.music-song-end { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--studio-confirm, #eaff62); opacity: .5; pointer-events: none; }
+.music-lane { position: relative; background-image: linear-gradient(90deg, rgba(100,227,255,.2) 1px, transparent 1px), linear-gradient(90deg, rgba(100,227,255,.05) 1px, transparent 1px); background-size: var(--music-bar, 96px) 100%, var(--music-beat, 24px) 100%; }
+.music-row.selected .music-lane { background-color: rgba(100,227,255,.035); }
+.pattern-studio .music-clip { position: absolute; top: 3px; bottom: 3px; min-width: 6px; padding: 0; overflow: hidden; border: 1px solid var(--music-track, #64e3ff); border-radius: 3px; background: color-mix(in srgb, var(--music-track, #64e3ff) 18%, #06121b); color: var(--music-track, #64e3ff); cursor: grab; text-align: left; touch-action: none; }
+.pattern-studio .music-clip:hover:not(:disabled) { border-color: #fff; color: var(--music-track, #64e3ff); }
+.pattern-studio .music-clip.selected { border-color: #fff; background: color-mix(in srgb, var(--music-track, #64e3ff) 34%, #06121b); box-shadow: 0 0 0 1px #fff; }
+.music-clip.dragging { opacity: .75; cursor: grabbing; z-index: 2; }
+/* The last few pixels of a clip are the handle for its length. */
+.music-clip-edge { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+.music-clip:hover .music-clip-edge, .music-clip.sizing .music-clip-edge { background: linear-gradient(to right, transparent, rgba(255,255,255,.6)); }
+.pattern-studio .music-clip.sizing { z-index: 2; border-color: #fff; cursor: ew-resize; }
+/* Clips that play the selected clip's pattern: what is changed in one changes in these. */
+.pattern-studio .music-clip.linked { border-style: dashed; border-color: #fff; }
+.music-clip span { position: absolute; left: 4px; top: 1px; max-width: calc(100% - 6px); overflow: hidden; font-size: calc(7px * var(--studio-font-scale, 1)); letter-spacing: .06em; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.music-clip svg { position: absolute; inset: 11px 1px 2px; width: calc(100% - 2px); height: calc(100% - 13px); fill: currentColor; pointer-events: none; }
+.music-playhead { position: absolute; top: 0; bottom: 0; left: 150px; z-index: 2; width: 1.5px; background: var(--studio-confirm, #eaff62); pointer-events: none; will-change: transform; }
+.music-roll { position: relative; min-height: 0; overflow: hidden; background: #030911; }
+.music-roll-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.music-roll-scroll { position: absolute; inset: 0; overflow: scroll; scrollbar-color: #31515e #08131b; cursor: crosshair; touch-action: none; }
+.music-roll-empty { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: #7d99a5; font-family: var(--studio-display, "Segoe UI", system-ui, sans-serif); font-size: calc(13px * var(--studio-font-scale, 1)); line-height: 1.6; text-align: center; }
+.music-roll-empty p { margin: 0; }
+.music-roll-empty small { color: #587582; font-size: calc(11px * var(--studio-font-scale, 1)); }
+.pattern-studio .music-roll-empty button { height: 34px; padding: 0 16px; border-color: var(--studio-accent, #64e3ff); color: var(--studio-accent, #64e3ff); }
+/* Over an empty clip: says what the grid is for, and lets every press through. */
+.music-roll-hint { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: #6f8e9a; font-family: var(--studio-display, "Segoe UI", system-ui, sans-serif); font-size: calc(13px * var(--studio-font-scale, 1)); line-height: 1.7; text-align: center; pointer-events: none; }
+.music-roll-hint b { color: #ff8e8e; font-weight: 600; }
+/* The drum grid lies over the piano roll, which stays mounted underneath: a
+   row per drum, a box per grid step. --music-step is a step's width,
+   --music-names the column of names, --music-step-bar a bar's width. */
+.music-steps { position: absolute; inset: 0; z-index: 2; overflow: auto; scrollbar-color: #31515e #08131b; background: #030911; }
+.music-steps-inner { position: relative; min-width: 100%; min-height: 100%; }
+.music-steps-row { display: flex; height: 34px; border-bottom: 1px solid #14252f; }
+.music-steps-ruler { position: sticky; top: 0; z-index: 4; height: 24px; border-bottom: 1px solid #263d48; background: #07121a; }
+.music-steps-foot { height: 30px; border-bottom: 0; }
+.music-steps-name { position: sticky; left: 0; z-index: 3; flex: none; box-sizing: border-box; width: var(--music-names, 150px); min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 9px; border-right: 1px solid #263d48; background: #07121a; }
+.pattern-studio button.music-steps-name { height: auto; overflow: hidden; border-width: 0 1px 0 3px; border-color: transparent #263d48 transparent var(--music-track, transparent); color: #8ca5ae; font-size: calc(9px * var(--studio-font-scale, 1)); font-weight: 500; letter-spacing: .08em; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.pattern-studio button.music-steps-name:hover:not(:disabled) { border-color: transparent #263d48 transparent var(--music-track, transparent); background: #0d1f2a; color: #e3f1f5; }
+.pattern-studio .music-steps-row.selected button.music-steps-name { background: #0d1f2a; color: #e3f1f5; font-weight: 700; }
+.music-steps-label, .music-steps-pages b { color: #6f8e9a; font-size: calc(8px * var(--studio-font-scale, 1)); font-weight: 500; letter-spacing: .1em; white-space: nowrap; }
+.music-steps-pages { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }
+.pattern-studio .music-steps-pages button { width: 20px; height: 18px; padding: 0; font-size: calc(7px * var(--studio-font-scale, 1)); }
+.music-steps-cells { flex: none; display: flex; background-image: linear-gradient(90deg, rgba(100,227,255,.3) 1px, transparent 1px); background-size: var(--music-step-bar, 384px) 100%; }
+.music-steps-ruler .music-steps-cells span { flex: none; box-sizing: border-box; overflow: hidden; padding-left: 5px; border-left: 1px solid #1c323d; color: #54727e; font-size: calc(9px * var(--studio-font-scale, 1)); line-height: 24px; white-space: nowrap; }
+.music-steps-ruler .music-steps-cells span.bar { border-left-color: #31515e; color: #9fc1ce; }
+.music-steps-body .music-steps-cells { touch-action: none; }
+/* A box is its padding box: the transparent border is the gap between boxes,
+   so a press in the gap still lands on a box. */
+.music-step { flex: none; box-sizing: border-box; width: var(--music-step, 24px); height: 100%; border: solid transparent; border-width: 5px 1px 5px 2px; border-radius: 6px; background: #0c1b25 padding-box; cursor: pointer; }
+.music-step.alt { background-color: #132836; }
+.music-step:hover { background-color: #1d3b4c; }
+.music-step.on, .music-step.on:hover { background-color: var(--music-track, #64e3ff); }
+.music-steps-row.silent .music-steps-cells { opacity: .4; }
+.music-steps-head { position: absolute; top: 0; bottom: 0; left: var(--music-names, 150px); z-index: 2; width: 2px; background: var(--studio-confirm, #eaff62); pointer-events: none; will-change: transform; }
+.music-keys { position: relative; height: 88px; display: flex; border-top: 1px solid #263d48; background: #07121a; user-select: none; touch-action: none; }
+.music-key { position: relative; flex: 1 1 0; min-width: 0; border-right: 1px solid #5d7480; border-radius: 0 0 3px 3px; background: #d6e3e8; cursor: pointer; }
+/* In a key: the notes outside it go grey, and the black keys inside it light. */
+.music-key.out { background: #7b8c94; }
+.music-key.black.out { background: #0b1821; }
+.music-key.black.in { background: #2b5568; }
+.music-key.held { background: var(--music-track, #64e3ff); }
+.music-key.black { position: absolute; top: 0; z-index: 2; height: 58%; flex: none; transform: translateX(-50%); border: 1px solid #000; background: #0b1821; }
+.music-key.black.held { background: var(--music-track, #64e3ff); }
+.music-key span, .music-key em { position: absolute; left: 0; right: 0; text-align: center; font-style: normal; pointer-events: none; }
+.music-key span { bottom: 3px; color: #5d7480; font-size: calc(7px * var(--studio-font-scale, 1)); }
+.music-key em { bottom: 16px; color: #2a5564; font-size: calc(9px * var(--studio-font-scale, 1)); font-weight: 700; }
+.music-key.black em { bottom: 4px; color: #64e3ff; }
+.music-key.held em, .music-key.held span { color: #061019; }
+.music-tone-preview { height: 62px; margin-bottom: 10px; border: 1px solid #1f3641; background: #000; }
+.music-tone-preview canvas { width: 100%; height: 100%; display: block; }

@@ -31,6 +31,11 @@
 // held for gas when a screen opens is not a press. Presses in the first
 // moment of a new screen are dropped for the same reason: A held through the
 // finish line must not press Again.
+//
+// `suspended` is for the moment a screen wants the pad for itself: a controls
+// screen asking "press the button for Fire" must not have that button click
+// something, or Start close the screen. While it says so the pads are still
+// read, so nothing held then is a press afterwards, and nothing is acted on.
 
 const PAD_NAV_DPAD = { up: 12, down: 13, left: 14, right: 15 };
 const PAD_NAV_A = 0;
@@ -51,6 +56,8 @@ const PAD_NAV_OVERLAP = 4;
  * @param {(screen: Element) => boolean} [options.ownKeys] Screens that answer
  *        arrow keys and Enter themselves: the pad sends them keys. Default
  *        none.
+ * @param {() => boolean} [options.suspended] True while something else has
+ *        the pad: nothing is moved, clicked or sent. Read every poll.
  * @param {() => ArrayLike<Gamepad|null>} [options.getGamepads]
  * @param {() => number} [options.now] Milliseconds; `performance.now` by default.
  * @param {Document} [options.document]
@@ -66,6 +73,7 @@ const PAD_NAV_OVERLAP = 4;
 export function createPadNav({
   screen,
   ownKeys = () => false,
+  suspended = () => false,
   getGamepads = () => (typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads() : []),
   now = () => performance.now(),
   document: doc = globalThis.document,
@@ -211,6 +219,8 @@ export function createPadNav({
         if (first) focus(first, false);
       }
     }
+    // Coming back from a suspension is a new screen as far as held buttons go.
+    if (suspended()) settleUntil = time + settleMs;
     const settled = time >= settleUntil;
     const next = new Map();
     for (const pad of live) {

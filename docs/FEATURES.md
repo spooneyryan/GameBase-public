@@ -30,7 +30,7 @@ The npm packages come from the private Games feed —
 [CONSUMING.md](CONSUMING.md) is how a game gets them — or straight from a
 clone of this repository, linked by path, which needs no feed at all.
 `npm start` picks among everything below for you and writes either form; see
-[GameMaker](#gamemaker-the-35-features-you-can-select).
+[GameMaker](#gamemaker-the-38-features-you-can-select).
 
 ## The foundation: `@ccllc/arcade`
 
@@ -74,10 +74,12 @@ page of their own.
 | Full screen | `createPresentation` | Full screen with a windowed size that survives the round trip; prefers a desktop bridge over the DOM API. | [platform/presentation](../packages/arcade/README.md#platformpresentation) |
 | Input | `createInput` | Keyboard, gamepad and pointer behind one action map; `axis` for one dimension and `stick` for a vector; releases everything on blur. | [platform/input](../packages/arcade/README.md#platforminput) |
 | Pad seats | `createPadSeats` | Which controller is whose: a seat claims a pad by id and slot and keeps it through unplugs; `forSeat` is the `getGamepads` for that player's `createInput`. | [platform/input](../packages/arcade/README.md#pad-seats) |
+| Player-set controls | `createBindings`, `createControlsScreen`, `assignControl`, `controlLabel` | Keys and pad controls a player chooses, kept between visits: keys once, pad controls per pad id. A table of "press a button" cells a pad can work; a control given to one action is swapped with what it replaced. Under it, `input.rebind`, `input.bindings` and `input.capture`. | [platform/input](../packages/arcade/README.md#controls-a-player-sets) |
 | Menus by pad | `createPadNav` | Any pad moves round the game's DOM screens: spatial focus by d-pad or stick, `[data-pad-group]` as one stop, A clicks, B and Start are Escape, presses dropped as a screen opens. | [platform/input](../packages/arcade/README.md#menus-by-pad) |
 | Touch controls | `createTouchControls`, `drawTouchControls`, `defaultTouchLayout`, `isTouchPrimary` | A virtual stick and buttons that feed the same action map, so the game needs no changes. `drawTouchControls` is a default picture a game may replace with its own. | [platform/touch](../packages/arcade/README.md#platformtouch) |
 | Tones | `createAudio` | A small Web Audio synth: declared tone and noise sounds on one master bus, with a cooldown per effect so a burst of collisions does not stack into a click. | [platform/audio](../packages/arcade/README.md#platformaudio) |
-| Background music | `createMusic` | Recorded tracks assigned per level, one sounding at a time, with crossfades, looping and volume. | [platform/music](../packages/arcade/README.md#platformmusic) |
+| Background music | `createMusic` | Tracks assigned per level, one sounding at a time, with crossfades, looping and volume. A track is a recorded file, or a `render` function — which is how a song from `@ccllc/arcade/song` plays. | [platform/music](../packages/arcade/README.md#platformmusic) |
+| MIDI keyboard | `createMidiInput`, `readMidiNote` | A MIDI keyboard as an input device: asked for once from a click, every input heard, one plugged in later picked up, and four named ways to fail. | [platform/midi](../packages/arcade/README.md#platformmidi) |
 | Lifecycle | `createLifecycle` | Pause when the tab is hidden or the window loses focus, release held inputs on blur, and resume the audio context on the first gesture. | [platform/lifecycle](../packages/arcade/README.md#platformlifecycle) |
 | Frame cap | `createFrameCap` | At most N frames a second on a steady beat, as `createLoop`'s scheduler; a function cap applies a setting live. | [platform/frame-cap](../packages/arcade/README.md#platformframe-cap) |
 | Camera gestures | `attachCameraGestures` | Wheel zooms about the pointer, a drag pans past a few pixels, two fingers pinch and pan, for a view camera; eats the click that ends a drag and leaves the HUD's buttons alone. | [render](../packages/arcade/README.md#render) |
@@ -138,6 +140,37 @@ samples and `createSfxRenderer` does it off the main thread in a worker;
 are the designer's dice.
 
 Runs at: [sfx.html](../site/sfx.html). Read: [sfx](../packages/arcade/README.md#sfx).
+
+### Music — `@ccllc/arcade/song`
+
+A tune as a versioned document, with no audio file. A song is tones, tracks
+that play them, patterns of notes and clips that place patterns on a
+timeline. `defineSongFormat` is the file; `createDefaultSong` is a blank one
+and `sampleSong` a finished one; `normalizeSong` repairs anything it is
+handed. A tone is a gated synth voice — `createToneVoice` is one sounding
+note, `renderTone` a whole one as samples — and `createTonePreset` names
+eighteen to start from (`TONE_PRESETS`), with `normalizeTone`,
+`TONE_RANGES` and `TONE_FIELDS` as the schema a designer builds on.
+`createSongStream` is the one place notes become samples; `renderSong` runs
+it to the end, seamless when asked to loop, and `songToWav` writes that as a
+file; `createSongPlayer` runs it against the audio clock, takes a new
+document under a song that is playing, and plays live keys over it.
+`songToMidi` and `midiToSong` are Standard MIDI Files out and in, for
+editing. `songEvents`, `songLength` and `songDuration` read a song;
+`pitchToFrequency` and `pitchName` read a note.
+
+**A MIDI file, played**, with no song, no designer and no React.
+`createMidiPlayer` loads a `.mid` from a URL, a file picker or bytes and
+plays, pauses, seeks and loops it in seconds. `parseMidi` is the reader under
+it: every track on one clock, so tempo changes, the sustain pedal and each
+channel's programme and volume are heard as written. `createMidiStream` is
+the file as samples a block at a time and `renderMidi` the whole piece, a
+seamless loop for a `createMusic` track. The instruments are the built-in
+tones by General MIDI family (`midiProgramTone`, `midiDrumTone`) unless
+`tones` says otherwise. `createNoteStream` is the mixer under a song and a
+MIDI file alike, and `renderStream` runs any stream to its end.
+
+Runs at: [music.html](../site/music.html). Read: [song](../packages/arcade/README.md#song).
 
 ### Explosions — `@ccllc/arcade/burst`
 
@@ -317,6 +350,7 @@ the editors to a game's look.
 | `HitboxEditor` | The shape a sprite is struck within: circles and polygons over its picture. | No page | [The hitbox editor](../packages/studio/README.md#the-hitbox-editor) |
 | `BulletPatternStudio` | A bullet pattern, previewed by the engine the game fires it with. | [patterns.html](../site/patterns.html) | [The pattern designer](../packages/studio/README.md#the-pattern-designer) |
 | `SfxStudio` | A sound effect: audition, mutate, import, export, render to WAV. | [sfx.html](../site/sfx.html) | [The sound-effect designer](../packages/studio/README.md#the-sound-effect-designer) |
+| `MusicStudio` | A song: a timeline of clips, a piano roll with a key and scale helper, a drum grid, built-in beats, a tone designer, and a keyboard played from the screen, the typing keys or MIDI, with recording, and MIDI, WAV and document export. | [music.html](../site/music.html) | [The music designer](../packages/studio/README.md#the-music-designer) |
 | `BurstStudio` | An explosion, layer by layer, drawn as vector and as pixel art at once. | No page — [burst.html](../site/burst.html) designs the same document with its own controls | [Explosion designer](../packages/studio/README.md#explosion-designer) |
 | `FieldsPanel`, `FieldControl` | Any document, from a `defineFields` schema: every group and field in order, or one row at a time. | [studio.html](../site/studio.html), [hud.html](../site/hud.html) | [Undo, keys and property rows](../packages/studio/README.md#undo-keys-and-property-rows) |
 
@@ -395,7 +429,7 @@ ordered procedure.
 Replay and spectating have no page. [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 is for a game that pairs and then desyncs.
 
-## GameMaker: the 35 features you can select
+## GameMaker: the 38 features you can select
 
 `npm start`, or `npm run create:game`, opens the wizard: choose by outcome,
 and it resolves what each choice requires, refuses combinations that cannot
@@ -421,6 +455,8 @@ Authoring needs the first.
 | `arcade.skins` | Skins | `@ccllc/arcade/skin` |
 | `arcade.sfx` | Runtime sound effects | `@ccllc/arcade/sfx` |
 | `arcade.music` | Background music | `@ccllc/arcade/platform` |
+| `arcade.song` | Designed music | `@ccllc/arcade/song` |
+| `arcade.midi` | MIDI file player | `@ccllc/arcade/song` |
 | `arcade.physics` | Rigid-body physics | `@ccllc/arcade/physics` |
 | `arcade.burst` | Explosion designer | `@ccllc/arcade/burst` |
 | `arcade.hud` | HUD designer | `@ccllc/arcade/hud` |
@@ -446,6 +482,7 @@ Authoring needs the first.
 | `studio.tilesets` | Tileset editor | `@ccllc/studio` |
 | `studio.patterns` | Bullet-pattern designer | `@ccllc/studio` |
 | `studio.sfx` | Sound-effect designer | `@ccllc/studio` |
+| `studio.music` | Music designer | `@ccllc/studio`, `@ccllc/arcade/song` |
 | `studio.fields` | Schema-driven property fields | `@ccllc/studio` |
 | `studio.shell` | Construction-set shell | `@ccllc/studio`, `@ccllc/arcade/editor` |
 
@@ -477,6 +514,7 @@ Authoring needs the first.
 | [site/shell.html](../site/shell.html) | The construction-set shell, wearing a small construction set. |
 | [site/patterns.html](../site/patterns.html) | The bullet-pattern designer. |
 | [site/sfx.html](../site/sfx.html) | The sound-effect designer. |
+| [site/music.html](../site/music.html) | The music designer, and the MIDI file player. |
 | [site/burst.html](../site/burst.html) | The explosion designer. |
 | [site/hud.html](../site/hud.html) | The HUD designer. |
 | [site/rollback.html](../site/rollback.html) | The multiplayer lab: two clients, one bad link. |
